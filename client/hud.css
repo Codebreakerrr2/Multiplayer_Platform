@@ -1,0 +1,57 @@
+#game,#hud,#resume,#hurt { position:fixed; inset:0; height:100%; width:100% }
+#game { touch-action:none; outline:none }
+#hud { --edge:clamp(16px,3vw,54px); pointer-events:none; font:600 19px var(--condensed); user-select:none }
+#hurt { background:radial-gradient(ellipse, transparent 37%,#ee3f1266 84%,#ed290fa8); opacity:0 }
+.objective,#ally,#vitals,#ability,#mag,#notice,#watch,#partnerTag {
+  position:absolute; background:#051928df; border: 1px solid #e8ffff33;
+  padding:10px 18px; border-radius:5px; box-shadow:0 3px 14px #06162526;
+}
+.objective,#ally,#ability,#mag,.health,.energy { display:flex; align-items:center; gap:12px }
+.objective,#ally { top:var(--edge) }
+.objective { left:var(--edge); border-left:4px solid var(--orange) }
+#wave,#ability b,#weapon { text-transform:uppercase; font-weight:700; letter-spacing:.06em }
+#wave { padding-right:12px; border-right:1px solid #fff4; color: #ff9163 }
+#ally,#mag { right:var(--edge) }
+#ally svg { width:20px; color:var(--teal) }
+#ally meter { width:85px; height:8px }
+#vitals,#mag,#ability { bottom:var(--edge); min-height:72px }
+#vitals { left:var(--edge); padding:7px 17px; font-size:23px }
+#vitals b { min-width:31px; font-variant-numeric:tabular-nums }
+#vitals svg { stroke-width:3.3; width:20px }
+.energy { color:var(--teal) }
+.energy svg { stroke-width:2!important; fill:currentColor }
+meter { appearance:none; border:none; width:clamp(58px,10vw,170px); height:10px; background:#ffffff31; border-radius:2px; overflow:hidden }
+meter::-webkit-meter-bar { border:0; border-radius:0; background:none }
+meter::-webkit-meter-optimum-value { background:var(--bar,#fff6e3) }
+meter::-moz-meter-bar { background:var(--bar,#fff6e3) }
+#energy,#allyHealth { --bar:var(--teal) }
+#ability { left:50%; transform:translateX(-50%); gap:15px }
+#cooldown { display:block; font-size:16px; color:var(--teal) }
+#ability.spent .orb { filter:grayscale(1); opacity:.55 }
+.orb { width:33px; height:33px; border-radius:100%; background:#010b16; border:1px solid var(--teal); box-shadow:0 0 15px #18ffdc77; display:grid;place-items:center }
+.orb span { width:46px; height:10px; border:2px solid #83ffe9; border-radius:50%; transform:rotate(-30deg); position:absolute }
+#ammo { font-size:37px; font-weight:700 }
+#mag small { margin-left:-6px; color:#bcd3da; font-size:18px }
+#aim,#hit { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); filter:drop-shadow(0 1px 2px #021825) }
+#aim { width:4px; height:4px; border-radius:100%; background:#fff }
+#aim i { position:absolute; width:2px; height:6px; left:1px; bottom:10px; background:white; transform-origin:50% 14px }
+#aim i:nth-child(2) { transform:rotate(90deg) }
+#aim i:nth-child(3) { transform:rotate(180deg) }
+#aim i:nth-child(4) { transform:rotate(270deg) }
+#hit { width:31px; height:31px; opacity:0; color:var(--teal) }
+#hit::after,#hit::before { content:''; position:absolute; inset:0 14px; border-block:9px solid; transform:rotate(45deg) }
+#hit::after { transform:rotate(-45deg) }
+#notice,#watch,#partnerTag { left:50%; transform:translateX(-50%); white-space:nowrap; font-size:17px }
+#notice { top:61%; padding:6px 12px }
+#notice:empty { display:none }
+#watch { top:15% }
+#partnerTag { padding:3px 8px; color:var(--teal); font-size:14px; transform:translate(-50%,-100%) }
+#resume { pointer-events:auto; background:#03132166; display:grid; place-items:center }
+.pause button { margin-top:14px; justify-content:center }
+#hud.spectate :is(#aim,#mag,#ability,#vitals,#notice) { display:none }
+@media (max-width:760px) {
+  #hud { font-size:16px; --edge:9px }
+  #vitals,#mag,#ability,.objective,#ally { padding:6px 9px; gap:6px }
+  #vitals meter,#weapon,#ally meter,#mag kbd,.orb { display:none }
+  #ability { bottom:96px }
+}

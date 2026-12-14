@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Himmelsflut · Anleger 7</title>
+  <meta name="theme-color" content="#061522">
+  <link rel="icon" href="/client/mark.svg" type="image/svg+xml">
+</head>
+<body>
+  <canvas id="game" tabindex="0" aria-label="Anleger 7" hidden></canvas>
+  <div id="hud" hidden>
+    <div id="hurt"></div>
+    <div class="objective"><span id="wave">Welle 01</span> <b id="remaining"></b></div>
+    <div id="ally"><span data-icon="team"></span> <span>Partner</span><meter id="allyHealth" max="100"></meter></div>
+    <div id="partnerTag" hidden>◆ &nbsp; PARTNER</div>
+    <div id="aim"><i></i><i></i><i></i><i></i></div>
+    <div id="hit"></div>
+    <div id="notice"></div>
+    <div id="vitals">
+      <div class="health"><span data-icon="plus"></span><b id="hp"></b><meter id="health" max="100"></meter></div>
+      <div class="energy"><span data-icon="bolt"></span><b id="ep"></b><meter id="energy" max="100"></meter></div>
+    </div>
+    <div id="ability"><div class="orb"><span></span></div><div><b>Tiefpunkt</b><span id="cooldown"></span></div><kbd>Q</kbd></div>
+    <div id="mag"><span id="weapon">TAKT</span><b id="ammo"></b><small>/ 18</small><kbd>R</kbd></div>
+    <div id="watch" hidden>Ausgeschieden · Du siehst deinem Partner zu</div>
+    <div id="resume" hidden><div class="pause">
+      <h2>Im Einsatz</h2><p>Die Welle läuft weiter.</p>
+      <button id="focus" class="primary">Weiterspielen</button>
+      <button class="secondary" id="quit">Raum verlassen</button>
+    </div></div>
+  </div>
+  <div id="menu">
+    <div class="art"></div><div class="shade"></div>
+    <header>
+      <div class="brand"><img src="/client/mark.svg" alt="">Hafenwacht</div>
+      <div class="tools">
+        <button id="audio" aria-label="Ton ausschalten" title="Ton ausschalten" data-icon="sound"></button>
+        <button id="expand" aria-label="Vollbild" title="Vollbild" data-icon="expand"></button>
+      </div>
+    </header>
+    <main>
+      <div class="eyebrow"><i></i>Online-Koop <span></span> 2 Spieler</div>
+      <h1>Himmels<em>flut</em></h1>
+      <div id="home">
+        <div class="place"><span data-icon="pin"></span> Anleger 7 <i>/</i> Luvhafen</div>
+        <div class="actions">
+          <button class="primary" id="create"><span data-icon="plus"></span>Raum erstellen<span data-icon="arrow"></span></button>
+          <button class="secondary" id="enter"><span data-icon="team"></span>Raum beitreten<span data-icon="arrow"></span></button>
+        </div>
+      </div>
+      <form id="join" hidden>
+        <label for="code">Raumcode oder Einladungslink</label>
+        <input id="code" placeholder="Code einfügen" autocomplete="off" spellcheck="false" maxlength="512" required>
+        <button class="primary" type="submit"><span data-icon="team"></span>Beitreten<span data-icon="arrow"></span></button>
+        <button class="back" id="cancel" type="button"><span data-icon="back"></span>Zurück</button>
+      </form>
+      <div id="loading" hidden>Verbindung wird aufgebaut …</div>
+      <div id="lobby" hidden>
+        <div class="statusline"><span id="phase">Privater Raum</span><span id="count"></span></div>
+        <div class="invite"><strong id="roomCode"></strong><button id="copy"><span data-icon="copy"></span><span id="copyLabel">Link kopieren</span></button></div>
+        <p id="hint" role="status"></p>
+        <button id="ready" class="primary"><span data-icon="check"></span><span id="readyText">Bereit</span><span data-icon="arrow"></span></button>
+        <button id="leave" class="back"><span data-icon="back"></span>Raum verlassen</button>
+      </div>
+      <div role="alert" id="error" hidden></div>
+    </main>
+    <footer><button id="controls"><span data-icon="keyboard"></span>Steuerung</button><button id="settings"><span data-icon="sliders"></span>Optionen</button>
+      <span class="build"><i></i> Alpha &nbsp; 0.1</span>
+    </footer>
+  </div>
+  <dialog id="dialog">
+    <button id="close" aria-label="Schließen" data-icon="close"></button>
+    <section id="help">
+      <h2>Steuerung</h2>
+      <dl>
+        <dt>Bewegen</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd>
+        <dt>Umsehen</dt><dd>Maus</dd>
+        <dt>Sprinten</dt><dd><kbd>Shift</kbd></dd>
+        <dt>Takt abfeuern</dt><dd>Linke Maustaste</dd>
+        <dt>Nachladen</dt><dd><kbd>R</kbd></dd>
+        <dt>Tiefpunkt platzieren</dt><dd><kbd>Q</kbd></dd>
+        <dt>Maus freigeben</dt><dd><kbd>Esc</kbd></dd>
+      </dl>
+      <p>Halte Q für die Vorschau. Ziele zum Boden, um den Kern näher zu platzieren. Lass Q los, um ihn auszulösen. Treffer laden deine Energie auf.</p>
+    </section>
+    <section id="prefs">
+      <h2>Optionen</h2>
+      <label for="sens">Mausempfindlichkeit <output id="sensValue"></output></label>
+      <input id="sens" type="range" min="10" max="250" step="5">
+      <label for="volume">Lautstärke <output id="volValue"></output></label>
+      <input id="volume" type="range" min="0" max="100">
+    </section>
+  </dialog>
+  <script type="module" src="/client/main.ts"></script>
+</body>
+</html>

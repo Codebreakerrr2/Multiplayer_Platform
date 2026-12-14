@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="308" viewBox="0 0 700 308" role="img" aria-label="Plan von Anleger 7 mit Rundweg und zwei Toren, die sich nach Welle eins öffnen.">
+<defs>
+<pattern id="water" width="36" height="22" patternUnits="userSpaceOnUse"><path d="M0 10 Q5 5 10 10 T20 10 T30 10" fill="none" stroke="#1b4352" stroke-width="1.3"/></pattern>
+<pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M0 22V0H22" stroke="#c1d6d3" stroke-width="1.1" fill="none"/></pattern>
+<pattern id="shade" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><path d="M0 0V7" stroke="#375865" stroke-width="3"/></pattern>
+<pattern id="gate" width="9" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="9" height="8" fill="#ffb24c"/><path d="M0 0V8" stroke="#122d3d" stroke-width="6"/></pattern>
+<marker id="arrow" markerWidth="5" markerHeight="5" refX="3.4" refY="2.5" orient="auto-start-reverse"><path d="M0 0L4 2.5L0 5Z" fill="#00837f"/></marker>
+<marker id="enemy" markerWidth="5" markerHeight="5" refX="3.4" refY="2.5" orient="auto"><path d="M0 0L4 2.5L0 5Z" fill="#f45327"/></marker>
+</defs>
+<rect width="700" height="308" fill="#0c2937"/><rect width="700" height="308" fill="url(#water)"/>
+<g font-family="DejaVu Sans, sans-serif" font-weight="bold" text-anchor="middle" fill="#102e3d">
+<path d="M85 58H407V40H508V147H547V196H508V222H462V282H118V222H85V139H45V93H85Z" fill="#e1eeea" stroke="#e1eeea" stroke-width="5"/>
+<path d="M85 58H407V40H508V147H547V196H508V222H462V282H118V222H85V139H45V93H85Z" fill="url(#grid)" />
+<path d="M118 228H462V282H118Z" fill="#a2e7d8"/>
+<path d="M70 52H400M410 34H516" stroke="#6bdacc" stroke-width="2"/>
+<path d="M174 226V202H407V226M80 144V229H118M182 229H401M469 228H519V200" stroke="#0c2937" stroke-width="9" fill="none"/>
+<g fill="#102e3d"><rect x="203" y="106" width="174" height="55" rx="14"/><path d="M173 195H406V230H173Z"/><rect x="437" y="118" width="71" height="20"/><rect x="394" y="145" width="22" height="53"/></g>
+<g fill="url(#shade)"><rect x="210" y="113" width="160" height="41" rx="10"/><path d="M179 202H399V222H179Z"/><rect x="440" y="122" width="68" height="12"/></g>
+<rect x="238" y="117" width="104" height="32" fill="#102e3d"/>
+<g font-size="12" letter-spacing="1.4"><text x="290" y="138" fill="#fffdf3">KIOSK</text><text x="291" y="43" fill="#a4e7df">BREITER KAI</text><text x="290" y="258">GEPÄCKHALLE</text><text x="464" y="184" font-size="10">SPERRE</text></g>
+<g stroke="#00837f" marker-end="url(#arrow)" stroke-width="3.6" fill="none"><path d="M125 108Q131 76 160 76H383"/><path d="M398 76Q425 76 399 104Q385 118 385 140V158Q385 179 355 179H204"/><path d="M190 179Q126 179 125 142"/></g>
+<path d="M146 182V253H218" stroke="#00837f" stroke-width="2.8" stroke-dasharray="6 4" marker-end="url(#arrow)" fill="none"/><path d="M433 184V253H364" stroke="#00837f" stroke-width="2.8" stroke-dasharray="6 4" marker-end="url(#arrow)" fill="none"/>
+<g fill="url(#gate)" stroke="#102e3d" stroke-width="1.5"><rect x="115" y="216" width="61" height="13"/><rect x="403" y="216" width="61" height="13"/></g>
+<path d="M19 116H103M565 157H443M463 13V77" marker-end="url(#enemy)" stroke="#f45327" stroke-width="4" fill="none"/>
+<g fill="#ef5126" stroke="#102e3d" stroke-width="2"><circle cx="18" cy="116" r="6"/><circle cx="564" cy="157" r="6"/><circle cx="463" cy="13" r="6"/></g>
+<g fill="#0c2937" stroke="#fff9ee" stroke-width="2"><circle cx="269" cy="179" r="12"/><circle cx="311" cy="179" r="12"/></g>
+<g fill="#ffffff" font-size="12"><text x="269" y="183">A</text><text x="311" y="183">B</text></g>
+<path d="M561 25H680M561 78H680" stroke="#597681" stroke-width="1"/>
+<g text-anchor="start" fill="#edf8ee"><text x="561" y="47" font-size="11" letter-spacing="1.5" fill="#83dfcf">ANLEGER</text><text x="560" y="71" font-size="25">07</text>
+<g font-size="12"><path d="M572 108H602" stroke="#ff6c45" stroke-width="3.5" marker-end="url(#enemy)"/><text x="611" y="112">Zulauf</text>
+<path d="M572 140H602" stroke="#7ee1d2" stroke-width="4"/><text x="611" y="144">Rundweg</text>
+<text x="571" y="180" fill="#8de5d7" font-size="13">A B</text><text x="611" y="180">Start</text>
+<rect x="571" y="203" width="29" height="12" fill="url(#gate)"/><text x="611" y="214">Rolltor</text>
+<path d="M571 242H601" stroke="#83dfcf" stroke-dasharray="5 3" stroke-width="3"/><text x="611" y="246">ab W. 2</text></g></g>
+<path d="M560 270H680" stroke="#597681"/><text x="620" y="289" font-size="10" letter-spacing="1.2" fill="#a6c3c6">SCHEMA</text>
+</g></svg>

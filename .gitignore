@@ -1,0 +1,9 @@
+# Lokale Dateien und generierte Archive
+.DS_Store
+Thumbs.db
+*.zip
+.env
+.env.*
+!.env.example
+node_modules/
+dist/

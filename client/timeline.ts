@@ -10,6 +10,16 @@ export class Prediction {
     move(this.position, input)
   }
 
+  // Preview the fractional step at display refresh rate without committing it.
+  sample(input: Input, alpha: number) {
+    const next = { ...this.position }
+    move(next, input)
+    return {
+      x: this.position.x + (next.x - this.position.x) * alpha,
+      z: this.position.z + (next.z - this.position.z) * alpha,
+    }
+  }
+
   reconcile(player: Player) {
     this.pending = player.hp ? this.pending.filter(i => i.seq > player.ack) : []
     this.position = {x: player.x, z: player.z}

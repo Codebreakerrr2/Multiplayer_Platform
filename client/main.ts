@@ -70,6 +70,7 @@ function lobby(s: Snapshot) {
   const me = s.players.find(p => p.id === room?.sessionId)
   if (!me) return
   const other = s.players.find(p => p.id !== me.id)
+  if (!other && document.pointerLockElement) document.exitPointerLock()
   if (menu.hidden || menu.dataset.screen !== 'lobby') {
     if (playing && (s.phase === 'won' || s.phase === 'lost')) sound(s.phase)
     playing = false
@@ -85,7 +86,7 @@ function lobby(s: Snapshot) {
     ? (s.disconnected ? 'Dein Partner hat die Verbindung getrennt. Der Raum bleibt für einen neuen Beitritt offen.'
       : 'Teile den Link oder den Raumcode mit deinem Partner.')
     : !game ? 'Anleger 7 wird geladen …'
-    : me.ready ? 'Du bist bereit. Warte auf deinen Partner.'
+    : me.ready ? 'Du bist bereit. Warte auf deinen Partner. Esc gibt die Maus frei.'
     : other.ready ? 'Dein Partner ist bereit. Mit deiner Bestätigung startet die Welle.'
     : s.phase === 'lost' ? 'Ihr seid beide gefallen. Bestätigt die Revanche zu zweit.'
     : s.phase === 'won' ? 'Alle Treiber besiegt. Noch eine Runde?'
@@ -143,8 +144,12 @@ async function connect(id?: string) {
     joined.onLeave(lost)
     joined.onDrop(lost)
     joined.onError(lost)
-    joined.onMessage<Snapshot>('snapshot', onSnapshot)
-    joined.onMessage<GameEvent>('event', event => game?.event(event))
+    joined.onMessage<Snapshot>('snapshot', state => {
+      if (room === joined) onSnapshot(state)
+    })
+    joined.onMessage<GameEvent>('event', event => {
+      if (room === joined) game?.event(event)
+    })
     history.replaceState(null, '', '#' + joined.roomId)
     el('roomCode').textContent = joined.roomId
     el('copyLabel').textContent = 'Link kopieren'
@@ -203,8 +208,19 @@ ready.onclick = () => {
   void game.capture()
   room.send('ready')
 }
-if (location.hash) {
+function followInvitation() {
+  if (room) {
+    // Changing the fragment in a running game must not replace its session.
+    history.replaceState(null, '', '#' + room.roomId)
+    return
+  }
+  if (!location.hash) {
+    disconnect()
+    return
+  }
   code.value = parseCode(location.hash)
   screen('join')
   void connect(code.value)
 }
+window.addEventListener('hashchange', followInvitation)
+if (location.hash) followInvitation()

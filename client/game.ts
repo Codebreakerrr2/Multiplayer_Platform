@@ -34,7 +34,7 @@ export async function makeGame(send: (input: Input) => void) {
   let running = false, seq = 0, debt = 0, nextShot = 0, noticeUntil = 0
   let state: Snapshot, me: Player, ally: Player
   let input: Input | undefined
-  let partnerFire = 0
+  let partnerFire = 0, lastRender = 0
   window.addEventListener('resize', () => engine.resize())
   el('focus').onclick = () => void controls.capture()
 
@@ -66,6 +66,7 @@ export async function makeGame(send: (input: Input) => void) {
       el('hud').hidden = false
       engine.resize()
       sound('start')
+      lastRender = performance.now()
       engine.runRenderLoop(render)
     }
     timeline.push(state)
@@ -107,8 +108,10 @@ export async function makeGame(send: (input: Input) => void) {
   }
 
   function render() {
-    const dt = Math.min(.15, engine.getDeltaTime() / 1000)
-    const t = performance.now() / 1000
+    const now = performance.now()
+    const dt = Math.min(.15, (now - lastRender) / 1000)
+    lastRender = now
+    const t = now / 1000
     debt = Math.min(debt + dt * HZ, 5)
     while (debt >= 1) {
       if (me.hp > 0) advance()
@@ -118,7 +121,7 @@ export async function makeGame(send: (input: Input) => void) {
     const { a, b, alpha } = timeline.sample(dt)
     const remote = (s: Snapshot) => s.players.find(p => p.id === ally.id)!
     const partner = blend(remote(a), remote(b), alpha)
-    const eye = me.hp > 0 ? prediction.position : partner
+    const eye = me.hp > 0 ? prediction.sample(controls.read(state.round, seq + 1, false), debt) : partner
     camera.position.set(eye.x, EYE, eye.z)
     camera.rotation.set(me.hp ? controls.pitch : partner.pitch, me.hp ? controls.yaw : partner.yaw, 0)
     allyModel.root.setEnabled(ally.hp > 0 && me.hp > 0)

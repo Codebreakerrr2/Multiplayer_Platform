@@ -66,7 +66,7 @@ export class Controls {
     if (document.pointerLockElement === this.canvas) document.exitPointerLock()
   }
 
-  read(round: number, seq: number): Input {
+  read(round: number, seq: number, consume = true): Input {
     const key = (name: string) => Number(this.keys.has(name))
     const input = {
       seq, round, yaw: this.yaw, pitch: this.pitch,
@@ -74,7 +74,7 @@ export class Controls {
       sprint: !!(key('ShiftLeft') || key('ShiftRight')),
       fire: this.held || this.shot, cast: this.cast, reload: this.reload,
     }
-    this.shot = this.cast = this.reload = false
+    if (consume) this.shot = this.cast = this.reload = false
     return input
   }
 }

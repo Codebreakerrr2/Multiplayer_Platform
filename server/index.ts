@@ -17,19 +17,11 @@ class PierRoom extends Room {
     await this.setPrivate(true)
     this.onMessage('ready', client => this.simulation.ready(client.sessionId))
     this.onMessage('input', (client, input) => this.simulation.input(client.sessionId, input))
-    // Preserve the simulation rate across timer jitter without accumulating unlimited debt.
-    let elapsed = 0
-    const tickMs = 1000 / HZ
-    this.setSimulationInterval(dt => {
-      elapsed = Math.min(elapsed + dt, 5 * tickMs)
-      while (elapsed >= tickMs) {
-        elapsed -= tickMs
-        const events = this.simulation.step()
-        for (const event of events) this.broadcast('event', event)
-        const state = this.simulation.state
-        if (state.tick % 2 === 0) this.broadcast('snapshot', state)
-      }
-    }, tickMs / 2)
+    this.setFixedTimestep(() => {
+      for (const event of this.simulation.step()) this.broadcast('event', event)
+      const state = this.simulation.state
+      if (state.tick % 2 === 0) this.broadcast('snapshot', state)
+    }, HZ)
   }
 
   onJoin(client: Client) {

@@ -98,7 +98,11 @@ export function fallingPiece(mesh: Mesh, shadow: Mesh, hit: CrewHit, upper: bool
       if (slope) {
         const lx = origin.x - offset.x + x * m[0] + y * m[4] + z * m[8]
         const lz = origin.z - offset.z + x * m[2] + y * m[6] + z * m[10]
-        level = groundAt(pos.x + lx * cos + lz * sin, pos.z) - root.position.y
+        // A long limb can hang over the side of the ramp. Sample its
+        // actual depth, ignoring any higher terrace beyond a vertical step.
+        const wx = pos.x + lx * cos + lz * sin
+        const wz = pos.z + lz * cos - lx * sin
+        level = Math.min(groundAt(wx, wz), groundAt(wx, pos.z)) - root.position.y
       }
       support = Math.max(support, level - (x * m[1] + y * m[5] + z * m[9]))
     }

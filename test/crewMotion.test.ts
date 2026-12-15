@@ -237,7 +237,7 @@ test('Two renderers follow three real Katana hits from a two-player simulation a
   }
 })
 
-test('Six outfits settle at ground level and release both panels, shadows and skeletons across rounds', () => {
+test('All eleven standard and runner outfits settle at ground level and release both panels, shadows and skeletons across rounds', () => {
   const engine = new NullEngine(),
     scene = new Scene(engine)
   const impacts: unknown[] = []
@@ -254,8 +254,8 @@ test('Six outfits settle at ground level and release both panels, shadows and sk
   let baseline: number[] = []
   for (let n = 0; n < 4; n++) {
     const enemies = Array.from(
-      { length: 6 },
-      (_, i): Enemy => ({ ...enemy, id: i + 1, kind: i < 4 ? 'driver' : 'runner', x: 3, z: -4, yaw: 1.55 }),
+      { length: 11 },
+      (_, i): Enemy => ({ ...enemy, id: i + 1, kind: i < 8 ? 'driver' : 'runner', x: 3, z: -4, yaw: 1.55 }),
     )
     if (n === 2) for (const e of enemies) Object.assign(e, { x: -12.25, z: -9.2, y: groundAt(-12.25, -9.2) })
     const frame = { ...empty, enemies }
@@ -270,8 +270,8 @@ test('Six outfits settle at ground level and release both panels, shadows and sk
       })
     for (let i = 0; i < 60; i++) actors.update(0, 1 / 60, empty, empty, 0, eye, eye)
     const parts = scene.meshes.filter((m) => ['katana-upper', 'katana-lower'].includes(m.name))
-    assert.equal(parts.length, 12)
-    assert.equal(impacts.length, 12 * (n + 1))
+    assert.equal(parts.length, 2 * enemies.length)
+    assert.equal(impacts.length, parts.length * (n + 1))
     for (const part of parts) {
       const world = part.computeWorldMatrix(true)
       const vertices = part.getPositionData(true)!
@@ -280,7 +280,10 @@ test('Six outfits settle at ground level and release both panels, shadows and sk
         const v = Vector3.TransformCoordinates(Vector3.FromArray(vertices, j), world)
         low = Math.min(low, v.y - groundAt(v.x, v.z))
       }
-      assert.ok(Math.abs(low) < 0.001, part.name + ' support ' + low)
+      assert.ok(
+        Math.abs(low) < 0.001,
+        part.name + ' round ' + n + ' part ' + parts.indexOf(part) + ' support ' + low,
+      )
       assert.equal(part.material?.name, 'Treibgut')
     }
     if (n % 2) actors.reset()

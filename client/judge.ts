@@ -1,27 +1,5 @@
 // Authored in the crew bind pose. All pieces share the existing skinned draw.
-type Ring = [number, number, number, number?, number?]
-type Loft = (
-  bone: number,
-  color: number,
-  rings: Ring[],
-  x?: number,
-  z?: number,
-  sides?: number,
-  tilt?: number,
-  fray?: number,
-) => void
-type Oval = (
-  bone: number,
-  color: number,
-  x: number,
-  y: number,
-  z: number,
-  rx: number,
-  ry: number,
-  rz: number,
-  tilt?: number,
-  sides?: number,
-) => void
+import type { Loft, Oval } from './tailoring'
 const sack = 0x54f4742,
   hide = 0x44b3634,
   flesh = 0x4ab8080,

@@ -342,6 +342,7 @@ export class CrewMotion {
   private pivot = new Vector3()
   private offset = new Vector3()
   private readonly style
+  private readonly neckTilt: number
   private tracks = new Tracks()
   private wrist = Quaternion.Identity()
   private support?: { left: Vector3; right: Vector3; grip: Quaternion }
@@ -353,6 +354,10 @@ export class CrewMotion {
   constructor(id: number, role: CrewRole) {
     if (role === 'hammerBoss')
       this.support = { left: new Vector3(), right: new Vector3(), grip: Quaternion.Identity() }
+    this.neckTilt =
+      role === 'driver' || role === 'runner'
+        ? [0.37, -0.23, -0.41, 0.28, 0.08, -0.14, 0.2, 0.04][(id - 1) & 7]
+        : 0
     this.style = crewStyle(id, role)
     this.phase = this.style.phase
   }
@@ -678,7 +683,10 @@ export class CrewMotion {
     bones[1].setYawPitchRoll(
       -0.77 * pose[5] + baseWeight * values[C.HeadYaw],
       -0.89 * pose[3] + pose[6],
-      -0.48 * pose[4] + (fast ? -0.064 : 0.101) - side * follow * 0.27,
+      this.neckTilt * (1 - attacking) * (1 - follow) +
+        -0.48 * pose[4] +
+        (fast ? -0.064 : 0.101) -
+        side * follow * 0.27,
     )
     for (let i = 0; i < 2; i++) {
       const sign = i === 0 ? -1 : 1

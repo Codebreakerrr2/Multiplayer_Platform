@@ -1,3 +1,5 @@
+import { BindBonesParameters } from '@babylonjs/core/Materials/materialHelper.functions'
+import { dressDead, residents } from './residents'
 import { dressJudge, judgeLimb } from './judge'
 import { Bone } from '@babylonjs/core/Bones/bone'
 import { Skeleton } from '@babylonjs/core/Bones/skeleton'
@@ -60,6 +62,7 @@ const shoal = [
 const judges = [{ job: 'judge', coat: 0x68252b, trim: 0xbc8847, lining: 0x312534, skin: 0x887477 }] as const
 const plague = [{ job: 'plague', coat: 0x413047, trim: 0xc2a468, lining: 0x241d35, skin: 0x857894 }] as const
 type Outfit =
+  | (typeof residents)[number]
   | (typeof judges)[number]
   | (typeof plague)[number]
   | (typeof dock)[number]
@@ -85,7 +88,9 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 | 'h
     docker = job === 'stevedore',
     diver = job === 'diver'
   const fast = job === 'coral' || job === 'reef'
-  const face = flesh + skin,
+  const resident =
+    job === 'watch' || job === 'constable' || job === 'orderly' || job === 'hollow' || job === 'feral'
+  const face = (resident ? 0x4000000 : flesh) + skin,
     iris = ember + (fast ? 0xff5322 : 0xffd57a)
 
   // Offset individual rings for folds and pointed creases. A frayed bottom
@@ -218,7 +223,9 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 | 'h
     )
   }
 
-  if (job === 'judge') {
+  if (resident) {
+    dressDead(loft, oval, job, coat, trim, face)
+  } else if (job === 'judge') {
     dressJudge(loft, oval)
   } else if (job === 'plague') {
     // A pear-shaped mantle with exposed paired bladders, ribbed dorsal hump and hanging jaw.
@@ -906,10 +913,10 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 | 'h
     if (job === 'judge') {
       judgeLimb(loft, oval, s)
     } else {
-      const bare = fast || s === (docker ? 1 : -1)
+      const bare = resident || fast || s === (docker ? 1 : -1)
       loft(
         arm,
-        coat,
+        resident ? coat + 0x5000000 : coat,
         [
           [bare ? 1.146 : 1.034, 0.095, 0.105],
           [1.2, 0.116, 0.107],
@@ -984,32 +991,34 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 | 'h
         0,
         10,
       )
-      loft(
-        elbow,
-        leather,
-        [
-          [0.728, 0.065, 0.065],
-          [0.805, 0.082, 0.084],
-        ],
-        x,
-        0,
-        10,
-        0.21 * s,
-        0.023,
-      )
-      for (let k = 0; k < 2; k++)
+      if (!resident) {
         loft(
           elbow,
-          fast ? trim : bare ? 0x937e69 : iron + trim,
+          leather,
           [
-            [0.798 + k * 0.041, 0.08, 0.08],
-            [0.833 + k * 0.041, 0.087, 0.09],
+            [0.728, 0.065, 0.065],
+            [0.805, 0.082, 0.084],
           ],
           x,
           0,
           10,
-          s * (k ? -0.21 : 0.38),
+          0.21 * s,
+          0.023,
         )
+        for (let k = 0; k < 2; k++)
+          loft(
+            elbow,
+            fast ? trim : bare ? 0x937e69 : iron + trim,
+            [
+              [0.798 + k * 0.041, 0.08, 0.08],
+              [0.833 + k * 0.041, 0.087, 0.09],
+            ],
+            x,
+            0,
+            10,
+            s * (k ? -0.21 : 0.38),
+          )
+      }
       oval(elbow, face, x, 0.689, 0.022, 0.054, 0.096, 0.081)
       oval(elbow, face, x - 0.042 * s, 0.667, 0.089, 0.027, 0.077, 0.034)
       for (let k = 0; k < 4; k++) {
@@ -1254,6 +1263,11 @@ function crewPaint(scene: Scene) {
       ],
     },
   )
+  // ShaderMaterial caches uniforms across consecutive draws. Skeletons are
+  // per actor, even when two neighbours share the same effect and visibility.
+  material.onBindObservable.add((mesh) => {
+    if (mesh?.skeleton) BindBonesParameters(mesh, mesh.subMeshes[0].effect ?? undefined)
+  })
   lightReceivers.add(material)
   return material
 }
@@ -1317,6 +1331,9 @@ function wardrobe(scene: Scene) {
 // Templates share vertex data. Only the pose and short hit response belong
 // to the instance. Use the same outfit on each client, including late arrivals.
 const wardrobes = new WeakMap<Scene, ReturnType<typeof wardrobe>>()
+const [watch, constable, orderly, hollow, feral] = residents
+const townsfolk = [watch, orderly, constable, hollow, dock[0], dock[1], dock[2], dock[3]]
+const sprinters = [feral, shoal[0], shoal[1]]
 export function createActor(scene: Scene, type: Role, id = 1) {
   let asset = wardrobes.get(scene)
   if (!asset) {
@@ -1331,8 +1348,8 @@ export function createActor(scene: Scene, type: Role, id = 1) {
         : type === 'heavy'
           ? [dock[3]]
           : type === 'driver'
-            ? dock
-            : shoal
+            ? townsfolk
+            : sprinters
   const style = styles[Math.max(0, id - 1) % styles.length]
   let template = asset.patterns.get(style)
   if (!template) {

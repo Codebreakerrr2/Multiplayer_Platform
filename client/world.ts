@@ -13,109 +13,17 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { Scene } from '@babylonjs/core/scene'
-import { BLOCKS, HALF_X, HALF_Z, HALL, WALKWAY } from '../shared/level'
+import { BLOCKS, HALF_X, HALF_Z, HALL } from '../shared/level'
 import { paving, pierMesh } from './terminalSurface'
-import { terminal, vault } from './terminal'
+import { terminal, vault, lamps } from './terminal'
 import { wreck } from './wreck'
 import { lamp, ticketOffice } from './cartoon'
 
-const noise = `
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-float noise2(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f*f*(3.-2.*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
-             mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
-}
-`
+import { isViolet, lightReceivers } from './art'
+import { castShadows } from './castShadows'
+import { palette, grain, skyColor, seaColor, floorColor, paintedSurface } from './harborLight'
 
-// Low amber sun beneath the inverted ocean. Include camera position so
-// the moving sheets of foam have parallax above the roofs and the wreck.
-const sunset = 'normalize(vec3(-.92, .112, .31))'
-const skyColor = `
-void main() {
-  vec3 d=normalize(pos);
-  float h=max(0.,d.y);
-  float facing=max(0.,dot(d,${sunset}));
-  float glow=pow(facing,14.);
-  vec3 sky=mix(vec3(.63,.37,.45),vec3(.21,.16,.38),smoothstep(.0,.24,h));
-  sky+=vec3(.52,.28,.13)*glow + vec3(.54,.42,.18)*pow(facing,145.);
-  sky=mix(sky,vec3(1.,.98,.83),smoothstep(.9982,.9987,facing));
-  vec2 p=d.xz*(1.-eye.y/35.)/max(.078,h)+eye.xz/35.;
-  float cloud=noise2(p*1.6+t*.008)+.36*noise2(p*4.4);
-  float veil=smoothstep(.02,.19,h)*(1.-smoothstep(.19,.28,h));
-  sky+=veil*smoothstep(.70,.74,cloud)*vec3(.27,.12,.19);
-  sky+=veil*(1.-smoothstep(.0,.065,abs(cloud-.7)))*vec3(.32,.23,.08);
-  float rays=noise2(p*vec2(5.,2.)+vec2(t*.03,0.));
-  sky+=vec3(.02,.22,.33)*pow(rays,3.)*smoothstep(.06,.3,h);
-  float water=smoothstep(.105,.273,h+.124*(cloud-.5));
-  vec2 swell=p*vec2(4.,3.)+vec2(.15*t,.18*sin(5.*p.x+t*.46));
-  float wave=noise2(swell)+.38*noise2(swell*3.4-t*.36)+.11*noise2(p*25.+t*.14);
-  float foam=1.-smoothstep(.008,.04,abs(wave-.87));
-  vec3 ocean=mix(vec3(.035,.045,.19),vec3(.007,.38,.54),wave*.86);
-  ocean+=vec3(.17,.55,.49)*smoothstep(.88,.94,wave)*.53;
-  ocean+=vec3(.68,1.,1.)*(foam*.45+.16*rays)*smoothstep(.13,.41,h);
-  sky=mix(sky,ocean,water)+vec3(.25,.5,.5)*water*(1.-water);
-  gl_FragColor=vec4(sky,1.);
-}`
-
-// A separate depth-writing sea plane submerges the lower decks of the ferry.
-const seaColor = `
-void main() {
-  vec3 d=normalize(pos-eye);
-  vec2 p=pos.xz;
-  float facing=max(0.,dot(d,${sunset}));
-  float wave=noise2(p*vec2(1.7,.64)+t*.29)+.4*noise2(p*vec2(3.2,1.3)-t*.41);
-  vec3 surface=mix(vec3(.026,.05,.16),vec3(.06,.46,.51),wave*.73);
-  surface+=vec3(1.,.44,.2)*pow(facing,15.)*smoothstep(.54,.91,wave);
-  surface+=vec3(.4,.55,.5)*smoothstep(1.07,1.1,wave);
-  float wake=max(abs(p.x)-extent.x,abs(p.y)-extent.y);
-  surface+=vec3(.31,.43,.49)*(1.-smoothstep(.0,1.3,wake))*smoothstep(.66,.75,wave);
-  vec3 mist=vec3(.58,.34,.45)+vec3(.45,.28,.11)*pow(facing,14.);
-  gl_FragColor=vec4(mix(mist,surface,smoothstep(.0,.095,-d.y)),1.);
-}`
-
-const floorColor = `
-uniform vec4 core0;
-uniform vec4 core1;
-uniform sampler2D paving;
-float reflectedCore(vec2 p, vec4 light) {
-  if (light.w <= 0.) return 0.;
-  float d=length(p-light.xy)/light.z;
-  return (1.-smoothstep(.0,1.,d))*light.w;
-}
-void main() {
-  vec2 p=pos.xz;
-  vec3 ray=normalize(pos-eye);
-  vec3 c=texture2D(paving,.5+.5*p/extent).rgb;
-  float variation=hash(floor(p));
-  float grain=noise2(p*7.);
-  float puddle=noise2(p*.83)+.39*grain;
-  float ripple=noise2(p*vec2(9.,3.)+t*.13);
-  float floodplain=max(smoothstep(${(-WALKWAY.near).toFixed(2)}-.18,${(-WALKWAY.near).toFixed(2)}+.61,-p.y),
-    smoothstep(${WALKWAY.ramp - WALKWAY.left}-.25,${WALKWAY.ramp - WALKWAY.left}+.29,-p.x)*smoothstep(${-WALKWAY.far}-.21,${-WALKWAY.far}+.53,-p.y));
-  float wet=max(floodplain,smoothstep(.6,.68,puddle))*(1.-.6*smoothstep(.0,.24,pos.y));
-  float glint=wet*(.21+.79*ripple);
-  c*=.81+.24*grain;
-  c+=mix(vec3(.03,.13,.22),vec3(.02,.45,.44),floodplain)*glint;
-  c+=vec3(.38,.47,.54)*floodplain*smoothstep(.84,.9,ripple);
-  vec2 centre=fract(p)-.5+.36*vec2(sin(72.*variation),cos(32.*variation));
-  float life=fract(.78*t+39.*variation);
-  float ring=1.-smoothstep(.002,.021,abs(length(centre)-life*.28));
-  c+=vec3(.21,.36,.38)*wet*ring*(1.-life)*(1.-smoothstep(.008,.046,fwidth(p.y)));
-  float sun=max(0.,dot(ray.xz,${sunset}.xz));
-  c+=vec3(.77,.31,.15)*pow(sun,21.)*(.09+glint*1.61);
-  float windows=1.-smoothstep(.0,3.8,abs(p.y-${HALL.front.toFixed(2)}));
-  windows*=1.-smoothstep(.0,3.4,max(${HALL.west.toFixed(2)}-p.x,p.x-${HALL.east.toFixed(2)}));
-  c+=vec3(.88,.42,.14)*glint*windows*(.64+.31*sin(7.*p.x));
-  float flood=reflectedCore(p,core0)+reflectedCore(p,core1);
-  c+=vec3(.024,.20,.21)*flood*(.66+.56*glint);
-  gl_FragColor=vec4(c,1.);
-}`
+const magicUniforms = ['core0', 'core1', 'impulse', 'impulseTint']
 
 function surroundings(scene: Scene, layer: 'sky' | 'pier' | 'sea') {
   const mesh =
@@ -153,17 +61,18 @@ function surroundings(scene: Scene, layer: 'sky' | 'pier' | 'sea') {
       varying vec3 eye;
       uniform float t;
       uniform vec2 extent;
-      ${noise}
+      ${grain}
+      ${palette}
       ${layer === 'sky' ? skyColor : layer === 'sea' ? seaColor : floorColor}`,
     },
     {
       attributes: ['position'],
-      uniforms: ['worldViewProjection', 'cameraPosition', 't', 'extent', 'core0', 'core1'],
-      samplers: layer === 'pier' ? ['paving'] : [],
+      uniforms: ['worldViewProjection', 'cameraPosition', 't', 'extent', ...magicUniforms],
+      samplers: layer === 'pier' ? ['paving', 'actors'] : [],
     },
   )
   mat.setVector2('extent', { x: HALF_X, y: HALF_Z })
-  if (layer === 'pier') mat.setTexture('paving', paving(scene))
+  if (layer === 'pier') mat.setTexture('paving', paving(scene, lamps))
   mat.backFaceCulling = false
   mesh.alwaysSelectAsActiveMesh = layer !== 'pier'
   mesh.isPickable = false
@@ -172,14 +81,14 @@ function surroundings(scene: Scene, layer: 'sky' | 'pier' | 'sea') {
 }
 
 type XYZ = [number, number, number]
-const navy = 0x11283c,
-  dark = 0x16394c,
-  cyan = 0x58fbe8,
-  red = 0xf45033,
-  ivory = 0xffefcb
-const orange = 0xffae51,
-  brass = 0xde9253,
-  sea = 0x137082
+const navy = 0x19191e,
+  dark = 0x343338,
+  cyan = 0x8597ae,
+  red = 0x934032,
+  ivory = 0xbfb39a
+const orange = 0xffb05b,
+  brass = 0x96673f,
+  sea = 0x444541
 
 // Batch the port, then bake each floating prop into the same local coordinates
 // as its pivot. The latter only need a transform update per frame.
@@ -190,13 +99,16 @@ export class Scenery {
 
   face(color: number, points: XYZ[], light = 1) {
     const start = this.positions.length / 3
+    // A reserved amber paint swatch identifies glass with a lamp behind it.
+    const emissive = color >> 16 === 255 && ((color >> 8) & 255) > 128 && (color & 255) < 144
+
     for (const p of points) {
       this.positions.push(...p)
       this.colors.push(
         ((color >> 16) * light) / 255,
         (((color >> 8) & 255) * light) / 255,
         ((color & 255) * light) / 255,
-        1,
+        emissive ? 1 : 0,
       )
     }
     for (let i = 2; i < points.length; i++) this.indices.push(start, start + i - 1, start + i)
@@ -208,7 +120,8 @@ export class Scenery {
       .normalize()
       .scaleInPlace(width / 2)
     const up = Vector3.Cross(side, axis)
-    const ring = ([x, y, z]: XYZ) => [side, up, side.negate(), up.negate()].map((v): XYZ => [x + v.x, y + v.y, z + v.z])
+    const ring = ([x, y, z]: XYZ) =>
+      [side, up, side.negate(), up.negate()].map((v): XYZ => [x + v.x, y + v.y, z + v.z])
     const lo = ring(a),
       hi = ring(b)
     for (let i = 0; i < 4; i++) {
@@ -236,7 +149,17 @@ export class Scenery {
   }
 
   // Horizontal slices support tapered towers and hanging hulls.
-  taper(x: number, y: number, z: number, h: number, r: number, top: number, color: number, n = 16, stretch = 1) {
+  taper(
+    x: number,
+    y: number,
+    z: number,
+    h: number,
+    r: number,
+    top: number,
+    color: number,
+    n = 16,
+    stretch = 1,
+  ) {
     const ring = (radius: number, level: number) =>
       Array.from({ length: n }, (_, i): XYZ => {
         const theta = (2 * Math.PI * i) / n
@@ -265,38 +188,30 @@ export class Scenery {
   }
 }
 
-// Painted side colours are preserved at close range. At city distances the
-// evening haze shifts silhouettes towards violet and scatters the sunset.
+// One shared material for the port sectors, the drifting trawlers and debris.
 function enamel(scene: Scene) {
   const paint = new ShaderMaterial(
-    'Emaillack',
+    'Patina',
     scene,
     {
       vertexSource: `
       precision highp float;
       attribute vec3 position;
       attribute vec4 color;
-      uniform mat4 worldViewProjection;
-      uniform mat4 world;
-      uniform vec3 cameraPosition;
-      varying vec3 tint;
+      uniform mat4 worldViewProjection, world;
+      varying vec3 pos;
+      varying vec4 tint;
       void main() {
-        vec3 pos=(world*vec4(position,1.)).xyz;
-        vec3 ray=pos-cameraPosition;
-        float glow = pow(max(0.,dot(normalize(ray),${sunset})),16.);
-        float dist = length(ray);
-        float mist = .82*smoothstep(12.,102.,dist);
-        vec3 local=color.rgb*mix(vec3(.48,.52,.67),vec3(1.),smoothstep(-.4,1.72,pos.y));
-        tint = mix(local,vec3(.26,.23,.41)+glow*vec3(.47,.17,.1),mist);
-        tint += vec3(.09,.04,.025)*glow*smoothstep(12.,43.,dist);
+        pos=(world*vec4(position,1.)).xyz;
+        tint=color;
         gl_Position=worldViewProjection*vec4(position,1.);
       }`,
-      fragmentSource: `
-      precision mediump float;
-      varying vec3 tint;
-      void main() { gl_FragColor = vec4(tint,1.); }`,
+      fragmentSource: 'precision highp float;\n' + paintedSurface,
     },
-    { attributes: ['position', 'color'], uniforms: ['worldViewProjection', 'world', 'cameraPosition'] },
+    {
+      attributes: ['position', 'color'],
+      uniforms: ['worldViewProjection', 'world', 'cameraPosition', ...magicUniforms],
+    },
   )
   paint.backFaceCulling = false
   return paint
@@ -309,18 +224,18 @@ function sign(scene: Scene, label: string, width: number, height: number, darkSi
   const ctx = tex.getContext() as CanvasRenderingContext2D,
     h = size.height
   const glow = ctx.createLinearGradient(0, 0, 0, h)
-  glow.addColorStop(0, darkSign ? '#146271' : '#ffaf50')
-  glow.addColorStop(0.62, darkSign ? '#103c55' : '#fff4c4')
-  glow.addColorStop(1, darkSign ? '#091b30' : '#f18e44')
+  glow.addColorStop(0, darkSign ? '#4a4540' : '#ae733d')
+  glow.addColorStop(0.62, darkSign ? '#343239' : '#cfa95d')
+  glow.addColorStop(1, darkSign ? '#1c1b20' : '#936136')
   ctx.fillStyle = glow
   ctx.fillRect(0, 0, 1024, h)
-  ctx.strokeStyle = darkSign ? '#64eee2' : '#cd6730'
+  ctx.strokeStyle = darkSign ? '#ac8960' : '#5f4331'
   ctx.lineWidth = 7
   ctx.strokeRect(12, 12, 1000, h - 24)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.font = '900 ' + h * 0.88 + 'px sans-serif'
-  ctx.fillStyle = darkSign ? '#fff4db' : '#102e42'
+  ctx.fillStyle = darkSign ? '#d7c6a9' : '#271d1a'
   ctx.fillText(label, 512, h * 0.535, 710)
   for (const x of [88, 936]) {
     for (let i = -1; i <= 1; i++) ctx.fillRect(x - 41 + i * 8, h / 2 + i * h * 0.13 - 4, 82, 8)
@@ -328,7 +243,7 @@ function sign(scene: Scene, label: string, width: number, height: number, darkSi
   tex.update()
   const mat = new StandardMaterial(label, scene)
   mat.disableLighting = true
-  mat.emissiveColor = Color3.White()
+  mat.emissiveColor = isViolet ? new Color3(0.7, 0.68, 0.78) : new Color3(0.81, 0.73, 0.68)
   mat.diffuseTexture = tex
   return (x: number, y: number, z: number, yaw: number) => {
     const plane = CreatePlane(label, { width, height }, scene)
@@ -344,10 +259,10 @@ function trawler(g: Scenery, x: number, y: number, z: number, scale: number, inv
   const part = (offset: number, height: number, w: number, h: number, d: number, color: number) => {
     g.box(x + offset * scale, y + height * up, z, w * scale, h * scale, d * scale, color)
   }
-  g.taper(x, y - 1.6 * up, z, up * 1.6, 1.08 * scale, 2.1 * scale, 0xb43832, 20, 3.8)
-  g.taper(x, y, z, up * 0.86, 2.1 * scale, 2.24 * scale, 0xeb552e, 20, 3.8)
+  g.taper(x, y - 1.6 * up, z, up * 1.6, 1.08 * scale, 2.1 * scale, 0x622b28, 20, 3.8)
+  g.taper(x, y, z, up * 0.86, 2.1 * scale, 2.24 * scale, 0x884735, 20, 3.8)
   g.taper(x, y + up * 0.86, z, up * 0.3, 2.24 * scale, 2.24 * scale, navy, 20, 3.8)
-  g.taper(x, y + up * 1.16, z, up * 0.13, 2.24 * scale, 2.24 * scale, 0xe7a364, 24, 3.8)
+  g.taper(x, y + up * 1.16, z, up * 0.13, 2.24 * scale, 2.24 * scale, 0xa67953, 24, 3.8)
   part(5.1, 1.49, 2.44, 0.41, 2.34, sea)
   part(5.1, 1.74, 2.56, 0.14, 2.45, navy)
   for (const sign of [-1, 1]) {
@@ -364,11 +279,11 @@ function trawler(g: Scenery, x: number, y: number, z: number, scale: number, inv
     g.box(x, y + 1.88 * up, z + 1.8 * scale * sign, 10.15 * scale, 0.071 * scale, 0.071 * scale, ivory)
   }
   part(-1.3, 1.9, 7.3, 1.28, 3.1, dark)
-  for (let i = 0; i < 8; i++) part(-4.3 + i * 0.83, 1.98, 0.43, 0.31, 3.14, 0xe59253)
+  for (let i = 0; i < 8; i++) part(-4.3 + i * 0.83, 1.98, 0.43, 0.31, 3.14, 0x805642)
   part(-1.3, 2.44, 7.4, 0.15, 3.16, brass)
   part(0.5, 3.2, 3.37, 1.4, 2.5, ivory)
   part(0.5, 3.36, 3.41, 0.7, 2.54, navy)
-  for (let i = 0; i < 4; i++) part(-0.72 + i * 0.8, 3.36, 0.63, 0.54, 2.56, 0xffcb74)
+  for (let i = 0; i < 4; i++) part(-0.72 + i * 0.8, 3.36, 0.63, 0.54, 2.56, 0xca9767)
   part(0.5, 3.96, 3.88, 0.18, 2.8, red)
   part(-2.39, 3.19, 1.23, 1.28, 1.41, red)
   part(-2.39, 3.75, 1.27, 0.34, 1.46, navy)
@@ -398,7 +313,7 @@ function skyline(sector: (x: number, z: number) => Scenery, random: () => number
     const w = 3 + random() * 4,
       d = 3 + random() * 5,
       h = 2.2 + random() ** 2 * 14
-    const color = [0x312c50, 0x282e4c, 0x1e2949, 0x503847][i % 4]
+    const color = [0x29272b, 0x302d33, 0x23252a, 0x372f31][i % 4]
     g.box(x, h / 2 - 1, z, w, h + 2, d, color)
     g.box(x, h, z, w + 0.45, 0.49, d + 0.45, navy)
     if (i % 3 === 0) {
@@ -425,7 +340,7 @@ function skyline(sector: (x: number, z: number) => Scenery, random: () => number
       for (let j = 0.38 - half; j < half - 0.81; j += 1.16) {
         const chance = random()
         if (chance > 0.58) continue
-        const hue = chance < 0.18 ? 0xffc680 : chance < 0.28 ? 0x80e8ff : 0x574862
+        const hue = chance < 0.067 ? 0xffba70 : chance < 0.22 ? 0x7d6859 : 0x37383c
         g.face(hue, [point(j, 0), point(j + 0.78, 0), point(j + 0.78, 0.47), point(j, 0.47)])
       }
     }
@@ -437,8 +352,8 @@ function skyline(sector: (x: number, z: number) => Scenery, random: () => number
 }
 
 function brokenBridge(g: Scenery, z: number) {
-  const oxide = 0xb34236,
-    shade = 0x54283a
+  const oxide = 0x7d4133,
+    shade = 0x442d28
   for (const end of [-1, 1]) {
     const x = end * 19
     g.box(x, -0.25, z, 3.6, 3, 8, navy)
@@ -452,13 +367,18 @@ function brokenBridge(g: Scenery, z: number) {
       const offset = z - 2.17 + i * 0.48
       const length = 0.32 + 0.3 * ((i * 13) % 7)
       g.box(end * (gap - length / 2), 2.8, offset, length, 1, 0.48, dark)
-      g.beam([end * gap, 2.8, offset], [end * (gap - length * 1.49), 2.8 - length * 0.35, offset], 0.071, navy)
+      g.beam(
+        [end * gap, 2.8, offset],
+        [end * (gap - length * 1.49), 2.8 - length * 0.35, offset],
+        0.071,
+        navy,
+      )
     }
     for (const s of [-1, 1]) {
       const lane = z + s * 2.64
       g.box(x, 7.13, lane, 1.02, 12.62, 1.02, oxide)
       g.box(x, 13.42, lane, 1.26, 0.26, 1.26, brass)
-      g.box(x, 13.71, lane, 0.35, 0.39, 0.35, 0xff673a)
+      g.box(x, 13.71, lane, 0.35, 0.39, 0.35, 0xefa251)
       g.box(deck, 3.14, lane, reach, 0.44, 0.44, oxide)
       g.box(deck, 3.83, lane, reach, 0.095, 0.095, shade)
       const cable = (dx: number): XYZ => [x + end * dx, 4.3 + 8.9 * (1 - Math.abs(dx) / 22) ** 2, lane]
@@ -492,8 +412,8 @@ function quay(g: Scenery, x: number, z: number) {
     g.box(x, 1.95, front, w - 0.55, 1.67, 0.13, navy)
     g.box(side, 1.95, z, 0.13, 1.67, d - 0.41, navy)
     for (let i = -3; i <= 3; i++) {
-      g.box(x + i * 0.89, 1.95, front, 0.75, 1.32, 0.15, i === 1 ? dark : 0xffce6d)
-      g.box(side, 1.95, z + i * 0.69, 0.15, 1.32, 0.56, i === -1 ? dark : 0xffce6d)
+      g.box(x + i * 0.89, 1.95, front, 0.75, 1.32, 0.15, i === 2 ? 0xffb565 : dark)
+      g.box(side, 1.95, z + i * 0.69, 0.15, 1.32, 0.56, i === -2 ? 0xffb565 : dark)
     }
     g.box(x, 2.2, front, w - 0.44, 0.1, 0.17, navy)
     g.box(side, 2.2, z, 0.17, 0.1, d - 0.28, navy)
@@ -502,14 +422,14 @@ function quay(g: Scenery, x: number, z: number) {
     const head = lamp.height + 0.09,
       tip = side + lamp.depth
     g.box(side + lamp.depth / 2, head, z + s * (d / 2 + 2.2), lamp.depth, 0.13, 0.13, lamp.color)
-    g.taper(tip, head - 0.59, z + s * (d / 2 + 2.2), 0.47, lamp.width / 2, 0.22, 0xffe98a, 8)
+    g.taper(tip, head - 0.59, z + s * (d / 2 + 2.2), 0.47, lamp.width / 2, 0.22, 0xffc980, 8)
     g.taper(tip, head - 0.21, z + s * (d / 2 + 2.2), 0.28, lamp.width * 0.74, 0.09, lamp.accent, 8)
   }
 }
 
 function crane(g: Scenery, x: number, z: number) {
-  const steel = 0x3d3d5a,
-    rust = 0xb04b39
+  const steel = 0x4c4946,
+    rust = 0x804632
   g.box(x, -1.08, z, 6, 2, 6, dark)
   for (const s of [-1, 1]) {
     g.beam([x + 2.15 * s, -0.26, z], [x + 0.4 * s, 9.1, z], 0.95, steel)
@@ -539,7 +459,8 @@ function harbor(scene: Scene, paint: ShaderMaterial) {
     east = new Scenery(),
     north = new Scenery(),
     south = new Scenery()
-  const sector = (x: number, z: number) => (Math.abs(x) > Math.abs(z) ? (x < 0 ? west : east) : z < 0 ? south : north)
+  const sector = (x: number, z: number) =>
+    Math.abs(x) > Math.abs(z) ? (x < 0 ? west : east) : z < 0 ? south : north
   let seed = 71
   const random = () => {
     seed = (seed * 16807) % 2147483647
@@ -563,7 +484,7 @@ function harbor(scene: Scene, paint: ShaderMaterial) {
   g.taper(x, -0.1, z, 7.5, 1.66, 1.03, ivory)
   for (let i = 0; i < 3; i++) g.taper(x, 0.45 + 2.55 * i, z, 1.24, 1.65 - i * 0.21, 1.55 - i * 0.21, red)
   g.taper(x, 7.3, z, 0.43, 1.76, 1.76, navy)
-  g.taper(x, 7.73, z, 1.46, 0.86, 0.86, 0xffea95)
+  g.taper(x, 7.73, z, 1.46, 0.86, 0.86, 0xffbf72)
   g.taper(x, 9.19, z, 1.16, 1.4, 0.13, red)
   g.taper(x, 10.36, z, 1.7, 0.08, 0.04, navy)
   g.taper(x, 12.05, z, 0.2, 0.11, 0.11, red)
@@ -628,10 +549,10 @@ function updrafts(scene: Scene, paint: ShaderMaterial) {
     const a = (i * Math.PI) / 3
     const base = at(a, 0.74, 0),
       next = at(a + Math.PI / 3, 0.74, 0)
-    ring.face(i % 2 ? 0x6034a7 : 0x2765ac, [base, next, [0, 2.4, 0]])
-    ring.face(i % 2 ? 0x123561 : 0x412761, [next, base, [0, -2.07, 0]])
+    ring.face(i % 2 ? 0x523964 : 0x444454, [base, next, [0, 2.4, 0]])
+    ring.face(i % 2 ? 0x26202e : 0x332640, [next, base, [0, -2.07, 0]])
     ring.beam(base, [0, 2.4, 0], 0.061, cyan)
-    ring.beam(base, [0, -2.07, 0], 0.04, 0xdb8bff)
+    ring.beam(base, [0, -2.07, 0], 0.04, 0x9d89af)
   }
   for (let j = 0; j < 3; j++) {
     const path = (i: number, r: number): XYZ => {
@@ -642,7 +563,7 @@ function updrafts(scene: Scene, paint: ShaderMaterial) {
       const r = 1.48 + j * 0.39,
         width = Math.sin((i * Math.PI) / 40) * 0.145
       ring.face(
-        j === 1 ? 0xb4ffff : 0x997afa,
+        j === 1 ? 0xaca4ca : 0x897aa4,
         [path(i, r), path(i + 1, r), path(i + 1, r + width), path(i, r + width)],
         1.47,
       )
@@ -657,10 +578,10 @@ function updrafts(scene: Scene, paint: ShaderMaterial) {
       v = at(a + 0.4 * s, r, h + s * 1.13),
       w = at(a - 0.29 * s, r, h + s)
     const tip = at(a, r - 0.64 * s, h + 0.72 * s)
-    ring.face(i % 4 === 0 ? cyan : 0x332562, [u, v, w])
-    ring.face(0x565190, [tip, u, v])
-    ring.face(0x162853, [tip, u, w])
-    ring.face(0x8e7cbd, [tip, w, v])
+    ring.face(i % 4 === 0 ? cyan : 0x322c40, [u, v, w])
+    ring.face(0x514961, [tip, u, v])
+    ring.face(0x282537, [tip, u, w])
+    ring.face(0x736481, [tip, w, v])
   }
   const banks = currents.map(([x, y, z]) => {
     const mesh = ring.finish(scene, paint, 'Flutbruch · Gezeitenriss')
@@ -693,27 +614,28 @@ function spray(scene: Scene) {
     }
     indices.push(start, start + 1, start + 2, start + 2, start + 1, start + 3)
   }
-  for (let i = 0; i < 940; i++) {
+  // Same distribution in both studies. No per-frame particle allocations.
+  let seed = 127
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (let i = 0; i < 830; i++) {
     sprite(
-      (Math.random() - 0.5) * 47,
-      Math.random() * 9,
-      (Math.random() - 0.5) * 34,
-      -0.08 - Math.random() * 0.15,
-      i % 4 ? 0x7dc8ff : 0xf2eecc,
+      (random() - 0.5) * 47,
+      random() * 9,
+      (random() - 0.5) * 34,
+      -0.08 - random() * 0.15,
+      i % 4 ? 0x887f85 : 0xd9c7ae,
     )
   }
   for (const [x, y, z] of currents) {
-    for (let i = -6; i <= 9; i++) sprite(x, y + i, z, 1.75, 0x211c58)
-    sprite(x, y, z, 6.9, 0x6240ff)
-    sprite(x, y, z, 2.74, 0x9fe5ff)
+    for (let i = -6; i <= 9; i++) sprite(x, y + i, z, 1.75, 0x120e1c)
+    sprite(x, y, z, 6.9, 0x362450)
+    sprite(x, y, z, 2.74, 0x8881ad)
   }
   sprite(lighthouse.x + 1.06, 8.5, lighthouse.z, 5.2, 0xffc553)
-  for (const x of [-5.1, -1.05, 2.77]) {
-    sprite(x, 3.34, HALL.rear - 0.9, 3.32, 0x984319)
-    sprite(x, 3.34, HALL.rear + 0.2, 3.32, 0x984319)
+  for (const [x, y, z] of lamps) {
+    sprite(x, y, z, 2.3, isViolet ? 0x562e1a : 0x874818)
+    sprite(x, y, z, 0.68, 0xcf873f)
   }
-  for (const x of [-6, 0.52, 5.56]) sprite(x, 3.1, HALL.front - 0.25, 2.42, 0xb85826)
-  sprite(-0.5, 8.35, HALL.front - 0.1, 2.1, 0xe27532)
   for (const s of [-1, 1]) {
     for (const lane of [-30.64, -25.36]) sprite(19 * s, 13.76, lane, 1.6, red)
   }
@@ -772,7 +694,11 @@ function spray(scene: Scene) {
         gl_FragColor=vec4(tint.rgb*power,1.);
       }`,
     },
-    { attributes: ['position', 'color', 'uv'], uniforms: ['view', 'projection', 't'], needAlphaBlending: true },
+    {
+      attributes: ['position', 'color', 'uv'],
+      uniforms: ['view', 'projection', 't'],
+      needAlphaBlending: true,
+    },
   )
   rain.alphaMode = Constants.ALPHA_ADD
   rain.backFaceCulling = false
@@ -783,12 +709,12 @@ function spray(scene: Scene) {
 
 export function buildWorld(scene: Scene) {
   const ambient = new HemisphericLight('Wasserlicht', new Vector3(0.1, 1, 0.25), scene)
-  ambient.intensity = 0.93
-  ambient.diffuse = new Color3(0.72, 0.87, 1)
-  ambient.groundColor = new Color3(0.43, 0.43, 0.73)
-  const sunlight = new DirectionalLight('Abendlicht', new Vector3(0.92, -0.48, -0.31), scene)
-  sunlight.diffuse = new Color3(1, 0.74, 0.5)
-  sunlight.intensity = 1.02
+  ambient.intensity = isViolet ? 0.77 : 0.7
+  ambient.diffuse = isViolet ? new Color3(0.84, 0.8, 1) : new Color3(0.95, 0.94, 1)
+  ambient.groundColor = isViolet ? new Color3(0.38, 0.34, 0.52) : new Color3(0.44, 0.38, 0.38)
+  const sunlight = new DirectionalLight('Abendlicht', new Vector3(1.45, -1, -0.5).normalize(), scene)
+  sunlight.diffuse = isViolet ? new Color3(0.86, 0.85, 1) : new Color3(1, 0.78, 0.56)
+  sunlight.intensity = 0.95
 
   const geometry = new Scenery()
   terminal(geometry)
@@ -814,12 +740,15 @@ export function buildWorld(scene: Scene) {
   // Render scenery first to let early depth testing skip hidden sky and floor pixels.
   const mist = spray(scene)
   const deck = surroundings(scene, 'pier')
+  deck.setTexture('actors', castShadows(scene))
   const basin = surroundings(scene, 'sea')
   const sky = surroundings(scene, 'sky')
 
   // These lights are created by the effects pool *after* buildWorld. Sample
   // them at draw time so the wet floor also responds on the first frame.
   const pools = [Vector4.Zero(), Vector4.Zero()]
+  const impulse = Vector4.Zero()
+  const tint = Color3.Black()
   scene.onBeforeRenderObservable.add(() => {
     // At steep angles a jump can lift the boom through the torn roof. Hide
     // only the overhead members while the lens is inside their footprint.
@@ -834,13 +763,30 @@ export function buildWorld(scene: Scene) {
       roof.isVisible = !overhead
     }
     let count = 0
+    impulse.w = 0
     for (const light of scene.lights) {
-      if (light.name !== 'Flutlicht' || !(light instanceof PointLight) || light.intensity <= 0) continue
-      pools[count++].set(light.position.x, light.position.z, light.range, light.intensity)
-      if (count === pools.length) break
+      if (!(light instanceof PointLight) || light.intensity <= 0) continue
+      if (light.name === 'Impulslicht') {
+        impulse.set(light.position.x, light.position.z, light.range, light.intensity)
+        tint.copyFrom(light.diffuse)
+      }
+      if (light.name === 'Flutlicht' && count < pools.length) {
+        pools[count++].set(light.position.x, light.position.z, light.range, light.intensity)
+      }
     }
     while (count < pools.length) pools[count++].w = 0
-    deck.setVector4('core0', pools[0]).setVector4('core1', pools[1])
+    for (const surface of scene.materials) {
+      if (
+        !(surface instanceof ShaderMaterial) ||
+        (surface !== deck && surface !== paint && !lightReceivers.has(surface))
+      )
+        continue
+      surface
+        .setVector4('core0', pools[0])
+        .setVector4('core1', pools[1])
+        .setVector4('impulse', impulse)
+        .setColor3('impulseTint', tint)
+    }
   })
   return (timeSeconds: number) => {
     sky.setFloat('t', timeSeconds)

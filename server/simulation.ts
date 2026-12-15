@@ -8,11 +8,13 @@ import {
   type Position,
   BODY,
   DURATION,
+  ASCENT,
+  ALTITUDE,
   HZ,
   MATCH,
-  MAX_TARGETS,
+  LIFT_DELAY,
   POWERS,
-  RADIUS,
+  GROUND_REACH,
   aimPoint,
   clear,
   coreTarget,
@@ -159,6 +161,7 @@ function separate(enemies: Enemy[]) {
     for (let j = 0; j < i; j++) {
       const a = enemies[i],
         b = enemies[j]
+      if (Math.abs(a.y + a.height - b.y - b.height) > 1.65) continue
       const d = distance(a, b)
       const gap = a.pulled && b.pulled ? 0.55 : 0.9
       if (d >= gap) continue
@@ -192,6 +195,7 @@ interface Brain {
   strike: number
   jump: boolean
   owner: string
+  orbit?: number
 }
 
 export class Simulation {
@@ -427,6 +431,8 @@ export class Simulation {
 
   private launch(e: Enemy, owner: string, yaw: number, speed: number, lift: number, ticks: number) {
     const b = this.brains.get(e.id)!
+    e.falling = false
+    e.capturedBy = undefined
     e.stagger = ticks
     e.attacking = e.leaping = e.pulled = false
     Object.assign(b, { owner, vx: Math.sin(yaw) * speed, vz: Math.cos(yaw) * speed, vy: lift, strike: 0 })
@@ -438,7 +444,17 @@ export class Simulation {
     const end = key === 'core' ? coreTarget({ ...p, yaw, pitch }) : aimPoint(p, yaw, range, 0)
     this.events.push({ type: 'cast', player: p.id, power: key, yaw, range: distance(p, end), ...at(p) })
     if (key === 'core') {
-      s.cores.push({ ...end, y: groundAt(end.x, end.z), owner: p.id, life: DURATION })
+      const origin = { ...aimPoint(p, yaw, 0.5), y: p.y + 2.06 }
+      s.cores.push({
+        ...origin,
+        origin,
+        target: { x: end.x, z: end.z },
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        owner: p.id,
+        life: DURATION,
+      })
       return
     }
     const dx = Math.sin(yaw),
@@ -446,7 +462,7 @@ export class Simulation {
     const focus = aimPoint(p, yaw, 2.45)
     let hits = 0
     for (const e of s.enemies) {
-      if (!e.hp || !clear(p, e)) continue
+      if (!e.hp || e.height + e.y > p.y + 2.5 || !clear(p, e)) continue
       const d = distance(p, e)
       const forward = dx * (e.x - p.x) + dz * (e.z - p.z)
       const side = dz * (e.x - p.x) - dx * (e.z - p.z)
@@ -475,30 +491,71 @@ export class Simulation {
 
   private gravity() {
     const s = this.state
-    for (const e of s.enemies) e.pulled = false
     for (const core of s.cores) {
-      const targets = s.enemies
-        .filter((e) => e.hp && !e.pulled && distance(e, core) <= RADIUS && visiblePath(e, core))
-        .sort((a, b) => distance(a, core) - distance(b, core))
-        .slice(0, MAX_TARGETS)
-      for (const e of targets) {
+      const old = at(core),
+        age = DURATION - core.life
+      const u = Math.min(1, Math.max(0, age - LIFT_DELAY) / ASCENT),
+        v = Math.min(1, age / 30)
+      const travel = v * v * (3 - 2 * v)
+      core.x = core.origin.x + (core.target.x - core.origin.x) * travel
+      core.z = core.origin.z + (core.target.z - core.origin.z) * travel
+      core.y = core.origin.y + (ALTITUDE - 2.06) * u * u * (3 - 2 * u)
+      core.vx = (core.x - old.x) * HZ
+      core.vy = (core.y - old.y) * HZ
+      core.vz = (core.z - old.z) * HZ
+
+      // The entire flight path keeps collecting from the floor until collapse.
+      const dx = core.x - core.origin.x,
+        dz = core.z - core.origin.z,
+        lengthSq = dx * dx + dz * dz
+      const held = s.enemies.filter((e) => e.hp && e.capturedBy === core.owner)
+      if (core.life) {
+        for (const e of s.enemies) {
+          if (!e.hp || e.capturedBy || e.falling) continue
+          const x = e.x - core.origin.x,
+            z = e.z - core.origin.z
+          const f = Math.min(1, Math.max(0, (x * dx + z * dz) / (lengthSq || 1)))
+          if (Math.hypot(x - f * dx, z - f * dz) > GROUND_REACH || !visiblePath(e, core)) continue
+          const b = this.brains.get(e.id)!
+          b.orbit = towards(core, e) + e.id * 2.399963
+          e.falling = false
+          if (!e.stagger) b.vx = b.vy = b.vz = 0
+          e.capturedBy = core.owner
+          e.pulled = true
+          e.attacking = e.leaping = false
+          e.stagger = b.strike = 0
+          held.push(e)
+        }
+      }
+      for (const e of held) {
+        const b = this.brains.get(e.id)!
         if (!core.life) {
           const yaw = towards(core, e)
-          this.launch(e, core.owner, yaw, 17, 5, 20)
+          this.launch(e, core.owner, yaw, 12 + (e.id % 4), 2 + (e.id % 3), 1)
+          e.falling = true
           this.damage(e, core.owner, 'collapse', 76, yaw)
           continue
         }
-        const b = this.brains.get(e.id)!
-        if (e.stagger > 14 && Math.hypot(b.vx, b.vz) > 8) continue
-        e.pulled = true
-        e.attacking = e.leaping = false
-        e.stagger = b.strike = b.vx = b.vz = b.vy = 0
-        e.height += (0.43 + 0.19 * Math.sin(s.tick * 0.19 + e.id) - e.height) * 0.24
-        const d = distance(e, core),
-          a = towards(core, e) + 0.13
-        const r = Math.max(0.56, d * 0.86)
-        const dest = { x: core.x + Math.sin(a) * r, z: core.z + Math.cos(a) * r }
-        approach(e, walkable(dest) && visiblePath(e, dest) ? dest : core, 10)
+        const angle = (b.orbit = (b.orbit ?? 0) + (0.046 + 0.007 * (e.id % 4)))
+        const radius =
+          (1.86 + 0.44 * (e.id % 5)) * Math.min(1, 0.65 + core.life / 30) * Math.min(1, 0.3 + age / 34)
+        const tx = core.x + Math.sin(angle) * radius,
+          tz = core.z + Math.cos(angle) * radius
+        const ty = core.y - 1.6 + Math.sin(angle * 1.6 + e.id) * Math.min(1.6, u * 2)
+        // Damped spring with velocity feed-forward. Reject crossings of solid walls.
+        b.vx += ((tx - e.x) * 36 + core.vx * 5 - 10 * b.vx) / HZ
+        b.vz += ((tz - e.z) * 36 + core.vz * 5 - 10 * b.vz) / HZ
+        b.vy += ((ty - e.y - e.height) * 40 + core.vy * 10 - 11 * b.vy) / HZ
+        // Late arrivals should rise smoothly even when the core is at its apex.
+        b.vy = Math.min(b.vy, 20)
+        const next = { x: e.x + b.vx / HZ, z: e.z + b.vz / HZ }
+        const worldY = e.y + e.height + b.vy / HZ
+        if (walkable(next) && visiblePath(e, next) && groundAt(next.x, next.z) <= worldY + 0.08)
+          Object.assign(e, next)
+        else b.vx = b.vz = 0
+        e.y = groundAt(e.x, e.z)
+        e.height = Math.max(0, worldY - e.y)
+        e.yaw += 0.056 + 0.014 * (e.id % 4)
       }
       if (!core.life) this.events.push({ type: 'collapse', player: core.owner, ...at(core) })
     }
@@ -510,17 +567,24 @@ export class Simulation {
     e.height = Math.max(0, e.height + b.vy / HZ)
     b.vy -= 22 / HZ
     if (walkable(to) && traverse(e, to)) {
+      if (e.falling) e.height = Math.max(0, e.height + e.y - groundAt(to.x, to.z))
       Object.assign(e, to)
-      b.vx *= 0.86
-      b.vz *= 0.86
+      b.vx *= e.falling ? 0.964 : 0.86
+      b.vz *= e.falling ? 0.964 : 0.86
     } else {
-      if (!visiblePath(e, to) && Math.hypot(b.vx, b.vz) > 6) {
+      if (!e.falling && !visiblePath(e, to) && Math.hypot(b.vx, b.vz) > 6) {
         this.damage(e, b.owner, 'wall', 55, Math.atan2(b.vx, b.vz))
         e.stagger = 19
       }
       b.vx = b.vz = 0
     }
-    if (!--e.stagger) e.height = 0
+    if (e.falling) {
+      if (!e.height && b.vy < 0) {
+        e.falling = false
+        e.stagger = 8
+        b.vx = b.vz = b.vy = 0
+      }
+    } else if (!--e.stagger) e.height = 0
   }
 
   private pursue(e: Enemy, b: Brain, alive: Player[], via: Float64Array) {

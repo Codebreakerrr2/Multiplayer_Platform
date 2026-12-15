@@ -72,7 +72,8 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
         }
         if (a.enemies.some((e) => e.id === id)) continue
         const hit = body.death
-        if (!hit || body.age >= fallTime) {
+        const descent = hit?.source === 'collapse' && body.pose.height > 1 ? 0.57 : 0
+        if (!hit || body.age >= fallTime + descent) {
           body.dispose()
           bodies.delete(id)
           continue
@@ -88,7 +89,15 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
         pose.y = groundAt(pose.x, pose.z)
         body.age += dt
         body.root.position.set(pose.x, pose.y, pose.z)
-        body.update(pose, tick, dt, visibility(pose, hero, camera), false, hit, body.age)
+        body.update(
+          pose,
+          tick,
+          dt,
+          visibility(pose, hero, camera),
+          false,
+          hit,
+          (body.age * fallTime) / (fallTime + descent),
+        )
       }
       // The hit can arrive before the first snapshot showing this actor.
       // Bound the lifetime in case it spawned and died between snapshots.

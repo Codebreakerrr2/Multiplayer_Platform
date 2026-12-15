@@ -15,6 +15,7 @@ import { sound, ambience, listener, footstep } from './sound'
 import {
   HZ,
   MATCH,
+  DURATION,
   POWERS,
   SLASHES,
   type Strike,
@@ -46,6 +47,7 @@ export function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeo
   return {
     root,
     bladeTip: model.bladeTip,
+    palm: model.palm,
     get ninja() {
       return model.ninja
     },
@@ -96,7 +98,7 @@ export function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeo
       }
       grounded = p.grounded
       first = false
-      if (action && action !== 'dead' && age > 0.65) action = null
+      if (action && action !== 'dead' && age > (action === 'core' ? 1.06 : 0.65)) action = null
       // Sprint into the travel direction. Keep strafes and dodges camera-relative
       // but retain the windup's facing through the contact frame.
       const moving = speed > 0.25
@@ -189,6 +191,8 @@ export async function makeGame(send: (input: Input) => void) {
   let anticipation = 0
   let lastSever = -Infinity
   const contacts = new Map<string, Extract<GameEvent, { type: 'hit' }>>()
+  const collapsed = new Set<string>()
+  const chargeHands = new Map<string, number>()
   const bladeAudio = new Map<string, { due: number; step: Strike; where?: Point }>()
   let lastInput = 0,
     timer = 0
@@ -220,6 +224,8 @@ export async function makeGame(send: (input: Input) => void) {
     ambience(false)
     effects.reset()
     contacts.clear()
+    chargeHands.clear()
+    collapsed.clear()
     bladeAudio.clear()
     anticipation = 0
     local.reset()
@@ -326,10 +332,16 @@ export async function makeGame(send: (input: Input) => void) {
         actor.play(e.power, e.yaw)
         effects.windup(e.power, actor.root.position, e.yaw)
         if (e.power === 'cut') sound('charge', where)
+        if (e.power === 'core') {
+          collapsed.delete(e.player)
+          chargeHands.set(e.player, now)
+          sound('charge', where, true)
+        }
         break
       case 'cast':
         if (e.power === 'core') {
           effects.preview(null)
+          sound('pull', where)
           sound('core', { x: e.x + Math.sin(e.yaw) * e.range, z: e.z + Math.cos(e.yaw) * e.range })
         } else {
           sound(e.power, where)
@@ -349,7 +361,9 @@ export async function makeGame(send: (input: Input) => void) {
         }
         break
       case 'collapse':
+        collapsed.add(e.player)
         sound('collapse', e)
+        sound('push', e)
         effects.burst('collapse', e, 0, 5.5)
         boom.impact(0.035 * Math.max(0, 1 - distance(e, me) / 20))
         break
@@ -367,10 +381,10 @@ export async function makeGame(send: (input: Input) => void) {
         const kind = e.source === 'wall' ? 'wall' : e.kill ? 'kill' : 'hit'
         const height = state.enemies.find((enemy) => enemy.id === e.enemy)?.height ?? 0
         effects.burst(kind, { ...e, y: e.y + 1 + height }, e.yaw, 1)
-        if (e.source === 'katana' && e.kill) {
+        if (e.blade?.reaction === 'diagonal' && e.kill) {
           if (now - lastSever > 42) sound('sever', e)
           lastSever = lastImpact = now
-        } else if (now - lastImpact > 42) {
+        } else if (e.source !== 'collapse' && now - lastImpact > 42) {
           if (e.source === 'katana') sound('bladeHit', e)
           else sound(kind, e)
           lastImpact = now
@@ -498,18 +512,63 @@ export async function makeGame(send: (input: Input) => void) {
     }
     const view = boom.pose(eye, yaw, pitch, sprint, dt, t)
     camera.position.set(view.x, view.y, view.z)
+    const cores = a.cores
+      .filter((c) => !collapsed.has(c.owner))
+      .map((c) => {
+        const next = b.cores.find((v) => v.owner === c.owner)
+        if (!next) return { ...c }
+        return {
+          ...c,
+          x: c.x + (next.x - c.x) * alpha,
+          y: c.y + (next.y - c.y) * alpha,
+          z: c.z + (next.z - c.z) * alpha,
+          life: c.life + (next.life - c.life) * alpha,
+        }
+      })
+    const hands = []
+    for (const [id, start] of chargeHands) {
+      const actor = id === me.id ? local : other,
+        age = (now - start) / 1000
+      const core = cores.find((c) => c.owner === id)
+      if (age > 1.3 || (core && DURATION - core.life >= 5)) {
+        chargeHands.delete(id)
+        continue
+      }
+      const palm = actor.palm()
+      if (core) {
+        const blend = Math.min(1, (DURATION - core.life) / 5)
+        core.x = palm.x + (core.x - palm.x) * blend
+        core.y = palm.y + (core.y - palm.y) * blend
+        core.z = palm.z + (core.z - palm.z) * blend
+      } else if (age > 0.068)
+        hands.push({
+          x: palm.x,
+          y: palm.y,
+          z: palm.z,
+          radius: 0.05 + 0.17 * Math.min(1, age / 0.56),
+          compression: 0,
+        })
+    }
     camera.rotation.set(view.pitch, yaw, view.roll)
     kick *= Math.exp(-8 * dt)
     camera.fov = view.fov + kick
     listener(eye, yaw)
     warning(eye, yaw, t)
+    for (const enemy of a.enemies) {
+      if (!enemy.falling || enemy.height <= 0) continue
+      const next = b.enemies.find((v) => v.id === enemy.id)
+      if (next && next.height === 0 && alpha >= 0.5 && now - lastImpact > 95) {
+        sound('wall', enemy)
+        lastImpact = now
+      }
+    }
     enemies.update(t, dt, a, b, alpha, eye, view)
     for (const [id, hit] of contacts) {
       const tip = (id === me.id ? local : other).bladeTip()
-      effects.edge(tip, hit, hit.blade!.step)
+      if (hit.blade && hit.blade.step !== 'cut') effects.edge(tip, hit, hit.blade.step)
     }
     contacts.clear()
-    effects.update(t, dt, a.cores)
+    effects.update(t, dt, cores, hands)
     environment(t)
     const message =
       now < reminder

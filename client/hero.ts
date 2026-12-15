@@ -1333,6 +1333,13 @@ export function createHero(scene: Scene, partner: boolean) {
       // Last bevel vertex relative to the right wrist's bind pivot.
       return b[8].getAbsolutePositionFromLocal(new Vector3(-0.026, 0, 1.299), model)
     },
+    palm() {
+      model.computeWorldMatrix(true)
+      skeleton.computeAbsoluteMatrices(true)
+      const point = b[5].getAbsolutePosition(model)
+      point.y += 0.23
+      return point
+    },
     get ninja() {
       return gait.ninja
     },
@@ -1416,8 +1423,8 @@ export function createHero(scene: Scene, partner: boolean) {
           tracks.arm(k, 0, 0.44, s * 0.55, -1.75, drawn)
           tracks.arm(k, s * 0.18, -1.68, s * 0.26, -0.08, forward)
         } else if (core && !k) {
-          tracks.arm(k, 0, -2.85, -0.37, -0.64, windup)
-          tracks.arm(k, 0, -1.7, -0.29, -0.16, impact)
+          tracks.arm(k, 0, -2.67, -0.88, -0.37, windup)
+          tracks.arm(k, 0, -2.86, -0.64, -0.16, impact)
         }
         const elbow = frame[k ? C.RightElbow : C.LeftElbow]
         blade.armPose(b, k, 0, elbow, 0, 0, tracks.arms[k])

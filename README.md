@@ -39,7 +39,7 @@ Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustas
 
 **C** ist bei Vorwärtsbewegung die verlässlichere Wahl, weil manche Browser Strg+W zum Schließen des Tabs reservieren. Ein Dash kann einen laufenden Katanaschwung vor dem Treffer abbrechen. Die Anzeige am unteren Rand zeigt Kombostufe und Abklingzeiten. Ein roter Pfeil warnt vor Gegnern außerhalb des Blickfelds.
 
-Jede Figur startet mit 100 Leben und 100 Energie. Pro Sekunde kommen zehn Energie zurück. Katana-Treffer erstatten bis zu zehn Punkte pro Schlag, Stoß, Sog und Raumriss bis zu zwölf pro Einsatz. Tiefpunkt erfasst drei Sekunden lang bis zu zehn Gegner im Umkreis von 5,5 m. Dann kollabiert er und schleudert sie nach außen. Ein harter Aufprall an einer Wand verursacht zusätzlichen Schaden.
+Jede Figur startet mit 100 Leben und 100 Energie. Pro Sekunde kommen zehn Energie zurück. Katana-Treffer erstatten bis zu zehn Punkte pro Schlag, Stoß, Sog und Raumriss bis zu zwölf pro Einsatz. [Tiefpunkt V3](docs/ascension.md) lädt 0,7 Sekunden an der linken Hand. Der Kern bewegt sich nach vorne und steigt 14 m auf. Bis zum Kollaps erfasst er alle freien Gegner mit Sicht zum Kern bis zu 10 m entlang beider Seiten seiner Flugbahn. Du behältst die Kontrolle über die Kamera. Drei Sekunden nach dem Loslassen kollabiert der Kern und schleudert sie nach außen. [Gameplay mit Ton](docs/ascension/gameplay.mp4)
 
 ### Rundweg durch Aschenstadt
 

@@ -1,17 +1,19 @@
-# Himmelsflut · Flutbruch
+# Himmelsflut · Flutbruch · Bewegung und Kampf
 
 **60 Sekunden am zerstörten Fährterminal.** Überlebe allein oder zu zweit drei Angriffswellen. Vom erhöhten Steg siehst du die ganze Gruppe. In der Lagerhalle kannst du Gegner durch einen der vier Zugänge auf eine Linie ziehen. Wenn dir ein Läufer den Weg abschneidet, spring über die Kante oder weiche seitlich aus.
 
-![Tiefpunkt hält die erste Gruppe zwischen Laufsteg und Fährhalle vor dem schrägen Wrack fest.](docs/flutbruch/tiefpunkt.jpg)
+![Ninja-Sprint an der Fährhalle, aufgenommen aus der Seitenansicht der Partie.](docs/bewegung/sprint.jpg)
 
-[Browseraufnahme mit Spielton](docs/flutbruch/abnahme.mp4) · [Laufsteg](docs/flutbruch/sprung.jpg) · [Überfluteter Kai](docs/flutbruch/kai.jpg) · [Lagerhalle](docs/flutbruch/halle.jpg) · [Katana](docs/flutbruch/katana.jpg) · [Dimensionsschnitt](docs/flutbruch/raumriss.jpg) · [Testbericht](docs/testbericht.md) · [Quellen und Lizenzen](ASSET_CREDITS.md)
+[Gameplay mit Spielton](docs/bewegung/gameplay.mp4) · [Seitenansicht derselben Partie](docs/bewegung/seite.mp4) · [Animationssystem und Tests](docs/bewegung.md) · [Quellen und Lizenzen](ASSET_CREDITS.md)
+
+**Zum Ausprobieren** geh mit **V + W** los und halte dann **Shift + W**. Beim längeren Sprint kippt der Oberkörper nach vorn, beide Arme gehen nach hinten. Wechsle direkt auf **S + D**, lass die Tasten los und springe aus dem Stand. Mit **A + C** weichst du seitlich aus. Zieh Gegner mit der rechten Maustaste heran und klicke dreimal links.
 
 ## Lokal starten
 
 Du brauchst Node.js ab 22.12, npm und einen aktuellen Desktop-Browser mit WebGL 2, Maus und Tastatur. Für einen frischen Checkout im Terminal ausführen.
 
 ```sh
-git clone --branch feature/flutbruch https://github.com/Codebreakerrr2/Multiplayer_Platform.git
+git clone --branch feature/flutbruch-motion https://github.com/Codebreakerrr2/Multiplayer_Platform.git
 cd Multiplayer_Platform
 npm ci
 npm run dev
@@ -26,7 +28,8 @@ Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustas
 | Eingabe | Aktion | Energie | Wieder bereit nach |
 | --- | --- | ---: | ---: |
 | Maus und WASD | Umsehen und relativ zur Kamera laufen | – | – |
-| Shift halten | Sprinten bis 9,5 m/s | – | – |
+| V + WASD | Gehen mit 1,73 m/s | – | – |
+| Shift + WASD | Sprint bis 9,5 m/s, fließender Übergang in den Ninja-Sprint | – | – |
 | Leertaste | Springen, in der Luft mit WASD nachsteuern | – | bei Bodenkontakt |
 | Strg links oder C | Dash in Bewegungsrichtung, im Stand nach vorn | 0 | 1,2 s |
 | Linksklick | Katana, bis zu drei schnelle Klicks pro Kombo | 0 | je nach Schlag |
@@ -77,8 +80,8 @@ Die Domain muss auf den Host zeigen. Für Caddy müssen die öffentlichen Ports 
 ## Technik und aktueller Stand
 
 - Der Colyseus-Server simuliert mit 30 Schritten und verschickt 15 Zustände pro Sekunde. Er entscheidet über Bewegung, Treffer, Gegner, Leben, Energie, Abklingzeiten und Runde. Der Client sagt auch Sprung und Dash voraus, gleicht offene Eingaben ab und interpoliert fremde Figuren. Kamera, Skelett, Partikel, Licht und räumliches Audio laufen lokal in Babylon.js.
-- [Leveldaten](shared/level.ts) und [Bewegung](shared/game.ts) verbinden Gelände, Kollisionen und Navigation. Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße. Figuren, Katana, Halle und Wrack sind eigene 3D-Modelle. Die 42 lokalen Tondateien verwenden [externe CC0-Quellen](ASSET_CREDITS.md).
-- [Der Testbericht](docs/testbericht.md) dokumentiert 33 Tests, eine aufgezeichnete Spielsequenz, zwei SDK-Clients, Koop in zwei Chromium-Prozessen, eine vollständige Solo-Runde und Messwerte. Für den nächsten Spieltest bleiben insbesondere Hardware mit dedizierter GPU, zwei unabhängige Internetanschlüsse und die Beurteilung von Eingabegefühl und Klang durch Menschen offen.
+- [Leveldaten](shared/level.ts) und [Bewegung](shared/game.ts) verbinden Gelände, Kollisionen und Navigation. Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben und Maße. Die [Animationsclips](docs/bewegung.md) wurden auf das eigene Skelett übertragen. Figuren, Katana, Halle und Wrack sind eigene 3D-Modelle. Die 48 lokalen Tondateien verwenden [externe CC0-Quellen](ASSET_CREDITS.md).
+- [Die aktuelle Abnahme](docs/bewegung.md) enthält Messungen an den Schuhsohlen, die Prüfung der Klingenbewegung und die Ergebnisse der Spieltests. Der [frühere Testbericht zu Flutbruch](docs/testbericht.md) bezieht sich auf den Ausgangsstand. Für den nächsten Spieltest bleiben insbesondere Hardware mit dedizierter GPU, zwei unabhängige Internetanschlüsse und die Beurteilung von Eingabegefühl und Klang durch Menschen offen.
 - Das Spiel umfasst eine Arena, zwei Gegnertypen und bis zu 16 Gegner allein oder 22 zu zweit. Die Kollisionen folgen vereinfachten Grundrissen. Das Wasser ist begehbar. Es gibt keinen Doppelsprung, kein Luftkampfsystem, keine Wiederbelebung und keine rückwirkende Trefferberechnung. Räume leben im Arbeitsspeicher. Alte Clients müssen nach dem Serverwechsel neu laden.
 
 ## Ausgangsmaterial

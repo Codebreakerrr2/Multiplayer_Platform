@@ -11,8 +11,9 @@ import '@babylonjs/core/Shaders/ShadersInclude/bonesDeclaration'
 import '@babylonjs/core/Shaders/ShadersInclude/bonesVertex'
 import type { Scene } from '@babylonjs/core/scene'
 import { DASH_TICKS, HZ, POWERS, type Power } from '../shared/game'
-import { rescue, run } from './cartoon'
-import { Gait, ease, mix, type HeroMotion } from './heroMotion'
+import { rescue } from './cartoon'
+import { Channel as C } from './motionClips'
+import { Gait, ease, type HeroMotion } from './heroMotion'
 import { BladeAnimation, type Slash } from './heroBlade'
 
 type Action = Slash | Power | 'dash' | 'hurt' | 'dead' | null
@@ -1087,13 +1088,23 @@ export function createHero(scene: Scene, partner: boolean) {
   model.skeleton = skeleton
   const shadow = footprint(scene, root)
   const b = skeleton.bones
-  const gait = new Gait(),
-    blade = new BladeAnimation(),
-    ring = new Vector3()
+  let gait = new Gait(),
+    blade = new BladeAnimation()
+  const ring = new Vector3()
   const lid = new Vector3()
 
   return {
     root,
+    get ninja() {
+      return gait.ninja
+    },
+    get step() {
+      return gait.step
+    },
+    reset() {
+      gait = new Gait()
+      blade = new BladeAnimation()
+    },
     update(time: number, dt: number, speed: number, action: Action, age: number, motion?: HeroMotion) {
       const dead = action === 'dead' ? ease(age / 0.62) : 0
       const dash =
@@ -1106,7 +1117,7 @@ export function createHero(scene: Scene, partner: boolean) {
         core = action === 'core'
       const attack = push || pull || core
       const technique = action === 'slash1' || action === 'slash2' || action === 'slash3' || action === 'cut'
-      blade.sample(technique ? action : null, age)
+      blade.sample(technique ? action : null, age, dt)
       // Centre the fastest part of the gesture on the server's impact tick.
       const delay = attack ? POWERS[action].windup / HZ : 0
       const wind = attack ? ease(age / (delay * 0.7)) : 0
@@ -1121,32 +1132,30 @@ export function createHero(scene: Scene, partner: boolean) {
       shadow.position.y = -altitude
       shadow.visibility = 1 / (1 + altitude * 0.95)
       shadow.scaling.setAll(1 + 0.15 * altitude)
-      gait.pose(b, root, dt, speed, motion, breath, dash, dead, windup, impact)
+      gait.pose(b, root, dt, speed, motion, dash, dead, windup, impact, action === 'hurt' ? age : -1)
+      const frame = gait.tracks.values
       shadow.rotation.set(-gait.slope * Math.sin(root.rotation.y), 0, gait.slope * Math.cos(root.rotation.y))
-      const { wave, drive, sprint, air, fall, rise, brake, land, turn, side } = gait
+      const { wave, drive, sprint, fall, rise, land, turn, side } = gait
       const rush = sprint * drive
       const gesture = windup + impact
-      const idlePose = (1 - drive) * (1 - air) * (1 - gesture) * (1 - dash)
       const twist = blade.twist + (core ? 0.52 * windup - 0.21 * impact : 0)
       const lean =
         blade.lean +
         gait.lean * (1 - 0.88 * gesture) +
         0.06 * impact -
-        0.19 * hurt +
+        0.05 * hurt +
         0.83 * dead +
-        0.022 * breath +
         (push ? -0.185 * windup + 0.24 * impact : pull ? 0.2 * windup - 0.26 * impact : 0)
-      const roll =
-        gait.roll * (1 - blade.weight) + 0.066 * wave - 0.15 * hurt - 0.11 * blade.impact + 0.03 * idlePose
-      b[1].setYawPitchRoll(twist + gait.twist * (1 - blade.weight) + 0.127 * idlePose, lean, roll)
+      const roll = gait.roll * (1 - blade.weight) - 0.15 * hurt + blade.roll
+      b[1].setYawPitchRoll(twist + gait.twist * (1 - blade.weight), lean, roll)
       b[2].setYawPitchRoll(
-        -0.56 * twist - 0.65 * gait.twist + 0.038 * Math.cos(time * 1.25) - 0.12 * idlePose + 0.21 * turn,
-        -0.68 * lean + 0.038 + 0.32 * dead - 0.18 * rise + 0.16 * fall,
-        0.09 * windup - 0.4 * roll,
+        -0.56 * twist + 0.61 * frame[C.HeadYaw] * (1 - blade.weight) + 0.27 * turn,
+        -0.64 * lean + 0.46 * frame[C.HeadPitch] + 0.32 * dead - 0.12 * rise + 0.16 * fall,
+        0.09 * windup - 0.4 * roll + 0.41 * frame[C.HeadRoll],
       )
       b[19].setYawPitchRoll(
         0.049 * Math.sin(time * 4) + 0.04 * wave - 0.22 * turn,
-        0.022 * breath + 0.12 * drive + 0.12 * rush + 0.23 * fall - 0.11 * land,
+        0.12 * drive + 0.12 * rush + 0.23 * fall - 0.11 * land,
         0.05 * Math.cos(time * 3.5) - 0.12 * side,
       )
       const blink = Math.max(
@@ -1160,42 +1169,20 @@ export function createHero(scene: Scene, partner: boolean) {
       for (let k = 0; k < 2; k++) {
         const s = k ? 1 : -1
         const arm = 3 + 3 * k
-        let shoulder = 0.21 + s * wave * run.swing - 0.05 * drive + 0.022 * breath + 0.13 * s * idlePose
-        let elbow = -0.48 - 0.73 * drive - 0.23 * s * wave + 0.126 * s * idlePose
-        let spread = 0.214 + 0.022 * breath + 0.032 * drive
-        let swing = 0
-        shoulder = mix(shoulder, 0.77 + s * wave * 0.28, rush)
-        elbow = mix(elbow, -0.31 - 0.16 * s * wave, rush)
-        spread += 0.135 * rush + 0.37 * brake + 0.34 * land + 0.22 * Math.abs(turn)
-        shoulder = mix(shoulder, -0.11 + 0.65 * s - 0.48 * rise - 0.32 * fall, air) - 0.67 * brake
-        elbow = mix(elbow, -0.7 + 0.23 * s, air) - 0.31 * land
-        spread += 0.39 * air + 0.31 * fall
-        if (k) {
-          shoulder = mix(shoulder, 0.28 + 0.26 * wave + 0.066 * breath, 0.68 * (1 - rush) * (1 - air))
-          elbow = mix(elbow, -0.72 + 0.17 * wave, 0.74 * (1 - rush) * (1 - air))
-          spread += 0.11
-        }
+        const tracks = gait.tracks
         if (k && attack) {
-          shoulder = mix(shoulder, 0.81, gesture)
-          elbow = mix(elbow, -0.49, gesture)
-          spread += 0.22 * gesture
+          tracks.arm(k, 0, 0.81, 0.56, -0.49, gesture)
         } else if (push || pull) {
           const forward = push ? impact : windup
           const drawn = push ? windup : impact
-          shoulder += (-1.68 - shoulder) * forward + (0.44 - shoulder) * drawn
-          elbow += (-0.08 - elbow) * forward + (-1.75 - elbow) * drawn
-          spread += 0.3 * drawn
-          swing = s * 0.18 * forward
+          tracks.arm(k, 0, 0.44, s * 0.55, -1.75, drawn)
+          tracks.arm(k, s * 0.18, -1.68, s * 0.26, -0.08, forward)
+        } else if (core && !k) {
+          tracks.arm(k, 0, -2.85, -0.37, -0.64, windup)
+          tracks.arm(k, 0, -1.7, -0.29, -0.16, impact)
         }
-        if (core && !k) {
-          shoulder += (-2.85 - shoulder) * windup + (-1.7 - shoulder) * impact
-          elbow += -0.06 * windup + 0.42 * impact
-          spread += 0.23 * windup
-        }
-        shoulder = mix(shoulder, 0.76 * gait.forward - s * 0.57 * side, dash) + 0.36 * hurt
-        elbow = mix(elbow, -0.16, dash)
-        spread += 0.24 * dash + 0.22 * Math.abs(side) * dash
-        blade.armPose(b, k, shoulder - dead, elbow, spread, swing)
+        const elbow = frame[k ? C.RightElbow : C.LeftElbow]
+        blade.armPose(b, k, 0, elbow, 0, 0, tracks.arms[k])
         if (!k)
           b[arm + 2].setYawPitchRoll(
             s * 0.12 * impact,

@@ -8,7 +8,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 
-type Role = 'driver' | 'partner'
+type Role = 'driver' | 'runner'
 type Section = [height: number, width: number, depth: number, offsetZ?: number]
 
 // Absolute pivot coordinates in the neutral pose. Section centres use the same
@@ -66,11 +66,11 @@ function tailor(driver: boolean) {
 
   const ink = Color3.FromHexString('#101926')
   const navy = Color3.FromHexString('#1A3048')
-  const oilskin = Color3.FromHexString(driver ? '#315566' : '#FC4522')
-  const piping = Color3.FromHexString(driver ? '#DE9941' : '#FFF0AE')
+  const oilskin = Color3.FromHexString(driver ? '#315566' : '#983451')
+  const piping = Color3.FromHexString(driver ? '#DE9941' : '#ff6935')
   const rim = Color3.FromHexString(driver ? '#64A6A9' : '#FF9431')
-  const skin = Color3.FromHexString(driver ? '#599DA5' : '#B76542')
-  const glow = driver ? new Color3(.16, 2.6, 3) : new Color3(2, 1.75, .7)
+  const skin = Color3.FromHexString(driver ? '#599DA5' : '#6e5066')
+  const glow = driver ? new Color3(.16, 2.6, 3) : new Color3(3, .46, .06)
 
   // Flared raincoat, dark hem, belt, reflective yoke and rolled collar.
   loft(0, oilskin, [
@@ -88,41 +88,33 @@ function tailor(driver: boolean) {
   oval(0, ink, 0, 1.187, -.182, .184, .244, .119)
   oval(0, piping, 0, 1.24, -.291, .119, .028, .009)
 
-  // High-crowned sou'wester with a sloping brim, or a rescue helmet.
-  oval(1, driver ? ink : skin, 0, 1.61, .017, .151, .176, .152, 0, 16)
-  loft(1, driver ? navy : rim, [
-    [1.59, .164, .148, -.048], [1.705, .187, .186],
-    [1.796, .164, .171], [1.853, .115, .121], [1.877, 0, 0],
-  ], 0, 0, 20)
+  // Waterlogged sailors and lean, fin-backed runners have different silhouettes.
+  oval(1, ink, 0, 1.61, .017, .151, .176, .152, 0, 16)
   if (driver) {
+    loft(1, navy, [
+      [1.59, .164, .148, -.048], [1.705, .187, .186],
+      [1.796, .164, .171], [1.853, .115, .121], [1.877, 0, 0],
+    ], 0, 0, 20)
     loft(1, oilskin, [
       [1.677, .16, .155], [1.68, .253, .259, -.015],
       [1.7, .258, .258, -.011], [1.733, .184, .19],
     ], 0, 0, 22)
     loft(1, piping, [[1.737, .186, .19], [1.767, .18, .185]])
-    // Ribs of the drowned sailor's mask.
-    for (let i = -2; i <= 2; i++) {
-      oval(1, rim, .024 * i, 1.524, .144 - Math.abs(i) * .007,
-        .007, .034 - Math.abs(i) * .007, .011, 0, 6)
-    }
   } else {
-    oval(1, ink, 0, 1.644, .075, .166, .083, .115)
-    oval(1, rim, 0, 1.644, .093, .163, .068, .111)
-    oval(1, navy, 0, 1.644, .109, .161, .06, .105)
-    oval(1, glow, -.044, 1.672, .207, .047, .007, .005, .04)
-    oval(1, ink, 0, 1.53, .116, .053, .009, .011)
-    oval(1, navy, 0, 1.72, .092, .19, .026, .148)
-    oval(1, piping, 0, 1.795, .168, .04, .041, .009)
-  }
-
-  for (const s of [-1, 1]) {
-    oval(1, driver ? skin : navy, s * .152, 1.606, -.016, .036, .056, .038)
-    if (driver) {
-      oval(1, glow, s * .061, 1.628, .156, .045, .031, .018, s * .26)
-    } else {
-      oval(1, ink, s * .168, 1.617, .012, .043, .075, .066)
-      oval(1, rim, s * .196, 1.617, .012, .024, .053, .043)
+    oval(1, oilskin, 0, 1.64, -.074, .21, .22, .21)
+    for (let j = -1; j <= 1; j++) {
+      loft(1, piping, [[1.69,.062,.105],[1.8,.05,.093,-.055],[1.99-Math.abs(j)*.08,.003,.004,-.29]], j*.093)
     }
+    for (let k=0;k<4;k++) {
+      loft(0, rim, [[1+k*.11,.07,.07],[1.15+k*.11,.061,.118,-.09],[1.27+k*.11,0,0,-.27]],0,-.18)
+    }
+  }
+  for (let i=-2; i<=2; i++) {
+    oval(1, rim, .024*i, 1.524, .144-Math.abs(i)*.007, .007, .034-Math.abs(i)*.007, .011, 0, 6)
+  }
+  for (const s of [-1, 1]) {
+    oval(1, skin, s*.152, 1.606, -.016, .036, .056, .038)
+    oval(1, glow, s*.061, 1.628, .156, driver ? .045:.06, driver ? .031:.022, .018, s*.36)
     oval(0, rim, s * .129, 1.29, .184, .021, .111, .018, -s * .28)
 
     const arm = s < 0 ? 2 : 4
@@ -138,7 +130,7 @@ function tailor(driver: boolean) {
       [.925, .09, .088], [1.01, .105, .11], [1.099, 0, 0],
     ], x)
     loft(elbow, driver ? rim : glow, [[.761, .086, .09], [.794, .091, .093]], x)
-    const glove = driver ? skin : ink
+    const glove = skin
     oval(elbow, glove, x, .685, .01, .065, .093, .073)
     oval(elbow, glove, x - .035 * s, .677, .07, .031, .067, .038)
     for (let j = -1; j <= 1; j++) {
@@ -230,13 +222,15 @@ export function createActor(scene: Scene, type: Role) {
   mesh.skeleton = skeleton
   const driver = type === 'driver'
 
+  if (!driver) mesh.scaling.set(.83,.94,.88)
   let step = Math.random() * 2 * Math.PI
   let stride = 0, hover = 0, reach = 0, flash = 0
   const phase = step
   return {
     root,
+    opacity(value:number) { mesh.visibility=value },
     update(timeSeconds: number, dtSeconds: number, moving: boolean, attacking: boolean,
-      pulled: boolean, hit: boolean) {
+      pulled: boolean, hit: boolean, height: number, stagger: boolean, leap: boolean, dying = 0) {
       const blend = 1 - Math.exp(-13 * dtSeconds)
       stride += ((moving ? 1 : 0) - stride) * blend
       hover += ((pulled ? 1 : 0) - hover) * blend
@@ -247,8 +241,15 @@ export function createActor(scene: Scene, type: Role) {
       const breath = Math.sin(timeSeconds * 3.2 + phase)
       const wave = Math.sin(step) * stride
       const sway = driver ? .106 * wave + .042 * breath : .036 * wave
-      const lean = (driver ? .16 + .31 * reach : .04) + .065 * stride - .38 * hover
-      mesh.position.y = .008 * breath - .04 * Math.abs(wave) + hover * (.23 + .064 * breath)
+      const lean = (driver ? .16 : .40) + .31 * reach + .065 * stride - .38 * hover - (stagger ? .32 : 0)
+      const liftBack = stagger ? Math.min(1,height*2+.24) : 0
+      mesh.position.y = height + .014*breath + .043*Math.abs(wave) + hover*.055*breath
+      shadow.scaling.setAll(Math.max(.05, 1-height*.36-dying))
+      mesh.scaling.y = (driver?1:.94) * (1-dying**3)
+      mesh.rotation.x = liftBack*.6 + dying*1.1 + (leap ? .38:0)
+      mesh.position.y += .55*(liftBack+dying)
+      mesh.rotation.z = dying*(driver ? .72:-1.2) + hover*.28*breath
+      if (!driver) mesh.position.y -= .035*stride
       mesh.position.x = sway * .43
       const b = skeleton.bones
       b[0].setYawPitchRoll(wave * .13, lean - flash * 1.7, sway + hover * .15 * breath)
@@ -258,12 +259,10 @@ export function createActor(scene: Scene, type: Role) {
         const walk = s * wave
         const arm = 2 + i * 2
         const hip = arm + 4
-        const swing = driver
-          ? -.65 + s * .18 + walk * .37 - .92 * reach
-          : -.08 + walk * .46 - .58 * reach
-        b[arm].setYawPitchRoll(-s * .14, swing - hover * .4, s * (.095 + .79 * hover))
+        const swing = -.63 + s*.18 + walk*(driver ? .37:.89) - 1.22*reach + liftBack*.72
+        b[arm].setYawPitchRoll(-s * .14, swing - hover * .4, s * (.095 + .79 * hover + .92 * liftBack))
         b[arm + 1].setYawPitchRoll(0, driver ? -.29 + .19 * reach : -.54 - .47 * stride - .25 * reach, -s * .12)
-        b[hip].setYawPitchRoll(0, -.57 * walk - .26 * hover, s * .045)
+        b[hip].setYawPitchRoll(0, -.57 * walk - .26 * hover - liftBack*.5, s * .045)
         const lift = Math.max(0, s * Math.cos(step)) * stride
         b[hip + 1].setYawPitchRoll(0, .08 + .66 * lift + hover * .62, 0)
       }

@@ -10,12 +10,15 @@ const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 class PierRoom extends Room {
   maxClients = 2
   maxMessagesPerSecond = 90
-  private simulation = new Simulation()
+  private simulation!: Simulation
 
-  async onCreate() {
+  async onCreate(options: { solo?: boolean }) {
+    const solo = options?.solo === true
+    this.maxClients = solo ? 1 : 2
+    this.simulation = new Simulation(solo)
     this.roomId = Array.from({ length: 10 }, () => alphabet[randomInt(alphabet.length)]).join('')
     await this.setPrivate(true)
-    this.onMessage('ready', client => this.simulation.ready(client.sessionId))
+    this.onMessage('ready', (client) => this.simulation.ready(client.sessionId))
     this.onMessage('input', (client, input) => this.simulation.input(client.sessionId, input))
     this.setFixedTimestep(() => {
       for (const event of this.simulation.step()) this.broadcast('event', event)
@@ -38,7 +41,7 @@ const port = Number(process.env.PORT ?? 3000)
 const server = new Server({
   greet: false,
   transport: new WebSocketTransport({ pingInterval: 2500, pingMaxRetries: 2, maxPayload: 8192 }),
-  express: async app => {
+  express: async (app) => {
     app.disable('x-powered-by')
     // Claim / explicitly so the Colyseus fallback page doesn't replace the game.
     app.get('/', (_req, _res, next) => next())

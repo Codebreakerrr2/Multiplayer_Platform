@@ -2,201 +2,355 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Simulation } from '../server/simulation'
 import {
-  COOLDOWN, COST, DURATION, FIRE_INTERVAL, HZ, MAG, RELOAD, clear, distance,
-  walkable, type Input,
+  DURATION,
+  HZ,
+  MATCH,
+  MAX_TARGETS,
+  POWERS,
+  RADIUS,
+  clear,
+  distance,
+  walkable,
+  type GameEvent,
+  type Input,
 } from '../shared/game'
 
-function game() {
-  const sim = new Simulation()
+function game(solo = true) {
+  const sim = new Simulation(solo)
   sim.add('west')
-  sim.add('east')
   sim.ready('west')
-  sim.ready('east')
+  if (!solo) {
+    sim.add('east')
+    sim.ready('east')
+  }
   return sim
+}
+
+// Keep the real enemy IDs and their matching server-side AI state.
+function arena(...positions: [number, number][]) {
+  const sim = game()
+  const s = sim.state
+  s.enemies = positions.map(([x, z], i) => Object.assign(s.enemies[i], { x, z }))
+  return { sim, s, p: s.players[0], targets: [...s.enemies] }
 }
 
 function input(seq: number, patch: Partial<Input> = {}): Input {
   return {
-    seq, round: 1, forward: 0, right: 0, yaw: -Math.PI / 2, pitch: 0,
-    sprint: false, fire: false, reload: false, cast: false, ...patch,
+    seq,
+    round: 1,
+    forward: 0,
+    right: 0,
+    yaw: -Math.PI / 2,
+    pitch: 0,
+    sprint: false,
+    dash: false,
+    power: null,
+    ...patch,
   }
 }
 
 function advance(sim: Simulation, ticks: number) {
-  for (let n = 0; n < ticks; n++) sim.step()
+  const events: GameEvent[] = []
+  for (let n = 0; n < ticks; n++) events.push(...sim.step())
+  return events
 }
 
-test('Treiber umgehen den Kiosk, holen aus und treffen erst in Reichweite', () => {
+test('Ungültige, alte und fremde Eingaben werden verworfen. Ein Paketstau erhöht das Tempo nicht.', () => {
   const sim = game()
+  const p = sim.state.players[0]
+  const start = structuredClone(p)
+  for (const patch of [
+    { yaw: NaN },
+    { sprint: 1 },
+    { seq: 0 },
+    { round: 2 },
+    { forward: Infinity },
+    { right: 1.1 },
+    { pitch: Math.PI },
+    { dash: 'yes' },
+    { power: 'unknown' },
+  ]) {
+    sim.input(p.id, { ...input(1, { power: 'cut' }), ...patch } as Input)
+  }
+  sim.input('guest', input(1, { dash: true }))
+  assert.deepEqual(sim.step(), [])
+  assert.deepEqual(p, start)
+
+  for (let seq = 1; seq <= 60; seq++) sim.input(p.id, input(seq, { forward: 1, right: 1, sprint: true }))
+  sim.step()
+  assert.ok(Math.abs(distance(p, start) - 7.65 / HZ) < 1e-6)
+  advance(sim, 10)
+  assert.equal(p.ack, 60)
+  const stopped = structuredClone(p)
+  sim.input(p.id, input(60, { dash: true }))
+  sim.step()
+  assert.deepEqual(p, stopped)
+})
+
+test('Sog kostet beim Ausholen Energie und belohnt den Treffer erst beim Auslösen', () => {
+  const {
+    sim,
+    p,
+    targets: [e],
+  } = arena([-5, -7])
+  const spec = POWERS.pull
+  p.energy = spec.cost
+  sim.input(p.id, input(1, { power: 'pull' }))
+  assert.deepEqual(
+    sim.step().map((ev) => ev.type),
+    ['windup'],
+  )
+  assert.equal(p.energy, 0)
+  assert.equal(p.cooldowns.pull, spec.cooldown)
+  assert.deepEqual(advance(sim, spec.windup - 1), [])
+  assert.equal(e.hp, 95)
+  const before = distance(e, p)
+  const events = sim.step()
+  assert.deepEqual(
+    events.map((ev) => ev.type),
+    ['cast', 'hit'],
+  )
+  assert.equal(e.hp, 83)
+  assert.equal(p.energy, Math.floor(sim.state.tick / 3) + 3)
+  assert.ok(e.height > 0 && e.stagger > 0)
+
+  p.energy = 100
+  sim.input(p.id, input(2, { power: 'pull' }))
+  assert.deepEqual(advance(sim, 10), [])
+  assert.ok(distance(e, p) < before - 4)
+  assert.equal(p.energy, 100)
+  assert.equal(p.cooldowns.pull, spec.cooldown - spec.windup - 10)
+})
+
+test('Zu wenig Energie verhindert Tiefpunkt auch nach Ablauf des Eingabepuffers', () => {
+  const { sim, s, p } = arena([-9, -7])
+  p.energy = 0
+  sim.input(p.id, input(1, { power: 'core' }))
+  assert.deepEqual(advance(sim, 9), [])
+  assert.equal(p.energy, 3)
+  p.energy = POWERS.core.cost
+  assert.deepEqual(advance(sim, POWERS.core.windup + 1), [])
+  assert.equal(s.cores.length, 0)
+  assert.equal(p.cooldowns.core, 0)
+})
+
+test('Stoß schleudert den Treiber gegen den Kiosk. Erst der Aufprall tötet ihn.', () => {
+  const {
+    sim,
+    s,
+    p,
+    targets: [e],
+  } = arena([4, -4.5])
+  sim.input(p.id, input(1, { power: 'push', yaw: 0 }))
+  const events = advance(sim, POWERS.push.windup + 1)
+  const hits = events.filter((ev) => ev.type === 'hit')
+  assert.deepEqual(
+    hits.map((ev) => [ev.enemy, ev.source, ev.kill]),
+    [[e.id, 'push', false]],
+  )
+  assert.ok(e.z > -4.5 && e.height > 0 && e.stagger > 0)
+  const impact = sim.step().filter((ev) => ev.type === 'hit')
+  assert.deepEqual(
+    impact.map((ev) => [ev.player, ev.enemy, ev.source, ev.kill]),
+    [[p.id, e.id, 'wall', true]],
+  )
+  assert.ok(walkable(e))
+  assert.equal(s.enemies.length, 0)
+  assert.equal(s.kills, 1)
+})
+
+test('Raumriss trifft mehrere Gegner entlang der gewählten Bahn und verschont Ziele außerhalb', () => {
+  const { sim, s, p, targets } = arena([1, -7], [-4, -6], [-10, -8], [-3, -4], [8, -7], [-16, -7])
+  sim.input(p.id, input(1, { power: 'cut' }))
+  sim.input(p.id, input(2, { yaw: 0 }))
+  const windup = advance(sim, POWERS.cut.windup)
+  assert.deepEqual(
+    windup.map((ev) => ev.type),
+    ['windup'],
+  )
+  assert.equal(s.kills, 0)
+  const hits = sim.step().filter((ev) => ev.type === 'hit')
+  assert.deepEqual(
+    hits.map((ev) => ev.enemy),
+    targets.slice(0, 3).map((e) => e.id),
+  )
+  assert.ok(hits.every((hit) => hit.source === 'cut' && hit.kill && hit.player === p.id))
+  assert.deepEqual(s.enemies, targets.slice(3))
+  assert.equal(s.kills, 3)
+})
+
+test('Die Hafensperre stoppt Dash, Schnitt und Kern. Der Sog reicht nicht durch die Wand.', () => {
+  const {
+    sim,
+    s,
+    p,
+    targets: [e],
+  } = arena([12.5, -4])
+  Object.assign(p, { x: 8, z: -4 })
+  const yaw = Math.PI / 2
+  sim.input(p.id, input(1, { yaw, dash: true, power: 'cut' }))
+  sim.input(p.id, input(2, { yaw, power: 'core' }))
+  const events = advance(sim, 1 + POWERS.cut.windup + POWERS.core.windup)
+  assert.deepEqual(
+    events.flatMap((ev) => (ev.type === 'cast' ? [ev.power] : [])),
+    ['cut', 'core'],
+  )
+  assert.ok(walkable(p) && p.x < 10)
+  const core = s.cores[0]
+  assert.ok(walkable(core) && core.x < 10)
+  assert.ok(distance(e, core) < RADIUS && !clear(core, e))
+  assert.equal(e.hp, 95)
+  assert.equal(e.pulled, false)
+})
+
+test('Tiefpunkt zieht nur die nächsten sichtbaren Ziele bis zur Obergrenze an', () => {
+  const sim = game(false)
   const s = sim.state
+  advance(sim, 5 * HZ) // Wait for the first reinforcements, with real AI state.
   const p = s.players[0]
-  s.players[1].hp = 0
-  const e = s.enemies[0]
-  s.enemies = [e]
-  Object.assign(e, { x: p.x, z: 7 })
+  Object.assign(p, { x: 8, z: -6 })
+  sim.input(p.id, input(1, { power: 'core', pitch: Math.PI / 2, yaw: 0 }))
+  advance(sim, POWERS.core.windup)
+  const near = s.enemies.slice(0, MAX_TARGETS)
+  near.forEach((e, i) => Object.assign(e, { x: 7 + (i % 3), z: -3 - Math.floor(i / 3) }))
+  const extra = s.enemies[MAX_TARGETS]
+  Object.assign(extra, { x: 8, z: -8.5 })
+  s.enemies = [extra, ...near]
+  sim.step()
+  assert.equal(s.enemies.filter((e) => e.pulled).length, MAX_TARGETS)
+  assert.ok(distance(extra, s.cores[0]) < RADIUS && !extra.pulled)
+})
+
+test('Tiefpunkt hält drei Sekunden, hebt Gegner an und schleudert sie beim Kollaps einmalig weg', () => {
+  const {
+    sim,
+    s,
+    p,
+    targets: [e, far],
+  } = arena([-1, -7], [15, 8])
+  sim.input(p.id, input(1, { power: 'core', pitch: 0.25 }))
+  advance(sim, POWERS.core.windup + 1)
+  const core = s.cores[0]
+  assert.equal(core.life, 3 * HZ)
+  assert.ok(e.pulled && e.height > 0 && !far.pulled)
+  const start = distance(e, core)
+  advance(sim, DURATION - 1)
+  assert.equal(core.life, 1)
+  assert.ok(distance(e, core) < start && e.pulled)
+  const before = distance(e, core)
+  const events = sim.step()
+  assert.deepEqual(
+    events.filter((ev) => ev.type === 'collapse').map((ev) => ev.player),
+    [p.id],
+  )
+  assert.deepEqual(
+    events.filter((ev) => ev.type === 'hit').map((ev) => [ev.enemy, ev.source]),
+    [[e.id, 'collapse']],
+  )
+  assert.ok(!e.pulled && e.stagger > 0 && distance(e, core) > before)
+  assert.equal(e.hp, 19)
+  assert.equal(s.cores.length, 0)
+  assert.deepEqual(sim.step(), [])
+})
+
+test('Treiber umgehen den Kiosk, holen aus und treffen erst in Reichweite', () => {
+  const {
+    sim,
+    s,
+    p,
+    targets: [e],
+  } = arena([4, 7])
   assert.ok(!clear(e, p))
   let windup = false
   for (let n = 0; n < HZ * 12 && p.hp === 100; n++) {
+    s.enemies = [e] // Isolate this route from later waves.
     sim.step()
     assert.ok(walkable(e))
     if (e.attacking && p.hp === 100) windup = true
   }
   assert.ok(windup)
-  assert.equal(p.hp, 80)
+  assert.equal(p.hp, 89)
   assert.ok(clear(e, p) && distance(e, p) < 1.6)
 })
 
-test('Ungültige, alte und fremde Eingaben werden verworfen. Ein Paketstau erhöht das Tempo nicht.', () => {
-  const sim = game()
-  const p = sim.state.players[0]
-  const start = { ...p }
-  for (const patch of [{ yaw: NaN }, { sprint: 1 }, { seq: 0 }, { round: 2 }, { forward: Infinity }]) {
-    sim.input(p.id, { ...input(1, { fire: true }), ...patch } as Input)
-  }
-  sim.input('guest', input(1))
-  sim.step()
-  assert.deepEqual(p, start)
-
-  for (let seq = 1; seq <= 60; seq++) sim.input(p.id, input(seq, { forward: 1, right: 1, sprint: true }))
-  sim.step()
-  assert.ok(Math.abs(distance(p, start) - 7.5 / HZ) < 1e-6)
-  advance(sim, 10)
-  const stopped = { ...p }
-  assert.equal(p.ack, 60)
-  sim.input(p.id, input(60, { forward: 1 }))
-  sim.step()
-  assert.deepEqual(p, stopped)
+test('Der Läufer schlägt im Nahbereich zu, ohne über sein Ziel hinwegzuspringen', () => {
+  const {
+    sim,
+    p,
+    targets: [e],
+  } = arena([3, -7])
+  e.kind = 'runner'
+  assert.equal(sim.step()[0]?.type, 'attack')
+  advance(sim, 9)
+  assert.ok(e.attacking && !e.leaping && !e.height && p.hp === 100)
+  assert.equal(sim.step()[0]?.type, 'hurt')
+  assert.equal(p.hp, 86)
 })
 
-test('Kiosk blockiert Bewegung, Treffer und Kernplatzierung', () => {
-  const sim = game()
-  const s = sim.state
-  const p = s.players[0]
-  const e = s.enemies[0]
-  Object.assign(e, { x: p.x, z: 6 })
-  s.enemies = [e]
-  for (let seq = 1; seq <= HZ; seq++) {
-    sim.input(p.id, input(seq, { yaw: 0, forward: 1, sprint: true, fire: true, cast: seq === 1 }))
-    assert.ok(!sim.step().some(ev => ev.type === 'hit'))
-    assert.ok(walkable(p) && p.z < -3)
+test('Der angekündigte Sprung trifft ein stehendes Ziel. Ein seitlicher Dash weicht ihm aus.', () => {
+  for (const dash of [false, true]) {
+    const {
+      sim,
+      p,
+      targets: [e],
+    } = arena([1, -7])
+    e.kind = 'runner'
+    assert.equal(sim.step()[0]?.type, 'attack')
+    advance(sim, 11)
+    assert.ok(e.leaping && e.height > 0 && p.hp === 100)
+    if (dash) sim.input(p.id, input(1, { dash, yaw: 0 }))
+    const events = advance(sim, 6)
+    assert.equal(
+      events.some((ev) => ev.type === 'hurt'),
+      !dash,
+    )
+    assert.equal(p.hp, dash ? 100 : 86)
+    assert.equal(e.z, -7)
+    assert.ok(!e.leaping && !e.attacking)
   }
-  assert.ok(s.cores[0].z < -3 && s.cores[0].z > -4)
-  assert.equal(p.energy, 0)
 })
 
-test('Takt trifft das vordere Ziel. Schaden, Feuerrate, Energie und Nachladen bestimmt die Simulation.', () => {
+test('Eine Minute Überleben beendet die Runde auch bei verbleibenden Gegnern', () => {
   const sim = game()
   const s = sim.state
-  const p = s.players[0]
-  const first = s.enemies[0]
-  const second = s.enemies[2]
-  Object.assign(second, { x: -17, z: first.z })
-  s.enemies = [second, first]
-  const shots = []
-  for (let seq = 1; seq <= 1 + FIRE_INTERVAL * 3; seq++) {
-    sim.input(p.id, input(seq, { fire: true }))
-    shots.push(...sim.step().filter(e => e.type === 'hit'))
+  assert.equal(MATCH, 60 * HZ)
+  let runner = false
+  for (let tick = 1; tick <= MATCH; tick++) {
+    // Control health to isolate the timer from difficulty and player skill.
+    s.players[0].hp = 100
+    sim.step()
+    runner ||= s.enemies.some((e) => e.kind === 'runner')
+    assert.ok(s.enemies.length <= 16)
+    assert.equal(s.left, MATCH - tick)
+    assert.equal(s.phase, tick === MATCH ? 'won' : 'playing')
   }
-  assert.deepEqual(shots.map(e => e.enemy), [first.id, first.id, first.id, second.id])
-  assert.deepEqual(shots.map(e => e.kill), [false, false, true, false])
-  assert.equal(s.remaining, 17)
-  assert.equal(s.enemies.length, 1)
-  assert.equal(second.hp, 60)
-  assert.equal(p.energy, COST + 10)
-  assert.equal(p.ammo, MAG - 4)
-  sim.input(p.id, input(100, { reload: true }))
-  sim.step()
-  assert.equal(p.reload, RELOAD)
-  advance(sim, RELOAD - 2)
-  sim.input(p.id, input(101, { fire: true }))
+  assert.ok(runner && s.enemies.length > 0)
   assert.deepEqual(sim.step(), [])
-  assert.equal(p.ammo, MAG - 4)
-  sim.step()
-  assert.equal(p.ammo, MAG)
+  assert.equal(s.left, 0)
 })
 
-test('Tiefpunkt zieht höchstens acht sichtbare Gegner für drei Sekunden. Wände schützen.', () => {
-  const sim = game()
-  const s = sim.state
-  const p = s.players[0]
-  Object.assign(p, { x: 8.5, z: -4 })
-  const sample = s.enemies[0]
-  s.enemies = Array.from({ length: 9 }, (_, i) =>
-    ({ ...sample, id: i + 1, x: p.x - i % 3, z: p.z - 1 - Math.floor(i / 3) }))
-  const blocked = { ...sample, id: 10, x: 12.4, z: -4 }
-  const far = { ...sample, id: 11, x: 8, z: 2 }
-  s.enemies.push(blocked, far)
-  sim.input(p.id, input(1, { cast: true, pitch: Math.PI / 2 }))
-  sim.step()
-  assert.equal(s.enemies.filter(e => e.pulled).length, 8)
-  assert.equal(blocked.pulled, false)
-  assert.equal(far.pulled, false)
-  assert.equal(p.energy, 0)
-  assert.equal(p.cooldown, COOLDOWN)
-  assert.equal(s.cores[0].life, 3 * HZ)
-  assert.ok(distance(s.enemies[0], p) < 1)
-
-  p.energy = 100
-  sim.input(p.id, input(2, { cast: true }))
-  sim.step()
-  assert.equal(p.energy, 100)
-  advance(sim, DURATION - 2)
-  assert.equal(s.cores[0].life, 1)
-  sim.step()
-  assert.equal(s.cores.length, 0)
-  assert.ok(s.enemies.every(e => !e.pulled))
-  p.energy = COST - 1
-  p.cooldown = 0
-  sim.input(p.id, input(3, { cast: true }))
-  sim.step()
-  assert.equal(s.cores.length, 0)
-})
-
-test('Das Duo kann alle 18 Treiber besiegen und gemeinsam mit frischen Werten neu starten', () => {
-  const sim = game()
+test('Nach Niederlage warten beide auf den Neustart. Alte Pakete und abgebrochene Partien werden verworfen.', () => {
+  const sim = game(false)
   const s = sim.state
   const initial = structuredClone(s.players)
-  const kills = new Set<number>()
-  for (let seq = 1; seq <= HZ * 60 && s.phase === 'playing'; seq++) {
-    for (const p of s.players) {
-      const target = s.enemies.filter(e => clear(p, e)).sort((a, b) => distance(p, a) - distance(p, b))[0]
-      if (!target) continue
-      sim.input(p.id, input(seq, {
-        yaw: Math.atan2(target.x - p.x, target.z - p.z),
-        fire: true, reload: p.ammo === 0,
-      }))
-    }
-    for (const e of sim.step()) if (e.type === 'hit' && e.kill) kills.add(e.enemy)
-    assert.ok(s.enemies.length <= 10)
-  }
-  assert.equal(s.phase, 'won')
-  assert.equal(kills.size, 18)
-  assert.equal(s.remaining, 0)
+  sim.input('west', input(1, { power: 'cut' }))
+  advance(sim, MATCH)
+  assert.equal(s.phase, 'lost')
+  assert.ok(s.kills > 0 && s.players.every((p) => p.hp === 0))
   sim.ready('west')
-  assert.equal(s.phase, 'won')
+  assert.equal(s.phase, 'lost')
   sim.ready('east')
   assert.equal(s.round, 2)
   assert.equal(s.phase, 'playing')
-  assert.equal(s.remaining, 18)
-  assert.deepEqual(s.players, initial)
-})
-
-test('Niederlage, Neustart und Abbruch lassen keine Eingaben aus der alten Partie zu', () => {
-  const sim = game()
-  const s = sim.state
-  advance(sim, HZ * 30)
-  assert.equal(s.phase, 'lost')
-  assert.ok(s.players.every(p => p.hp === 0))
-  sim.ready('west')
-  sim.ready('east')
-  sim.input('west', input(1, { fire: true, cast: true }))
+  assert.equal(s.left, MATCH)
+  assert.equal(s.kills, 0)
+  sim.input('west', input(2, { power: 'core', dash: true }))
   assert.deepEqual(sim.step(), [])
-  assert.equal(s.round, 2)
-  assert.equal(s.players[0].ammo, MAG)
+  assert.deepEqual(s.players, initial)
   sim.remove('west')
   assert.equal(s.phase, 'lobby')
   assert.equal(s.disconnected, true)
-  assert.equal(s.players.length, 1)
+  assert.equal(s.enemies.length, 0)
   sim.ready('east')
   sim.add('new')
   assert.equal(s.phase, 'lobby')

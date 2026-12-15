@@ -1,9 +1,9 @@
-import { HZ, move, type Snapshot, type Input, type Player, type Point } from '../shared/game'
+import { HZ, move, type Snapshot, type Input, type Player, type Point, type Motion } from '../shared/game'
 
 // Re-run only the local steps the server has not yet acknowledged.
 export class Prediction {
   private pending: Input[] = []
-  position: Point = { x: 0, z: 0 }
+  position: Motion = { x: 0, z: 0, dashLeft: 0, dashCooldown: 0, dashYaw: 0 }
 
   push(input: Input) {
     this.pending.push(input)
@@ -21,8 +21,8 @@ export class Prediction {
   }
 
   reconcile(player: Player) {
-    this.pending = player.hp ? this.pending.filter(i => i.seq > player.ack) : []
-    this.position = {x: player.x, z: player.z}
+    this.pending = player.hp ? this.pending.filter((i) => i.seq > player.ack) : []
+    this.position = { ...player }
     for (const i of this.pending) move(this.position, i)
   }
 }
@@ -42,9 +42,10 @@ export class Timeline {
   sample(dt: number) {
     const latest = this.frames.at(-1)!
     const drift = latest.tick - 3 - this.head
-    this.head = Math.min(latest.tick, Math.max(latest.tick - 6, this.head + dt * HZ * (1 + drift * .05)))
+    this.head = Math.min(latest.tick, Math.max(latest.tick - 6, this.head + dt * HZ * (1 + drift * 0.05)))
     while (this.frames.length > 1 && this.frames[1].tick <= this.head) this.frames.shift()
-    const a = this.frames[0], b = this.frames[1] ?? a
+    const a = this.frames[0],
+      b = this.frames[1] ?? a
     const alpha = a === b ? 0 : Math.max(0, (this.head - a.tick) / (b.tick - a.tick))
     return { a, b, alpha }
   }

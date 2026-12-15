@@ -1,28 +1,63 @@
-import { COST, HZ, type Snapshot, type Player } from '../shared/game'
+import { HZ, POWERS, type Snapshot, type Player, type Power } from '../shared/game'
+import { icon } from './icons'
 import './hud.css'
 
 export function el<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T
 }
 
-export function updateHud(state: Snapshot, me: Player, ally: Player) {
-  el('hud').classList.toggle('spectate', me.hp <= 0)
-  el('watch').hidden = me.hp > 0
-  el('remaining').textContent = state.remaining + ' Treiber'
-  el('hp').textContent = String(me.hp)
-  el('ep').textContent = String(me.energy)
-  el('ammo').textContent = String(me.ammo)
-  el<HTMLMeterElement>('health').value = me.hp
-  el<HTMLMeterElement>('health').style.setProperty('--bar', me.hp <= 40 ? '#ff7042' : '#fff6e3')
-  el<HTMLMeterElement>('allyHealth').value = ally.hp
-  el<HTMLMeterElement>('energy').value = me.energy
-  el('ally').children[1].textContent = ally.hp > 0 ? 'Partner' : 'Ausgeschieden'
-  el('ability').classList.toggle('spent', !!me.cooldown || me.energy < COST)
-  el('cooldown').textContent = me.cooldown ? Math.ceil(me.cooldown / HZ) + ' s verbleibend'
-    : me.energy >= COST ? 'Bereit · 40 Energie' : 'Noch ' + (COST - me.energy) + ' Energie'
+const keys = { push: 'LMT', pull: 'RMT', core: 'Q', cut: 'E', dash: 'Leertaste' }
+type Ability = Power | 'dash'
+const slots = Object.keys(keys) as Ability[]
+el('skills').innerHTML = slots
+  .map(
+    (k) =>
+      `<div id="skill-${k}" class="skill"><div class="glyph">${icon(k)}</div>
+  <div><b>${k === 'dash' ? 'Dash' : POWERS[k].label}</b><small id="cooldown-${k}"></small></div>
+  <kbd>${keys[k]}</kbd></div>`,
+  )
+  .join('')
+
+function display(id: string, text: string) {
+  const node = el(id)
+  if (node.textContent !== text) node.textContent = text
 }
 
-export function feedback(kind: 'hit'|'kill'|'hurt') {
+export function updateHud(state: Snapshot, me: Player, ally?: Player) {
+  el('hud').classList.toggle('spectate', me.hp <= 0)
+  el('watch').hidden = me.hp > 0
+  const secs = Math.ceil(state.left / HZ)
+  display('clock', secs === 60 ? '01:00' : '00:' + String(secs).padStart(2, '0'))
+  el('clock').classList.toggle('last', secs <= 10)
+  display('wave', 'Flut 0' + (1 + Math.floor((60 - secs) / 20)))
+  display('kills', String(state.kills))
+  display('hp', String(me.hp))
+  display('ep', String(me.energy))
+  el<HTMLMeterElement>('health').value = me.hp
+  el<HTMLMeterElement>('health').style.setProperty('--bar', me.hp <= 33 ? '#ff7042' : '#fff6e3')
+  el<HTMLMeterElement>('energy').value = me.energy
+  el('ally').hidden = !ally
+  if (ally) {
+    el<HTMLMeterElement>('allyHealth').value = ally.hp
+    el('ally').children[1].textContent = ally.hp > 0 ? 'Partner' : 'Ausgeschieden'
+  }
+  for (const key of slots) {
+    const ticks = key === 'dash' ? me.dashCooldown : me.cooldowns[key]
+    const cost = key === 'dash' ? 0 : POWERS[key].cost
+    const box = el('skill-' + key)
+    box.classList.toggle('spent', !!ticks || me.energy < cost)
+    display(
+      'cooldown-' + key,
+      ticks
+        ? (Math.ceil((ticks * 10) / HZ) / 10).toFixed(1).replace('.', ',') + ' s'
+        : me.energy < cost
+          ? 'Fehlen ' + (cost - me.energy)
+          : 'Bereit',
+    )
+  }
+}
+
+export function feedback(kind: 'hit' | 'kill' | 'hurt') {
   const item = el(kind === 'hurt' ? 'hurt' : 'hit')
   item.style.color = kind === 'kill' ? '#ff6530' : '#abfff0'
   item.animate([{ opacity: 1 }, { opacity: 0 }], kind === 'hurt' ? 480 : 240)

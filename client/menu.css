@@ -132,3 +132,15 @@ dialog p,.pause p { line-height:1.5; color:#c8dbe2 }
   .primary,.secondary { min-height:46px }
   #menu[data-screen] h1 { font-size:min(10vw,12vh) }
 }
+#solo [data-icon="play"] svg { fill:currentColor; stroke-width:1 }
+#result { color:#b3fff0; font:700 29px var(--condensed); padding:14px 0 18px; white-space: pre; }
+#lobby .statusline { color:#fff9ed }
+#help dl { gap:9px }
+#help p { font-size:16px }
+#menu .actions { margin-top:clamp(23px,5vh,68px) }
+#menu .actions button { border-radius:3px; border-left:4px solid #ecf8ff66 }
+#menu .actions .primary { border-left-color:#ffbf7f }
+@media (max-height:680px) { #menu .actions {margin-top:22px;gap:8px} }
+
+#quality { font:inherit; background:#103145; color:var(--teal); border:1px solid #658896; border-radius:4px; padding:4px 8px }
+#record { margin:-12px 0 16px; font:600 17px var(--condensed); color:#ffb786 }

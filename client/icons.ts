@@ -1,4 +1,12 @@
 const paths = {
+  play:'M6 4v16l14-8z',
+  skull:'M6 17a9 9 0 1 1 12 0l-1 4H7z M12 18v3 M7 11l2 1m8-1-2 1',
+  push:'M3 9l5 3-5 3M8 5l8 7-8 7M14 2q13 10 0 20',
+  pull:'M2 5l6 7-6 7M22 5l-6 7 6 7M12 2v5m0 10v5M7 2l2 3m6 0 2-3',
+  cut:'M2 20 18 2l-5 9 9-7L6 22l5-9z',
+  core:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M3 13Q-4 23 12 15T21 9',
+  dash:'M2 9h6m-2 6H2m8-11 6 8-6 8m6-16 6 8-6 8',
+
   sound:'M11 4 5 9H2v6h3l6 5z M15 8q4 4 0 8 M18 4q8 8 0 16',
   muted:'M11 4 5 9H2v6h3l6 5z M16 9l6 6m0-6-6 6',
   expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',

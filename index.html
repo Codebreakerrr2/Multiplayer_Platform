@@ -11,18 +11,21 @@
   <canvas id="game" tabindex="0" aria-label="Anleger 7" hidden></canvas>
   <div id="hud" hidden>
     <div id="hurt"></div>
-    <div class="objective"><span id="wave">Welle 01</span> <b id="remaining"></b></div>
+    <div id="vitals">
+      <div class="emblem"><img src="/client/mark.svg" alt=""></div>
+      <div>
+        <div class="health"><span data-icon="plus"></span><meter id="health" max="100"></meter><b id="hp"></b></div>
+        <div class="energy"><span data-icon="bolt"></span><meter id="energy" max="100"></meter><b id="ep"></b></div>
+      </div>
+    </div>
+    <div class="objective"><b id="clock">01:00</b><span id="wave">Flut 01</span></div>
+    <div class="score"><span data-icon="skull"></span><b id="kills">0</b></div>
     <div id="ally"><span data-icon="team"></span> <span>Partner</span><meter id="allyHealth" max="100"></meter></div>
     <div id="partnerTag" hidden>◆ &nbsp; PARTNER</div>
-    <div id="aim"><i></i><i></i><i></i><i></i></div>
-    <div id="hit"></div>
+    <div id="aim"></div><div id="hit"></div>
     <div id="notice"></div>
-    <div id="vitals">
-      <div class="health"><span data-icon="plus"></span><b id="hp"></b><meter id="health" max="100"></meter></div>
-      <div class="energy"><span data-icon="bolt"></span><b id="ep"></b><meter id="energy" max="100"></meter></div>
-    </div>
-    <div id="ability"><div class="orb"><span></span></div><div><b>Tiefpunkt</b><span id="cooldown"></span></div><kbd>Q</kbd></div>
-    <div id="mag"><span id="weapon">TAKT</span><b id="ammo"></b><small>/ 18</small><kbd>R</kbd></div>
+    <div id="skills"></div>
+    <div id="streak"></div><div id="incoming"></div>
     <div id="watch" hidden>Ausgeschieden · Du siehst deinem Partner zu</div>
     <div id="resume" hidden><div class="pause">
       <h2>Im Einsatz</h2><p>Die Welle läuft weiter.</p>
@@ -40,12 +43,13 @@
       </div>
     </header>
     <main>
-      <div class="eyebrow"><i></i>Online-Koop <span></span> 2 Spieler</div>
+      <div class="eyebrow"><i></i>Survival <span></span> Solo &amp; Koop</div>
       <h1>Himmels<em>flut</em></h1>
       <div id="home">
         <div class="place"><span data-icon="pin"></span> Anleger 7 <i>/</i> Luvhafen</div>
         <div class="actions">
-          <button class="primary" id="create"><span data-icon="plus"></span>Raum erstellen<span data-icon="arrow"></span></button>
+          <button class="primary" id="solo"><span data-icon="play"></span>Solo starten<span data-icon="arrow"></span></button>
+          <button class="secondary" id="create"><span data-icon="plus"></span>Koop-Raum erstellen<span data-icon="arrow"></span></button>
           <button class="secondary" id="enter"><span data-icon="team"></span>Raum beitreten<span data-icon="arrow"></span></button>
         </div>
       </div>
@@ -58,15 +62,15 @@
       <div id="loading" hidden>Verbindung wird aufgebaut …</div>
       <div id="lobby" hidden>
         <div class="statusline"><span id="phase">Privater Raum</span><span id="count"></span></div>
-        <div class="invite"><strong id="roomCode"></strong><button id="copy"><span data-icon="copy"></span><span id="copyLabel">Link kopieren</span></button></div>
-        <p id="hint" role="status"></p>
+        <div class="invite" id="invite"><strong id="roomCode"></strong><button id="copy"><span data-icon="copy"></span><span id="copyLabel">Link kopieren</span></button></div>
+        <div id="result" hidden></div><div id="record" hidden></div><p id="hint" role="status"></p>
         <button id="ready" class="primary"><span data-icon="check"></span><span id="readyText">Bereit</span><span data-icon="arrow"></span></button>
         <button id="leave" class="back"><span data-icon="back"></span>Raum verlassen</button>
       </div>
       <div role="alert" id="error" hidden></div>
     </main>
     <footer><button id="controls"><span data-icon="keyboard"></span>Steuerung</button><button id="settings"><span data-icon="sliders"></span>Optionen</button>
-      <span class="build"><i></i> Alpha &nbsp; 0.1</span>
+      <span class="build"><i></i> Alpha &nbsp; 0.2</span>
     </footer>
   </div>
   <dialog id="dialog">
@@ -77,12 +81,14 @@
         <dt>Bewegen</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd>
         <dt>Umsehen</dt><dd>Maus</dd>
         <dt>Sprinten</dt><dd><kbd>Shift</kbd></dd>
-        <dt>Takt abfeuern</dt><dd>Linke Maustaste</dd>
-        <dt>Nachladen</dt><dd><kbd>R</kbd></dd>
-        <dt>Tiefpunkt platzieren</dt><dd><kbd>Q</kbd></dd>
+        <dt>Ausweichen</dt><dd><kbd>Leertaste</kbd></dd>
+        <dt>Stoß</dt><dd>Linke Maustaste</dd>
+        <dt>Sog</dt><dd>Rechte Maustaste</dd>
+        <dt>Tiefpunkt</dt><dd><kbd>Q</kbd></dd>
+        <dt>Raumriss</dt><dd><kbd>E</kbd></dd>
         <dt>Maus freigeben</dt><dd><kbd>Esc</kbd></dd>
       </dl>
-      <p>Halte Q für die Vorschau. Ziele zum Boden, um den Kern näher zu platzieren. Lass Q los, um ihn auszulösen. Treffer laden deine Energie auf.</p>
+      <p>Überlebe 60 Sekunden. Zieh die Gruppe mit dem Sog zusammen, dann stoße sie gegen eine Wand. Der Stoß kostet keine Energie. Der Blick zum Boden platziert den Tiefpunkt näher.</p>
     </section>
     <section id="prefs">
       <h2>Optionen</h2>
@@ -90,6 +96,13 @@
       <input id="sens" type="range" min="10" max="250" step="5">
       <label for="volume">Lautstärke <output id="volValue"></output></label>
       <input id="volume" type="range" min="0" max="100">
+      <label for="quality">3D-Auflösung
+        <select id="quality">
+          <option value="auto">Automatisch</option>
+          <option value="high">Hoch</option>
+          <option value="low">Sparsam</option>
+        </select>
+      </label>
     </section>
   </dialog>
   <script type="module" src="/client/main.ts"></script>

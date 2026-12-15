@@ -3,9 +3,12 @@ import { Client, type Room } from '@colyseus/sdk'
 import { icon } from './icons'
 import { el } from './hud'
 import { sound } from './sound'
-import type { Snapshot, GameEvent, Input } from '../shared/game'
+import { HZ, type Snapshot, type GameEvent, type Input } from '../shared/game'
 import type { makeGame } from './game'
 
+const quality = el<HTMLSelectElement>('quality')
+quality.value = localStorage.getItem('quality') ?? 'auto'
+quality.onchange = () => localStorage.setItem('quality', quality.value)
 const dialog = el<HTMLDialogElement>('dialog')
 for (const key of ['controls', 'settings']) {
   el(key).onclick = () => {
@@ -15,7 +18,9 @@ for (const key of ['controls', 'settings']) {
   }
 }
 el('close').onclick = () => dialog.close()
-dialog.onclick = e => { if (e.target === dialog) dialog.close() }
+dialog.onclick = (e) => {
+  if (e.target === dialog) dialog.close()
+}
 const fullscreen = el('expand')
 fullscreen.hidden = !document.fullscreenEnabled
 fullscreen.onclick = () => {
@@ -35,13 +40,14 @@ let game: Awaited<ReturnType<typeof makeGame>> | undefined
 let gameLoading: Promise<void> | undefined
 let lastFrame = 0
 let playing = false
+let solo = false
 let generation = 0
 let copyTimer: number
 
-function screen(name: 'home'|'join'|'lobby'|'loading') {
+function screen(name: 'home' | 'join' | 'lobby' | 'loading') {
   menu.hidden = false
   menu.dataset.screen = name
-  for (const id of ['home','join','lobby','loading']) el(id).hidden = id !== name
+  for (const id of ['home', 'join', 'lobby', 'loading']) el(id).hidden = id !== name
   el('error').hidden = true
 }
 
@@ -59,7 +65,7 @@ function disconnect(message?: string) {
   if (dialog.open) dialog.close()
   if (old) void old.leave()
   history.replaceState(null, '', location.pathname)
-  if (message && old) {
+  if (message && old && !solo) {
     code.value = old.roomId
     screen('join')
   } else screen('home')
@@ -67,30 +73,62 @@ function disconnect(message?: string) {
 }
 
 function lobby(s: Snapshot) {
-  const me = s.players.find(p => p.id === room?.sessionId)
+  const me = s.players.find((p) => p.id === room?.sessionId)
   if (!me) return
-  const other = s.players.find(p => p.id !== me.id)
-  if (!other && document.pointerLockElement) document.exitPointerLock()
+  const other = s.players.find((p) => p.id !== me.id)
+  if (s.solo && s.phase === 'lobby') return
+  if (!s.solo && !other && document.pointerLockElement) document.exitPointerLock()
+  const ended = s.phase === 'won' || s.phase === 'lost'
+  if (playing && ended) {
+    // A win outranks any defeat, then compare eliminations at equal survival time.
+    const seconds = Math.floor((60 * HZ - s.left) / HZ)
+    const key = s.solo ? 'bestSolo' : 'bestDuo'
+    const score = seconds * 1000 + s.kills
+    const previous = Number(localStorage.getItem(key) ?? 0)
+    const best = Math.max(previous, score)
+    if (best > previous) localStorage.setItem(key, String(best))
+    el('result').textContent = seconds + ' s überlebt   /   ' + s.kills + ' besiegt'
+    el('record').textContent =
+      (score > previous ? 'Neuer Rekord' : 'Rekord') +
+      '  ·  ' +
+      Math.floor(best / 1000) +
+      ' s  ·  ' +
+      (best % 1000) +
+      ' besiegt'
+  }
   if (menu.hidden || menu.dataset.screen !== 'lobby') {
     if (playing && (s.phase === 'won' || s.phase === 'lost')) sound(s.phase)
     playing = false
     game?.stop()
     screen('lobby')
   }
-  el('phase').textContent = s.phase === 'won' ? 'Welle geschafft!' :
-    s.phase === 'lost' ? 'Niederlage' : 'Privater Raum'
-  el('count').textContent = s.players.length + ' / 2'
+  el('phase').textContent =
+    s.phase === 'won' ? 'Überlebt!' : s.phase === 'lost' ? 'Niederlage' : 'Privater Raum'
+  el('invite').hidden = s.solo || ended
+  el('result').hidden = !ended
+  el('record').hidden = !ended
+  el('count').textContent = s.solo ? 'Solo' : s.players.length + ' / 2'
   el('readyText').textContent = me.ready ? 'Bereit' : s.phase === 'lobby' ? 'Bereit machen' : 'Revanche'
-  ready.disabled = !game || !other || me.ready
-  const info = !other
-    ? (s.disconnected ? 'Dein Partner hat die Verbindung getrennt. Der Raum bleibt für einen neuen Beitritt offen.'
-      : 'Teile den Link oder den Raumcode mit deinem Partner.')
-    : !game ? 'Anleger 7 wird geladen …'
-    : me.ready ? 'Du bist bereit. Warte auf deinen Partner. Esc gibt die Maus frei.'
-    : other.ready ? 'Dein Partner ist bereit. Mit deiner Bestätigung startet die Welle.'
-    : s.phase === 'lost' ? 'Ihr seid beide gefallen. Bestätigt die Revanche zu zweit.'
-    : s.phase === 'won' ? 'Alle Treiber besiegt. Noch eine Runde?'
-    : 'Dein Partner ist da. Sobald ihr beide bereit seid, startet die Welle.'
+  ready.disabled = !game || (!other && !s.solo) || me.ready
+  const info = s.solo
+    ? s.phase === 'won'
+      ? 'Der Anleger ist sicher. Besiegst du beim nächsten Mal mehr Gegner?'
+      : 'Weiche mit der Leertaste aus und nutze den Stoß, um dir Platz zu schaffen.'
+    : !other
+      ? s.disconnected
+        ? 'Dein Partner hat die Verbindung getrennt. Der Raum bleibt für einen neuen Beitritt offen.'
+        : 'Teile den Link oder den Raumcode mit deinem Partner.'
+      : !game
+        ? 'Anleger 7 wird geladen …'
+        : me.ready
+          ? 'Du bist bereit. Warte auf deinen Partner. Esc gibt die Maus frei.'
+          : other.ready
+            ? 'Dein Partner ist bereit. Mit deiner Bestätigung startet die Welle.'
+            : s.phase === 'lost'
+              ? 'Ihr seid beide gefallen. Bestätigt die Revanche zu zweit.'
+              : s.phase === 'won'
+                ? 'Ihr habt die Flut überlebt. Noch eine Runde?'
+                : 'Dein Partner ist da. Sobald ihr beide bereit seid, startet die Welle.'
   if (hint.textContent !== info) hint.textContent = info
 }
 
@@ -115,7 +153,8 @@ function parseCode(raw: string) {
   return raw.split('#').at(-1)!.replace(/[\s-]/g, '').toUpperCase()
 }
 
-async function connect(id?: string) {
+async function connect(id?: string, single = false) {
+  solo = single
   if (id !== undefined && !/^[A-HJ-NP-Z2-9]{10}$/.test(id)) {
     error('Bitte gib einen zehnstelligen Raumcode oder den Einladungslink ein.')
     return
@@ -125,12 +164,13 @@ async function connect(id?: string) {
   const timeout = window.setTimeout(() => {
     if (generation !== attempt || room) return
     generation++
+    if (document.pointerLockElement) document.exitPointerLock()
     screen(id ? 'join' : 'home')
     error('Zeitüberschreitung. Prüfe deine Verbindung und versuche es erneut.')
   }, 12000)
   try {
     const client = new Client(location.origin)
-    const joined = await (id ? client.joinById(id) : client.create('kai'))
+    const joined = await (id ? client.joinById(id) : client.create('kai', { solo: single }))
     if (generation !== attempt) {
       void joined.leave()
       return
@@ -139,34 +179,46 @@ async function connect(id?: string) {
     room = joined
     lastFrame = performance.now()
     const lost = () => {
-      if (room === joined) disconnect('Verbindung verloren. Du kannst mit dem Raumcode erneut beitreten.')
+      if (room === joined)
+        disconnect(
+          single
+            ? 'Verbindung verloren. Bitte starte eine neue Runde.'
+            : 'Verbindung verloren. Du kannst mit dem Raumcode erneut beitreten.',
+        )
     }
     joined.onLeave(lost)
     joined.onDrop(lost)
     joined.onError(lost)
-    joined.onMessage<Snapshot>('snapshot', state => {
+    joined.onMessage<Snapshot>('snapshot', (state) => {
       if (room === joined) onSnapshot(state)
     })
-    joined.onMessage<GameEvent>('event', event => {
+    joined.onMessage<GameEvent>('event', (event) => {
       if (room === joined) game?.event(event)
     })
-    history.replaceState(null, '', '#' + joined.roomId)
+    if (!single) history.replaceState(null, '', '#' + joined.roomId)
     el('roomCode').textContent = joined.roomId
     el('copyLabel').textContent = 'Link kopieren'
     gameLoading ??= prepareGame()
     await gameLoading
+    if (room === joined && single) joined.send('ready')
   } catch (reason) {
     if (attempt !== generation) return
+    if (document.pointerLockElement) document.exitPointerLock()
     console.error(reason)
     if (room) {
       gameLoading = undefined
       disconnect('3D-Ansicht konnte nicht starten. Prüfe WebGL 2 und lade die Seite neu.')
     } else {
       screen(id ? 'join' : 'home')
-      error(id ? 'Raum nicht gefunden, bereits voll oder nicht erreichbar. Prüfe den Code.'
-        : 'Verbindung zum Spielserver fehlgeschlagen. Bitte versuche es erneut.')
+      error(
+        id
+          ? 'Raum nicht gefunden, bereits voll oder nicht erreichbar. Prüfe den Code.'
+          : 'Verbindung zum Spielserver fehlgeschlagen. Bitte versuche es erneut.',
+      )
     }
-  } finally { clearTimeout(timeout) }
+  } finally {
+    clearTimeout(timeout)
+  }
 }
 
 setInterval(() => {
@@ -174,14 +226,29 @@ setInterval(() => {
     disconnect('Der Spielserver antwortet nicht. Bitte verbinde dich erneut.')
   }
 }, 1000)
-window.addEventListener('pagehide', () => { if (room) void room.leave() })
+window.addEventListener('pagehide', () => {
+  if (room) void room.leave()
+})
+el('solo').onclick = () => {
+  // Pointer lock requires a direct gesture, before the asynchronous room join.
+  const canvas = el<HTMLCanvasElement>('game')
+  canvas.hidden = false
+  if (canvas.requestPointerLock) {
+    try {
+      void canvas.requestPointerLock()?.catch(() => {})
+    } catch {
+      /* use the resume button */
+    }
+  }
+  void connect(undefined, true)
+}
 el('create').onclick = () => void connect()
 el('enter').onclick = () => {
   screen('join')
   code.focus()
   code.select()
 }
-el('join').onsubmit = e => {
+el('join').onsubmit = (e) => {
   e.preventDefault()
   void connect(parseCode(code.value))
 }
@@ -200,7 +267,9 @@ el('copy').onclick = async () => {
     window.getSelection()?.addRange(range)
     el('copyLabel').textContent = 'Strg + C'
   }
-  copyTimer = window.setTimeout(() => { el('copyLabel').textContent = 'Link kopieren' }, 2500)
+  copyTimer = window.setTimeout(() => {
+    el('copyLabel').textContent = 'Link kopieren'
+  }, 2500)
 }
 ready.onclick = () => {
   if (!room || !game) return
@@ -210,6 +279,7 @@ ready.onclick = () => {
 }
 function followInvitation() {
   if (room) {
+    if (solo) return
     // Changing the fragment in a running game must not replace its session.
     history.replaceState(null, '', '#' + room.roomId)
     return

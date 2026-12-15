@@ -1,10 +1,27 @@
 import './menu.css'
+import { isViolet } from './art'
 import { Client, type Room } from '@colyseus/sdk'
 import { icon } from './icons'
 import { el } from './hud'
 import { sound } from './sound'
 import { HZ, type Snapshot, type GameEvent, type Input } from '../shared/game'
 import type { makeGame } from './game'
+
+// The menu is the only place to change the baked materials. A new scene
+// uses the selected lighting without interrupting an active room.
+const selected = isViolet ? 'b' : 'a'
+document.documentElement.dataset.look = selected
+for (const link of document.querySelectorAll<HTMLAnchorElement>('#lighting a')) {
+  const look = link.dataset.look!
+  const url = new URL(location.pathname + location.search, location.origin)
+  url.searchParams.set('look', look)
+  link.href = url.href
+  if (look === selected) link.setAttribute('aria-current', 'true')
+  link.onclick = (event) => {
+    localStorage.setItem('look', look)
+    if (look === selected) event.preventDefault()
+  }
+}
 
 const quality = el<HTMLSelectElement>('quality')
 quality.value = localStorage.getItem('quality') ?? 'auto'
@@ -195,7 +212,13 @@ async function connect(id?: string, single = false) {
     joined.onMessage<GameEvent>('event', (event) => {
       if (room === joined) game?.event(event)
     })
-    if (!single) history.replaceState(null, '', '#' + joined.roomId)
+    if (!single) {
+      // Invitations identify a room. The guest keeps their own lighting.
+      const invitation = new URL(location.href)
+      invitation.searchParams.delete('look')
+      invitation.hash = joined.roomId
+      history.replaceState(null, '', invitation)
+    }
     el('roomCode').textContent = joined.roomId
     el('copyLabel').textContent = 'Link kopieren'
     gameLoading ??= prepareGame()

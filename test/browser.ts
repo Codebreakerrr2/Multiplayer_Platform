@@ -17,6 +17,9 @@ async function openClient() {
   browsers.push(browser)
   const page = await browser.newPage({ viewport: { width: 900, height: 540 } })
   page.on('pageerror', (err) => errors.push(err.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && /shader|WebGL|effect compilation/i.test(msg.text())) errors.push(msg.text())
+  })
   page.setDefaultTimeout(25000)
   await page.goto(url.href)
   return page
@@ -36,7 +39,13 @@ async function start(page: Page, button = '#ready') {
     ),
   ])
   assert.deepEqual(await initial.jsonValue(), ['100', '100', '0'])
-  if (await page.isVisible('#focus')) await page.click('#focus')
+  // A stale pause prompt can survive in the DOM until the first frame.
+  // Don't click it if the ready gesture has already captured the pointer.
+  await page.waitForSelector('#game[data-draws]')
+  const needsFocus = await page.evaluate(
+    () => !document.pointerLockElement && !document.getElementById('resume')!.hidden,
+  )
+  if (needsFocus) await page.click('#focus')
   await page.waitForSelector('#resume', { state: 'hidden' })
 }
 
@@ -140,6 +149,12 @@ try {
   console.log('✓ Sprint, Sprung auf den Laufweg, Landung und dreistufige Katana-Kombo')
 
   const b = await openClient()
+  // The host and the guest can see different lighting in the same room.
+  const hostLook = await a.getAttribute('html', 'data-look')
+  const guestLook = hostLook === 'a' ? 'b' : 'a'
+  await b.click(`#lighting a[data-look="${guestLook}"]`)
+  await b.waitForSelector(`#lighting a[data-look="${guestLook}"][aria-current="true"]`)
+  assert.equal(new URL(b.url()).searchParams.get('look'), guestLook)
   await a.click('#create')
   await a.waitForSelector('#roomCode')
   const code = await a.innerText('#roomCode')
@@ -157,8 +172,12 @@ try {
   await a.waitForFunction(
     () => !document.pointerLockElement && document.getElementById('count')?.textContent === '1 / 2',
   )
+  assert.equal(new URL(a.url()).searchParams.has('look'), false)
   await b.goto(a.url())
   await b.waitForSelector('#lobby')
+  assert.equal(await b.getAttribute('html', 'data-look'), guestLook)
+  assert.equal(await a.getAttribute('html', 'data-look'), hostLook)
+  console.log('✓ Abendrot und Mondlicht im selben Raum, Auswahl beim Wiedereinstieg erhalten')
   console.log('✓ Code, Abbruch vor dem Start und Einladung im selben Tab')
 
   await Promise.all([start(a), start(b)])

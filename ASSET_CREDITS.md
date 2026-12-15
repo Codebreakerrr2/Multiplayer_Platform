@@ -21,6 +21,10 @@ Alle in den Mischungen verwendeten Tondateien stehen unter [CC0 1.0](https://cre
 | Regen | [AMB Rain Loop 2](https://opengameart.org/content/amb-rain-loop-2) | XeonFolf (Kresiek The Furry) | CC0 1.0 |
 | Wind | [Storm Arwen 2022](https://opengameart.org/content/storm-arwen-2022) | Tsorthan Grove | CC0 1.0 |
 | Meer | [Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves) aus [alkaibeach.aif](https://freesound.org/people/jasinski/sounds/18363/) | jasinski, Ausschnitte von qubodup | CC0 1.0 |
+| Ausrüstung | [Fantasy Weapons and Apparel SFX Library](https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library) ([weapons-apparel.zip](https://opengameart.org/sites/default/files/weapons-apparel.zip)) | Vehicle | CC0 1.0 |
+| Klinge | [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) ([sword_-_starninjas_1.zip](https://opengameart.org/sites/default/files/sword_-_starninjas_1.zip)) | [StarNinjas](https://opengameart.org/users/starninjas) | CC0 1.0 |
+| Metall | [27 Metal Audio Samples (SFX)](https://opengameart.org/content/27-metal-audio-samples-sfx) ([27-Metal-Audio-Samples-blacklodgegames.com_.zip](https://opengameart.org/sites/default/files/27-Metal-Audio-Samples-blacklodgegames.com_.zip)) | Black Lodge Games, LLC | CC0 1.0 |
+| Spritzer | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) ([water-splash-slime-sfx.zip](https://opengameart.org/sites/default/files/water-splash-slime-sfx.zip)) | rubberduck | CC0 1.0 |
 | Stein | [impact-stone-heavy.wav](https://freesound.org/people/kasparsj/sounds/513694/) | kasparsj | CC0 1.0 |
 | Beton | [Concrete Breaks Several Denoised](https://freesound.org/people/loganzsound/sounds/843339/) | loganzsound | CC0 1.0 |
 | Donner | [Distant Thunder.wav](https://freesound.org/people/sarson/sounds/195522/) | sarson | CC0 1.0 |
@@ -39,7 +43,7 @@ Jede Zeile ordnet eine lokale Mischung in [public/audio](public/audio) ihren Que
 | `core.mp3` | Luft `qubodup-megaswosh1.wav`, `qubodup-slomo1.wav`<br>Funken `continuousspark.wav`<br>Tiefe `deep_rumble.ogg`<br>Stimme `ghostly_humming.ogg`<br>Eis `LedasLuzta4.ogg`<br>Foley `sfx100v2_air_01.ogg` |
 | `collapse.mp3` | Druck `Chunky Explosion.mp3`<br>Eis `LedasLuzta33.ogg`<br>Luft `qubodup-megaswosh2.wav`<br>Stein `foley.stone.impact.heavy.wav`<br>Donner `foley.weather.distant-thunder.wav` |
 | `charge.mp3` | Luft `qubodup-megaswosh2.wav`<br>Funken `continuousspark.wav`<br>Eis `LedasLuzta4.ogg` |
-| `cut.mp3` | Schwung `swish-10.wav`<br>Luft `qubodup-megaswosh1.wav`<br>Eis `LedasLuzta33.ogg`<br>Foley `sfx100v2_metal_hit_01.ogg`, `sfx100v2_wood_hit_02.ogg`<br>Funken `continuousspark.wav`<br>Druck `Chunky Explosion.mp3` |
+| `cut.mp3` | Schwung `swish-10.wav`<br>Luft `qubodup-megaswosh1.wav`<br>Eis `LedasLuzta33.ogg`<br>Foley `sfx100v2_metal_hit_01.ogg`, `sfx100v2_wood_hit_02.ogg`<br>Funken `continuousspark.wav`<br>Druck `Chunky Explosion.mp3`<br>Klinge `sword.6.ogg`<br>Ausrüstung `sword-knife-clash-04.wav` |
 | `dash.mp3` | Luft `qubodup-megaswosh2.wav`<br>Schwung `swish-7.wav`<br>Foley `sfx100v2_air_03.ogg` |
 | `hit-1.mp3` | Foley `sfx100v2_hit_01.ogg`, `sfx100v2_wood_hit_01.ogg`<br>Zombie `zombie-5.wav` |
 | `hit-2.mp3` | Foley `sfx100v2_hit_02.ogg`, `sfx100v2_wood_hit_02.ogg`<br>Zombie `zombie-24.wav` |
@@ -52,14 +56,27 @@ Jede Zeile ordnet eine lokale Mischung in [public/audio](public/audio) ihren Que
 | `attack-2.mp3` | Zombie `zombie-13.wav`<br>Schwung `swish-9.wav` |
 | `kill-1.mp3` | Zombie `zombie-21.wav`<br>Foley `sfx100v2_hit_01.ogg`<br>Stein `foley.stone.impact.heavy.wav` |
 | `kill-2.mp3` | Zombie `zombie-15.wav`<br>Foley `sfx100v2_hit_02.ogg`<br>Stein `foley.stone.impact.heavy.wav` |
-| `step-1.mp3` | Foley `sfx100v2_footstep_wood_01.ogg`, `sfx100v2_footstep_wet_01.ogg` |
-| `sprint-1.mp3` | Foley `sfx100v2_footstep_wood_01.ogg`, `sfx100v2_footstep_wet_01.ogg`<br>Schwung `swish-7.wav` |
-| `step-2.mp3` | Foley `sfx100v2_footstep_wood_02.ogg`, `sfx100v2_footstep_wet_02.ogg` |
-| `sprint-2.mp3` | Foley `sfx100v2_footstep_wood_02.ogg`, `sfx100v2_footstep_wet_02.ogg`<br>Schwung `swish-9.wav` |
-| `step-3.mp3` | Foley `sfx100v2_footstep_wood_03.ogg`, `sfx100v2_footstep_wet_03.ogg` |
-| `sprint-3.mp3` | Foley `sfx100v2_footstep_wood_03.ogg`, `sfx100v2_footstep_wet_03.ogg`<br>Schwung `swish-7.wav` |
+| `step-1.mp3` | Ausrüstung `boots-leather-step-01.wav`<br>Foley `sfx100v2_footstep_02.ogg`, `sfx100v2_footstep_wood_01.ogg` |
+| `sprint-1.mp3` | Ausrüstung `boots-leather-step-01.wav`<br>Foley `sfx100v2_footstep_02.ogg`, `sfx100v2_footstep_wood_01.ogg`<br>Schwung `swish-7.wav` |
+| `step-2.mp3` | Ausrüstung `boots-leather-step-02.wav`<br>Foley `sfx100v2_footstep_01.ogg`, `sfx100v2_footstep_wood_02.ogg` |
+| `sprint-2.mp3` | Ausrüstung `boots-leather-step-02.wav`<br>Foley `sfx100v2_footstep_01.ogg`, `sfx100v2_footstep_wood_02.ogg`<br>Schwung `swish-9.wav` |
+| `step-3.mp3` | Ausrüstung `boots-leather-step-03.wav`<br>Foley `sfx100v2_footstep_02.ogg`, `sfx100v2_footstep_wood_03.ogg` |
+| `sprint-3.mp3` | Ausrüstung `boots-leather-step-03.wav`<br>Foley `sfx100v2_footstep_02.ogg`, `sfx100v2_footstep_wood_03.ogg`<br>Schwung `swish-7.wav` |
 | `click.mp3` | Foley `sfx100v2_switch_01.ogg` |
 | `start.mp3` | Glocke `bell_ding4.wav`<br>Luft `qubodup-megaswosh1.wav` |
 | `won.mp3` | Glocke `bell_ding4.wav`, `bell_ding1.wav`, `bell_ding2.wav`<br>Luft `qubodup-megaswosh1.wav` |
 | `lost.mp3` | Glocke `bell_ding3.wav`<br>Tiefe `deep_rumble.ogg`<br>Stimme `ghostly_humming.ogg` |
 | `harbour.mp3` | Regen `amb_rain2.ogg`<br>Wind `storm_arwen_2022.flac`<br>Donner `foley.weather.distant-thunder.wav`<br>Meer `wave_01_cc0-18363__jasinski__alkaibeach.flac`, `wave_02_cc0-18363__jasinski__alkaibeach.flac`<br>Glocke `bell_ding4.wav` |
+| `draw.mp3` | Ausrüstung `knife-unsheathe-04.wav`, `seax-unsheathe-01.wav`, `sword-knife-clash-03.wav`<br>Klinge `sword.5.ogg` |
+| `slash1.mp3` | Schwung `swish-9.wav`<br>Klinge `sword.4.ogg`<br>Foley `sfx100v2_air_03.ogg` |
+| `slash2.mp3` | Schwung `swish-11.wav`, `swish-4.wav`<br>Klinge `sword.3.ogg`<br>Luft `qubodup-megaswosh1.wav` |
+| `slash3.mp3` | Schwung `swish-7.wav`, `swish-10.wav`<br>Luft `qubodup-megaswosh2.wav`<br>Klinge `sword.8.ogg`<br>Ausrüstung `sword-knife-clash-04.wav` |
+| `bladeHit-1.mp3` | Foley `sfx100v2_hit_01.ogg`<br>Klinge `sword.6.ogg`<br>Zombie `zombie-5.wav` |
+| `bladeHit-2.mp3` | Foley `sfx100v2_hit_02.ogg`<br>Klinge `sword.8.ogg`<br>Zombie `zombie-24.wav` |
+| `clang.mp3` | Ausrüstung `sword-knife-clash-02.wav`<br>Metall `dull_metal_collision_08_44k_32bit_stereo.wav`<br>Stein `foley.stone.impact.heavy.wav` |
+| `jump.mp3` | Ausrüstung `boots-leather-jump-03.wav`<br>Luft `qubodup-megaswosh1.wav`<br>Foley `sfx100v2_footstep_02.ogg` |
+| `land.mp3` | Ausrüstung `boots-leather-jump-01.wav`, `boots-leather-step-03.wav`<br>Stein `foley.stone.impact.heavy.wav`<br>Foley `sfx100v2_footstep_01.ogg` |
+| `splash-1.mp3` | Ausrüstung `boots-leather-step-01.wav`<br>Foley `sfx100v2_footstep_wet_01.ogg`<br>Spritzer `splash_06.ogg` |
+| `splash-2.mp3` | Ausrüstung `boots-leather-step-02.wav`<br>Foley `sfx100v2_footstep_wet_02.ogg`<br>Spritzer `splash_13.ogg` |
+| `splash-3.mp3` | Ausrüstung `boots-leather-step-03.wav`<br>Foley `sfx100v2_footstep_wet_03.ogg`<br>Spritzer `splash_15.ogg` |
+| `wreck.mp3` | Meer `wave_01_cc0-18363__jasinski__alkaibeach.flac`, `wave_02_cc0-18363__jasinski__alkaibeach.flac`<br>Metall `metal_grit_02_44k_32bit_stereo.wav`, `dull_metal_collision_10_44k_32bit_stereo.wav`, `metal_grit_01_44k_32bit_stereo.wav`, `dull_metal_collision_08_44k_32bit_stereo.wav`<br>Tiefe `deep_rumble.ogg` |

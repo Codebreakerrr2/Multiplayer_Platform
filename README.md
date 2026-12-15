@@ -19,12 +19,22 @@ Im Hauptmenü wählst du vor der Partie **A · Abendrot** oder **B · Mondlicht*
 
 Die Aufnahmen und das [Video des früheren Spieltests](docs/flutbruch/abnahme.mp4) im [Testbericht zu Flutbruch 0.3](docs/testbericht.md) zeigen die vorherige Gestaltung.
 
+## Animationen und Bewegungen
+
+Diese Integration verbindet den düsteren Art-Rework mit den neuen Bewegungs- und Zombieanimationen.
+
+[Gameplay der Bewegungsfassung](docs/bewegung/gameplay.mp4) · [Seitenansicht](docs/bewegung/seite.mp4) · [Animationsanalyse und Tests](docs/bewegung.md) · [Lizenzen](ASSET_CREDITS.md)
+
+Die importierten CC0-Clips, das Fußkontakt-System und die Katana-Bewegungen stammen aus `feature/flutbruch-motion`. Die Lichtvarianten, Materialien, Schatten und sechs unterschiedlichen Zombie-Outfits stammen aus `feature/flutbruch-art`.
+
+**Hinweis:** Diese Integration benötigt noch einen vollständigen Build- und Gameplay-Test. Die bisherigen Testberichte beziehen sich jeweils auf die getrennten Branches.
+
 ## Lokal starten
 
 Du brauchst Node.js ab 22.12, npm und einen aktuellen Desktop-Browser mit WebGL 2, Maus und Tastatur. Für einen frischen Checkout im Terminal ausführen.
 
 ```sh
-git clone --branch feature/flutbruch-art https://github.com/Codebreakerrr2/Multiplayer_Platform.git
+git clone --branch integration/flutbruch-art-motion https://github.com/Codebreakerrr2/Multiplayer_Platform.git
 cd Multiplayer_Platform
 npm ci
 npm run dev
@@ -90,7 +100,7 @@ Die Domain muss auf den Host zeigen. Für Caddy müssen die öffentlichen Ports 
 ## Technik und aktueller Stand
 
 - Der Colyseus-Server simuliert mit 30 Schritten und verschickt 15 Zustände pro Sekunde. Er entscheidet über Bewegung, Treffer, Gegner, Leben, Energie, Abklingzeiten und Runde. Der Client sagt auch Sprung und Dash voraus, gleicht offene Eingaben ab und interpoliert fremde Figuren. Kamera, Skelett, Partikel, Licht und räumliches Audio laufen lokal in Babylon.js.
-- [Leveldaten](shared/level.ts) und [Bewegung](shared/game.ts) verbinden Gelände, Kollisionen und Navigation. Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße. Figuren, Katana, Halle und Wrack sind eigene 3D-Modelle. Die 42 lokalen Tondateien verwenden [externe CC0-Quellen](ASSET_CREDITS.md).
+- [Leveldaten](shared/level.ts) und [Bewegung](shared/game.ts) verbinden Gelände, Kollisionen und Navigation. Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße. Figuren, Katana, Halle und Wrack sind eigene 3D-Modelle. Die 48 lokalen Tondateien verwenden [externe CC0-Quellen](ASSET_CREDITS.md).
 - [Der Testbericht der vorherigen Fassung](docs/testbericht.md) dokumentiert 33 Tests, eine aufgezeichnete Spielsequenz, zwei SDK-Clients, Koop in zwei Chromium-Prozessen, eine vollständige Solo-Runde und Messwerte. Für den nächsten Spieltest bleiben insbesondere Hardware mit dedizierter GPU, zwei unabhängige Internetanschlüsse und die Beurteilung von Eingabegefühl und Klang durch Menschen offen.
 - Das Spiel umfasst eine Arena, zwei Gegnertypen und bis zu 16 Gegner allein oder 22 zu zweit. Die Kollisionen folgen vereinfachten Grundrissen. Das Wasser ist begehbar. Es gibt keinen Doppelsprung, kein Luftkampfsystem, keine Wiederbelebung und keine rückwirkende Trefferberechnung. Räume leben im Arbeitsspeicher. Alte Clients müssen nach dem Serverwechsel neu laden.
 

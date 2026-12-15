@@ -5,64 +5,84 @@ import { clamp, ease, mix, type Gait } from './heroMotion'
 
 export type Slash = `slash${Strike}`
 type Technique = Slash | 'cut'
-// Authored local-space keys for the tidal light blade. The centre pose of
-// each clip corresponds to the impact event, not to the start of the cast.
+
+// Angular channels in radians. Wrist orientation is relative to the avatar,
+// torso and arms are relative to their parent joints.
 type Pose = [
   yaw: number,
   pitch: number,
   roll: number,
   twist: number,
   lean: number,
+  bank: number,
   armYaw: number,
   shoulder: number,
   elbow: number,
-  open: number,
-  freeArm: number,
+  spread: number,
+  freeYaw: number,
+  freeShoulder: number,
+  freeElbow: number,
+  freeSpread: number,
 ]
-type Clip = {
-  windup: number
-  duration: number
-  halfArc: number
-  keys: [Pose, Pose, Pose]
+
+function clip(
+  timing: { windup: number; duration: number },
+  halfArc: number,
+  release: number,
+  keys: [Pose, Pose, Pose, Pose, Pose, Pose],
+) {
+  const { windup, duration } = timing
+  const end = windup + halfArc
+  const times = [0, windup - halfArc, windup, end, (end + duration) / 2, duration]
+  // Monotone cubic tangents: move through contact at full speed, but don't
+  // overshoot joint angles where the animation reverses. Precompute once.
+  const velocities = keys.map((pose, i) =>
+    pose.map((value, j) => {
+      if (!i || i === keys.length - 1) return 0
+      const a = (value - keys[i - 1][j]) / (times[i] - times[i - 1])
+      const b = (keys[i + 1][j] - value) / (times[i + 1] - times[i])
+      return a * b <= 0 ? 0 : ((i === 2 ? 2.85 : 2) * a * b) / (a + b)
+    }),
+  )
+  return { windup, halfArc, release, times, keys, velocities }
 }
-const clips: Record<Technique, Clip> = {
-  slash1: {
-    ...SLASHES[1],
-    halfArc: 1.75,
-    keys: [
-      [1.73, 0.11, -0.36, 0.44, 0.05, 0.69, -1.15, -0.7, 0.32, -0.33],
-      [-0.06, 0.02, -0.6, -0.25, 0.19, -0.15, -1.59, -0.23, 0.12, 0.31],
-      [-1.57, 0.09, -0.4, -0.94, 0.17, -0.59, -1.55, -0.33, 0.02, 0.72],
-    ],
-  },
-  slash2: {
-    ...SLASHES[2],
-    halfArc: 2.1,
-    keys: [
-      [-1.27, 0.47, 0.13, -0.81, 0.25, -0.61, -1.26, -0.32, 0.04, 0.68],
-      [-0.04, 0.01, -0.27, -0.14, 0.13, -0.39, -1.55, -0.22, 0.16, 0.29],
-      [1.58, -0.71, -0.51, 0.58, -0.08, 0.48, -1.85, -0.46, 0.38, -0.31],
-    ],
-  },
-  slash3: {
-    ...SLASHES[3],
-    halfArc: 2.7,
-    keys: [
-      [0.72, -1.54, -0.54, 0.32, -0.19, 0.13, -2.62, -0.52, 0.38, -1.16],
-      [-0.08, -0.01, 0.02, -0.18, 0.23, -0.27, -1.69, -0.27, 0.28, -0.48],
-      [-0.71, 0.57, 0.42, -0.56, 0.48, -0.41, -1.59, -0.16, 0.09, 0.63],
-    ],
-  },
-  cut: {
-    windup: POWERS.cut.windup,
-    duration: 18,
-    halfArc: 1.42,
-    keys: [
-      [-1.58, 0.29, 0.12, -0.93, 0.29, -0.73, -1.22, -0.69, 0.06, 0.47],
-      [-0.05, 0.03, 0.43, -0.18, 0.14, -0.38, -1.61, -0.3, 0.14, 0.12],
-      [1.83, -0.63, 0.19, 0.87, 0.02, 0.65, -1.91, -0.26, 0.44, 0.74],
-    ],
-  },
+
+// Entry, anticipation, contact, extension, recoil and link to the next
+// attack. Arm and torso lead at different times in each silhouette.
+// prettier-ignore
+const clips = {
+  slash1: clip(SLASHES[1], 1.75, 6.3, [
+    [ 2.03, .24,-.15,   .21, .22, .08,   .14, .26,-.96,.41,   .22,-.57,-1.08,.32],
+    [ 1.61, .10,-.27,   .54, .12, .15,   .72,-.72,-.99,.64,   .39,-.74,-1.35,.35],
+    [-.06, .02,-.58,  -.22, .18,-.04,  -.16,-1.52,-.37,.13,  -.16, .15, -.88,.57],
+    [-1.57,.06,-.45,  -.96, .23,-.21,  -.61,-1.52,-.45,.04,  -.53, .78, -.55,.73],
+    [-1.44,.22,-.18,  -.83, .21,-.13,  -.68,-1.22,-.77,.03,  -.32, .64, -.71,.54],
+    [-1.26,.39, .03,  -.67, .21,-.08,  -.62,-1.05,-.91,.07,  -.14, .39, -.92,.41],
+  ]),
+  slash2: clip(SLASHES[2], 2.1, 5.7, [
+    [-1.26,.39, .03,  -.67, .21,-.08,  -.62,-1.05,-.91,.07,  -.14, .39, -.92,.41],
+    [-1.34,.49, .15,  -.88, .29,-.19,  -.64,-1.21,-.48,.06,  -.36, .76, -.81,.55],
+    [-.04, .01,-.24,  -.14, .14, .02,  -.39,-1.49,-.37,.16,  -.28, .29, -.95,.65],
+    [1.53,-.57,-.61,   .63,-.06, .16,   .55,-1.91,-.44,.35,   .18,-.51,-1.15,.42],
+    [1.73,-.84,-.48,   .46,-.08, .11,   .38,-1.96,-.73,.46,   .39,-.78,-1.27,.28],
+    [1.21,-.94,-.35,   .28, .02, .04,   .26,-1.88,-.96,.44,   .31,-.85,-1.03,.31],
+  ]),
+  slash3: clip(SLASHES[3], 2.7, 1.5, [
+    [1.21,-.94,-.35,   .28, .02, .04,   .26,-1.88,-.96,.44,   .31,-.85,-1.03,.31],
+    [ .54,-1.3,-.48,   .42,-.19, .16,   .15,-2.61,-.59,.41,   .47,-1.16,-.71,.32],
+    [-.08,-.13, .02,  -.18, .19,-.04,  -.26,-1.72,-.36,.27,   .01,-.43,-.86,.48],
+    [-.4,  .57, .41,  -.54, .55,-.25,  -.36,-1.51,-.32,.08,  -.58, .69,-.39,.76],
+    [-.53, .39, .27,  -.49, .37,-.17,  -.44,-1.22,-.68,.22,  -.42, .41,-.64,.52],
+    [ .81, .22,-.08,   .07, .16, .04,   .04,-.47,-1.07,.31,   .07,-.12,-.91,.34],
+  ]),
+  cut: clip({windup: POWERS.cut.windup, duration: 17}, 1.42, 1.4, [
+    [ .72, .29,-.21,  -.22, .15,-.02,  -.34,-.81,-1.17,.23,  -.08,-.18,-.65,.42],
+    [-1.49,.42, .07,  -.99, .42,-.22,  -.78,-1.15,-.87,.08,  -.34, .55,-.73,.72],
+    [-.05, .02, .31,  -.19, .14, .01,  -.39,-1.57,-.38,.14,  -.25, .02,-1.04,.46],
+    [1.65,-.61, .28,   .89,-.06, .19,   .63,-1.93,-.33,.41,   .29,-.48,-1.31,.48],
+    [1.97,-.77, .05,   .63, .01, .09,   .43,-1.81,-.57,.52,   .12,-.27,-1.15,.39],
+    [2.12,-.18,-.19,   .35, .11, .04,   .22,-.35,-1.13,.37,  -.16, .11,-.77,.32],
+  ]),
 }
 
 export function halfArc(move: Technique) {
@@ -75,8 +95,12 @@ export class BladeAnimation {
   private local = Quaternion.Identity()
   private previous: Technique | null = null
   private previousWeight = 0
-  private start = new Float32Array(10)
-  private pose = new Float32Array(10)
+  private previousWind = 0
+  private exit = 0
+  private start = new Float32Array(14)
+  private pose = new Float32Array(14)
+  private carry = new Float32Array([1.98, 0.41, -0.19])
+  private follow = 1
   weight = 0
   anticipation = 0
   impact = 0
@@ -86,72 +110,104 @@ export class BladeAnimation {
   get lean() {
     return this.pose[4] * this.weight
   }
+  get roll() {
+    return this.pose[5] * this.weight
+  }
 
-  sample(move: Technique | null, age: number) {
+  sample(move: Technique | null, age: number, dt = 1 / 60) {
+    this.follow = 1 - Math.exp(-dt * 22)
     if (move !== this.previous) {
       this.previous = move
       this.previousWeight = this.weight
+      this.previousWind = this.anticipation
       this.start.set(this.pose)
+      this.exit = 0
     }
     if (!move) {
-      this.weight = this.anticipation = this.impact = 0
+      // A dodge or hit can interrupt a clip at any point in its arc.
+      this.exit += dt
+      const remaining = 1 - ease(this.exit / 0.115)
+      this.anticipation = this.previousWind * remaining
+      this.weight = this.previousWeight * remaining
+      this.impact = this.weight - this.anticipation
       return
     }
-    const { windup, duration, halfArc, keys } = clips[move]
-    const tick = age * HZ
-    const swing = clamp(0.5 + ((tick - windup) * 0.5) / halfArc)
-    const enter = ease(tick / Math.min(3, windup - halfArc))
-    // Let the first two attacks linger until the next buffered clip takes
-    // over. A single attack can still follow through into an idle transition.
-    const chained = move === 'slash1' || move === 'slash2'
-    const recover = ease((tick - duration + (chained ? 1 : 4)) / (chained ? 5 : 4))
-    this.weight = mix(this.previousWeight, 1, enter) * (1 - recover)
-    const t = ease(swing)
-    this.anticipation = this.weight * (1 - t)
-    this.impact = this.weight * t
-    for (let i = 0; i < keys[0].length; i++) {
-      // Quadratic interpolation through all three keys. Keep angular velocity
-      // continuous at contact and blend out from the preceding strike's pose.
-      const centre = 2 * keys[1][i] - 0.5 * (keys[0][i] + keys[2][i])
-      const key = mix(mix(keys[0][i], centre, t), mix(centre, keys[2][i], t), t)
-      this.pose[i] = mix(this.start[i], key, this.previousWeight ? enter : 1)
+
+    const { windup, halfArc, release, times, keys, velocities } = clips[move]
+    const tick = Math.max(0, age * HZ)
+    const duration = times[times.length - 1]
+    const enter = ease(tick / Math.min(windup - 0.55, times[1] + 0.58))
+    const swing = ease(0.5 + (tick - windup) / (2 * halfArc))
+    // Preserve the ending pose for a buffered continuation. When no follow-up
+    // arrives the live locomotion layer takes over, including its stride phase.
+    const recover = ease((tick - (duration + release - 7.5)) / 7.5)
+    const old = this.previousWeight * (1 - enter)
+    const blend = enter / Math.max(1e-6, old + enter)
+    this.weight = (old + enter) * (1 - recover)
+    this.anticipation = (this.previousWind * (1 - enter) + enter * (1 - swing)) * (1 - recover)
+    this.impact = this.weight - this.anticipation
+
+    let i = 0
+    while (i + 2 < keys.length && tick > times[i + 1]) i++
+    const span = times[i + 1] - times[i]
+    const u = clamp((tick - times[i]) / span)
+    const t = ease(u)
+    const a = span * u * (1 - u) * (1 - u)
+    const b = span * u * u * (u - 1)
+    for (let j = 0; j < this.pose.length; j++) {
+      const curve = mix(keys[i][j], keys[i + 1][j], t) + a * velocities[i][j] + b * velocities[i + 1][j]
+      this.pose[j] = mix(this.start[j], curve, blend)
     }
   }
 
-  armPose(b: Bone[], k: number, shoulder: number, elbow: number, spread: number, swing: number) {
+  armPose(
+    b: Bone[],
+    k: number,
+    shoulder: number,
+    elbow: number,
+    spread: number,
+    swing: number,
+    source?: Quaternion,
+  ) {
     const index = 3 + 3 * k,
-      sign = k ? 1 : -1
+      offset = k ? 6 : 10
     const key = this.pose
-    b[index].setYawPitchRoll(
-      mix(swing, k ? key[5] : -0.27, this.weight),
-      mix(shoulder, k ? key[6] : key[9], this.weight),
-      sign * mix(spread, k ? key[8] : 0.66, this.weight),
-    )
-    b[index + 1].setYawPitchRoll(0, mix(elbow, k ? key[7] : -0.83, this.weight), 0)
+    const side = k ? 1 : -1
+    // Keep imported upper-arm rotations intact. Babylon picks the shortest
+    // arc even when equivalent keys have opposite quaternion signs.
+    if (!source) Quaternion.RotationYawPitchRollToRef(swing, shoulder, side * spread, this.arm)
+    Quaternion.RotationYawPitchRollToRef(key[offset], key[offset + 1], side * key[offset + 3], this.wrist)
+    Quaternion.SlerpToRef(source ?? this.arm, this.wrist, this.weight, this.local)
+    b[index].setRotationQuaternion(this.local)
+    b[index + 1].setYawPitchRoll(0, mix(elbow, key[offset + 2], this.weight), 0)
   }
 
-  // The prop is weighted entirely to the glove. Cancel accumulated parent
-  // rotations at the wrist so driving a knee or banking cannot skew its arc.
+  // The sleeve follows the stride while the carry pose lags slightly behind
+  // changes in pace. Never filter the contact pose or the VFX will outrun it.
   grip(b: Bone[], gait: Gait, breath: number, dash: number, dead: number) {
     const { drive, wave, sprint, air, fall, land, turn, side } = gait
     const rush = drive * sprint
-    const yaw = 1.98 + 0.05 * breath + 0.45 * rush + 0.24 * wave + 0.19 * air + 0.31 * dash - 0.18 * side
+    const yaw = 1.98 + 0.05 * breath + 0.34 * rush + 0.18 * wave + 0.19 * air + 0.31 * dash - 0.18 * side
     const pitch =
       0.41 -
       0.17 * drive -
       0.12 * rush +
-      0.085 * wave -
+      0.07 * wave -
       0.37 * air -
       0.22 * fall -
       0.22 * land -
       0.23 * dash -
       0.47 * dead
-    const roll = -0.19 + 0.23 * turn - 0.38 * dash
-    const tilt = this.pose[1] - 0.12 * land - 0.08 * rush
+    const roll = -0.19 + 0.23 * turn - 0.38 * dash - 0.18 * rush
+    const carry = this.carry
+    carry[0] = mix(carry[0], yaw, this.follow)
+    carry[1] = mix(carry[1], pitch, this.follow)
+    carry[2] = mix(carry[2], roll, this.follow)
+    const tilt = this.pose[1] - 0.12 * land - 0.065 * rush
     Quaternion.RotationYawPitchRollToRef(
-      mix(yaw, this.pose[0], this.weight),
-      mix(pitch, tilt, this.weight),
-      mix(roll, this.pose[2], this.weight),
+      mix(carry[0], this.pose[0], this.weight),
+      mix(carry[1], tilt, this.weight),
+      mix(carry[2], this.pose[2], this.weight),
       this.wrist,
     )
     b[0].rotationQuaternion.multiplyToRef(b[1].rotationQuaternion, this.arm)

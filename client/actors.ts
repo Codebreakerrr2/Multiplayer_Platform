@@ -10,6 +10,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
+import { CrewMotion, fallTime, type CrewHit } from './crewMotion'
+import type { Enemy } from '../shared/game'
 
 type Role = 'driver' | 'runner'
 type Section = [height: number, width: number, depth: number, offsetZ?: number, offsetX?: number]
@@ -27,6 +29,8 @@ const joints: [name: string, parent: number, x: number, y: number][] = [
   ['kneeL', 6, -0.135, 0.46],
   ['hipR', -1, 0.135, 0.84],
   ['kneeR', 8, 0.135, 0.46],
+  ['ankleL', 7, -0.135, 0.1],
+  ['ankleR', 9, 0.135, 0.1],
 ]
 
 function rig(scene: Scene) {
@@ -922,7 +926,7 @@ function tailor({ job, coat, trim, lining, skin }: Outfit) {
         0.13,
       )
     loft(
-      knee,
+      s < 0 ? 10 : 11,
       leather,
       [
         [0.015, 0, 0],
@@ -1103,71 +1107,23 @@ export function createActor(scene: Scene, type: Role, id = 1) {
   const driver = type === 'driver'
 
   if (!driver) mesh.scaling.set(0.83, 0.94, 0.88)
-  // Golden-angle spacing avoids synchronous footfalls in a pack.
-  let step = (id * 2.39996) % (2 * Math.PI)
-  let stride = 0,
-    hover = 0,
-    reach = 0,
-    flash = 0
+  const motion = new CrewMotion(id)
+  let flash = 0, hover = 0
   mesh.onBeforeDrawObservable.add(() => {
     mesh.subMeshes[0].effect?.setFloat3('reaction', flash / 0.09, hover, mesh.visibility)
   })
-  const phase = step
   return {
     root,
-    opacity(value: number) {
-      mesh.visibility = value
+    react(hit: CrewHit) {
+      motion.hit(hit)
     },
-    update(
-      timeSeconds: number,
-      dtSeconds: number,
-      moving: boolean,
-      attacking: boolean,
-      pulled: boolean,
-      hit: boolean,
-      height: number,
-      stagger: boolean,
-      leap: boolean,
-      dying = 0,
-    ) {
-      const blend = 1 - Math.exp(-13 * dtSeconds)
-      stride += ((moving ? 1 : 0) - stride) * blend
-      hover += ((pulled ? 1 : 0) - hover) * blend
-      reach += ((attacking ? 1 : 0) - reach) * blend
-      flash = hit ? 0.09 : Math.max(0, flash - dtSeconds)
-      step += dtSeconds * (driver ? 6.7 : 10.6) * stride
-      const breath = Math.sin(timeSeconds * 3.2 + phase)
-      const wave = Math.sin(step) * stride
-      const sway = driver ? 0.106 * wave + 0.042 * breath : 0.036 * wave
-      const lean = (driver ? 0.16 : 0.4) + 0.31 * reach + 0.065 * stride - 0.38 * hover - (stagger ? 0.32 : 0)
-      const liftBack = stagger ? Math.min(1, height * 2 + 0.24) : 0
-      mesh.position.y = height + 0.014 * breath + 0.043 * Math.abs(wave) + hover * 0.055 * breath
-      shadow.scaling.setAll(Math.max(0.05, 1 - height * 0.36 - dying))
-      mesh.scaling.y = (driver ? 1 : 0.94) * (1 - dying ** 3)
-      mesh.rotation.x = liftBack * 0.6 + dying * 1.1 + (leap ? 0.38 : 0)
-      mesh.position.y += 0.55 * (liftBack + dying)
-      mesh.rotation.z = dying * (driver ? 0.72 : -1.2) + hover * 0.28 * breath
-      if (!driver) mesh.position.y -= 0.035 * stride
-      mesh.position.x = sway * 0.43
-      const b = skeleton.bones
-      b[0].setYawPitchRoll(wave * 0.13, lean - flash * 1.7, sway + hover * 0.15 * breath)
-      b[1].setYawPitchRoll(-wave * 0.12, -lean * 0.84 + 0.045 * breath, driver ? 0.13 : 0)
-      for (let i = 0; i < 2; i++) {
-        const s = i ? 1 : -1
-        const walk = s * wave
-        const arm = 2 + i * 2
-        const hip = arm + 4
-        const swing = -0.63 + s * 0.18 + walk * (driver ? 0.37 : 0.89) - 1.22 * reach + liftBack * 0.72
-        b[arm].setYawPitchRoll(-s * 0.14, swing - hover * 0.4, s * (0.095 + 0.79 * hover + 0.92 * liftBack))
-        b[arm + 1].setYawPitchRoll(
-          0,
-          driver ? -0.29 + 0.19 * reach : -0.54 - 0.47 * stride - 0.25 * reach,
-          -s * 0.12,
-        )
-        b[hip].setYawPitchRoll(0, -0.57 * walk - 0.26 * hover - liftBack * 0.5, s * 0.045)
-        const lift = Math.max(0, s * Math.cos(step)) * stride
-        b[hip + 1].setYawPitchRoll(0, 0.08 + 0.66 * lift + hover * 0.62, 0)
-      }
+    update(p: Enemy, tick: number, dt: number, opacity: number, longJump = false, death?: CrewHit, age = 0) {
+      const currentFlash = motion.update(p, tick, dt, mesh, skeleton.bones, longJump, death, age)
+      flash = currentFlash ? 0.09 : Math.max(0, flash - dt)
+      hover += ((p.pulled ? 1 : 0) - hover) * (1 - Math.exp(-dt * 12))
+      const fade = death ? Math.max(0, Math.min(1, (fallTime - age) / 0.18)) : 1
+      mesh.visibility = opacity * fade
+      shadow.scaling.setAll(Math.max(0.05, 1 - p.height * 0.36) * fade)
     },
     dispose() {
       root.dispose()

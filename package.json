@@ -17,7 +17,9 @@
     "bench": "tsx test/performance.ts",
     "bench:browser": "tsx test/render.ts",
     "test:survival": "tsx test/survival.ts",
-    "test:sequence": "tsx test/sequence.ts"
+    "test:sequence": "tsx test/sequence.ts",
+    "test:motion": "tsx test/motionSequence.ts",
+    "test:angle": "tsx test/renderMotion.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0",

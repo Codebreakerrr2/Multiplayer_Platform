@@ -9,9 +9,9 @@
 | `library/prop.city-lamp/1/asset.json` | `lamp` mit Abmessungen, Grund- und Akzentfarbe der Hafenleuchten |
 | `library/set.city-ticket-office/1/asset.json` | `ticketOffice` mit Abmessungen, Grund- und Akzentfarbe des Schalterhäuschens |
 
-In **Flutbruch** stammen die Farben der beschädigten Hallenfassade und mehrerer Stahlträger aus `ticketOffice`. Das Schalterhäuschen steht außerhalb der Kampffläche. Die neue Skelettanimation kombiniert die Laufparameter mit festgesetzten Fußpunkten, Gelenkwinkeln für die Rampen und eigenen Schlüsselposen für die Klinge.
+In **Flutbruch** stammen die Farben der beschädigten Hallenfassade und mehrerer Stahlträger aus `ticketOffice`. Das Schalterhäuschen steht außerhalb der Kampffläche. Die früheren Laufparameter sind im Import enthalten. Auf dem Bewegungsbranch werden sie von [übertragenen Animationsclips, Fußkontakten und eigenen Schlüsselposen](bewegung.md) abgelöst.
 
-Die 3D-Geometrie und die Animationen entstehen in Babylon.js. Die Laufwerte dienen als Gestaltungsvorgabe. Bewegungsgeschwindigkeit und Kollisionen bestimmt weiterhin die Spielsimulation. Der Importer liest weder Referenzbilder noch Tonspuren ein.
+Die 3D-Geometrie und die Animationen entstehen in Babylon.js. Bewegungsgeschwindigkeit und Kollisionen bestimmt weiterhin die Spielsimulation. Der Importer liest weder Referenzbilder noch Tonspuren ein.
 
 ## Was die Engine bereitstellt
 

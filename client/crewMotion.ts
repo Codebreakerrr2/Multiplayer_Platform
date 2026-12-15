@@ -1,0 +1,463 @@
+import type { Bone } from '@babylonjs/core/Bones/bone'
+import type { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { HZ, SLASHES, groundAt, type Enemy, type GameEvent } from '../shared/game'
+
+export type CrewHit = Extract<GameEvent, { type: 'hit' }>
+export const fallTime = 0.88
+
+// Original local-space clips. Root offsets are metres, rotations radians.
+// Keys in the two gaits are spaced by distance; action keys are seconds or
+// fractions of the server's wind-up. The last strike keys provide follow-through.
+type Pose = [
+  at: number,
+  shift: number,
+  dip: number,
+  pitch: number,
+  roll: number,
+  twist: number,
+  nod: number,
+  leftShoulder: number,
+  leftElbow: number,
+  rightShoulder: number,
+  rightElbow: number,
+  spread: number,
+]
+const idle: Pose[] = [
+  [0, -0.017, 0.044, 0.15, 0.062, -0.06, 0.02, -0.48, -0.41, -0.28, -0.35, 0.105],
+  [0.26, 0.017, 0.024, 0.094, -0.054, 0.02, -0.074, -0.57, -0.33, -0.37, -0.29, 0.135],
+  [0.46, 0.026, 0.041, 0.14, -0.066, 0.093, -0.035, -0.66, -0.3, -0.25, -0.28, 0.116],
+  [0.72, -0.004, 0.065, 0.187, 0.014, 0.026, 0.114, -0.42, -0.33, -0.23, -0.27, 0.086],
+  [1, -0.017, 0.044, 0.15, 0.062, -0.06, 0.02, -0.48, -0.41, -0.28, -0.35, 0.105],
+]
+// Heel plant, compression, passing, toe off. The crew drags one shoulder.
+const trudge: Pose[] = [
+  [0, -0.013, 0.09, 0.207, -0.05, -0.21, 0.04, -0.25, -0.31, -0.87, -0.47, 0.167],
+  [0.09, -0.054, 0.117, 0.274, 0.022, -0.164, 0.097, -0.31, -0.39, -0.95, -0.31, 0.191],
+  [0.24, -0.05, 0.053, 0.194, 0.113, 0.025, 0.013, -0.67, -0.49, -0.56, -0.29, 0.109],
+  [0.4, -0.014, 0.079, 0.12, 0.099, 0.201, -0.072, -0.98, -0.38, -0.16, -0.32, 0.154],
+  [0.5, 0.013, 0.087, 0.153, 0.036, 0.246, -0.046, -1.03, -0.31, -0.08, -0.41, 0.167],
+  [0.59, 0.046, 0.128, 0.249, -0.015, 0.171, 0.09, -0.97, -0.25, -0.14, -0.48, 0.21],
+  [0.73, 0.052, 0.054, 0.21, -0.117, -0.055, 0.052, -0.79, -0.29, -0.49, -0.51, 0.114],
+  [0.91, 0.017, 0.074, 0.171, -0.104, -0.209, -0.042, -0.38, -0.29, -0.81, -0.55, 0.144],
+  [1, -0.013, 0.09, 0.207, -0.05, -0.21, 0.04, -0.25, -0.31, -0.87, -0.47, 0.167],
+]
+const chase: Pose[] = [
+  [0, -0.005, 0.117, 0.441, -0.069, -0.269, -0.036, 0.49, -0.98, -1.03, -1.07, 0.15],
+  [0.077, -0.029, 0.184, 0.546, 0.038, -0.18, 0.047, 0.38, -1.11, -0.92, -1.35, 0.216],
+  [0.19, -0.036, 0.093, 0.438, 0.104, 0.047, 0.001, -0.07, -1.13, -0.29, -1.35, 0.19],
+  [0.31, -0.016, 0.046, 0.368, 0.104, 0.228, -0.071, -0.83, -1.18, 0.279, -1.01, 0.185],
+  [0.44, -0.004, 0.07, 0.387, 0.089, 0.29, -0.048, -1.18, -0.89, 0.57, -0.8, 0.145],
+  [0.5, 0.005, 0.117, 0.441, 0.067, 0.269, -0.036, -1.03, -1.07, 0.49, -0.98, 0.15],
+  [0.577, 0.029, 0.184, 0.546, -0.033, 0.18, 0.047, -0.92, -1.35, 0.38, -1.11, 0.216],
+  [0.69, 0.036, 0.093, 0.438, -0.099, -0.047, 0.001, -0.29, -1.35, -0.07, -1.13, 0.19],
+  [0.81, 0.016, 0.046, 0.368, -0.104, -0.228, -0.071, 0.279, -1.01, -0.83, -1.18, 0.185],
+  [0.94, 0.004, 0.07, 0.387, -0.089, -0.29, -0.048, 0.57, -0.8, -1.18, -0.89, 0.145],
+  [1, -0.005, 0.117, 0.441, -0.069, -0.269, -0.036, 0.49, -0.98, -1.03, -1.07, 0.15],
+]
+// The standing driver winds across the body and snaps its right arm through.
+// The sprinter compresses, springs off the lead foot and reaches with both.
+const swipe: Pose[] = [
+  [0, 0, 0.063, 0.17, 0, 0.05, 0.01, -0.73, -0.37, -0.32, -0.27, 0.112],
+  [0.32, -0.054, 0.13, -0.119, -0.145, 0.466, -0.053, -0.85, -0.46, 0.018, -1.08, 0.7],
+  [0.62, -0.062, 0.17, -0.16, -0.179, 0.576, -0.074, -1.17, -0.24, -0.39, -1.41, 0.94],
+  [0.8, -0.012, 0.107, 0.166, -0.05, 0.147, 0.117, -0.4, -0.59, -1.58, -0.59, 0.48],
+  [1, 0.048, 0.161, 0.55, 0.183, -0.441, 0.144, -0.05, -0.45, -2.16, -0.13, 0.027],
+  [1.16, 0.058, 0.19, 0.638, 0.25, -0.66, 0.196, 0.183, -0.26, -1.94, -0.23, 0.113],
+  [1.62, 0, 0.081, 0.29, 0.12, -0.074, 0.042, -0.56, -0.35, -0.92, -0.39, 0.24],
+]
+const pounce: Pose[] = [
+  [0, 0, 0.106, 0.37, -0.028, 0.15, 0.05, -0.69, -0.61, -0.94, -0.61, 0.3],
+  [0.28, 0.018, 0.272, 0.62, -0.074, 0.275, -0.047, 0.08, -1.11, 0.37, -1.4, 0.51],
+  [0.52, 0.035, 0.231, 0.393, -0.14, 0.239, -0.135, 0.646, -0.74, 0.34, -1.04, 0.8],
+  [0.69, 0.012, 0.08, 0.51, -0.029, -0.055, -0.047, -1.47, -0.61, -1.31, -0.88, 0.411],
+  [0.96, -0.032, 0.13, 0.766, 0.052, -0.15, 0.095, -2.36, -0.23, -2.28, -0.17, 0.094],
+  [1.13, -0.018, 0.297, 0.89, 0.124, -0.237, 0.221, -1.66, -0.51, -1.741, -0.36, 0.3],
+  [1.62, 0.02, 0.14, 0.372, 0.03, 0.046, 0.013, -0.5, -0.83, -0.76, -0.77, 0.274],
+]
+
+const clamp = (x: number) => Math.min(1, Math.max(0, x))
+function ease(u: number) {
+  u = clamp(u)
+  return u * u * (3 - 2 * u)
+}
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+
+// Cubic Hermite with a zero tangent at local extrema so elbows never
+// overextend. Wrap tangents across the contact seam for cycling clips.
+function sample(keys: readonly number[][], t: number, out: Float32Array, loop = false) {
+  const n = keys.length - 1
+  let i = 0
+  while (i < n - 1 && t > keys[i + 1][0]) i++
+  const a = keys[i],
+    b = keys[i + 1],
+    before = keys[i - 1] ?? (loop ? keys[n - 1] : a),
+    after = keys[i + 2] ?? (loop ? keys[1] : b)
+  const span = b[0] - a[0],
+    u = clamp((t - a[0]) / span),
+    s = u * u * (3 - 2 * u)
+  const start = (span * (1 - u) * (1 - u) * u) / (b[0] - before[0] + (loop && i === 0 ? 1 : 0))
+  const end = (span * (u - 1) * u * u) / (after[0] - a[0] + (loop && i === n - 1 ? 1 : 0))
+  for (let k = 1; k < a.length; k++) {
+    const d = b[k] - a[k]
+    out[k] =
+      a[k] +
+      s * d +
+      ((a[k] - before[k]) * d > 0 ? start * (b[k] - before[k]) : 0) +
+      ((after[k] - b[k]) * d > 0 ? end * (after[k] - a[k]) : 0)
+  }
+}
+function layer(pose: Float32Array, clip: Float32Array, weight: number) {
+  for (let k = 1; k < pose.length; k++) pose[k] = mix(pose[k], clip[k], weight)
+}
+
+// Toe-off, foot passing the planted ankle and heel presentation. Swing
+// is timed over the unplanted portion of each stride.
+const shuffle = [
+  [0, -1, 0, 0, 0],
+  [0.128, -1.08, 0.083, 0.237, 0.02],
+  [0.45, -0.36, 0.143, 0.32, 0.044],
+  [0.76, 0.77, 0.081, 0.016, 0.009],
+  [0.928, 1.05, 0.031, -0.16, -0.007],
+  [1, 1, 0, 0, 0],
+]
+const bound = [
+  [0, -1, 0, 0, 0],
+  [0.18, -1.58, 0.22, 0.746, 0.018],
+  [0.36, -1.26, 0.381, 1.12, 0.033],
+  [0.61, 0.41, 0.281, 0.371, 0.008],
+  [0.79, 1.46, 0.158, -0.047, -0.026],
+  [0.93, 1.24, 0.037, -0.159, -0.008],
+  [1, 1, 0, 0, 0],
+]
+const thigh = 0.38,
+  shin = 0.36,
+  ankle = 0.1
+const maxReach = thigh + shin - 0.001
+
+class Boot {
+  private anchor = Vector3.Zero()
+  private planted = false
+  private facing = 0
+  private target = new Float32Array(5)
+  private plane = Quaternion.Identity()
+  private joint = Quaternion.Identity()
+  private world = Quaternion.Identity()
+  private sole = Quaternion.Identity()
+  private x = 0
+  private y = 0
+  private z = 0
+  private pitch = 0
+  private slope = 0
+  private yaw = 0
+
+  constructor(
+    private index: number,
+    private side: number,
+  ) {}
+
+  aim(
+    p: Enemy,
+    mesh: Mesh,
+    phase: number,
+    stride: number,
+    drive: number,
+    shift: number,
+    air: number,
+    fold: number,
+    dead: number,
+  ) {
+    const s = this.side,
+      fast = p.kind === 'runner',
+      stance = fast ? 0.277 : 0.424
+    const scale = mesh.scaling
+    const u = (phase + (s > 0 ? 0.5 : 0)) % 1
+    sample(fast ? bound : shuffle, (u - stance) / (1 - stance), this.target)
+    const length = stride * stance * 0.5
+    const push = u <= stance ? length - stride * u : length * this.target[1]
+    const co = Math.cos(p.yaw),
+      si = Math.sin(p.yaw)
+    const x = s * (0.147 + this.target[4] * drive) * scale.x
+    const z = mix(s * 0.077, push, drive)
+    const dx = this.anchor.x - p.x,
+      dz = this.anchor.z - p.z
+    const px = dx * co - dz * si,
+      pz = dx * si + dz * co
+    const contact = air < 0.015 && dead <= 0 && (u <= stance || drive < 0.025)
+    // Anchors live in world space, including when a turn shifts the pelvis.
+    // Replant if a large network correction makes the old pose unreachable.
+    if (contact && (!this.planted || Math.hypot(px - x, pz - z) > 0.158)) {
+      this.anchor.set(p.x + x * co + z * si, 0, p.z + z * co - x * si)
+      this.facing = p.yaw + s * 0.078
+    }
+    this.planted = contact
+    const wx = contact ? this.anchor.x - p.x : x * co + z * si
+    const wz = contact ? this.anchor.z - p.z : z * co - x * si
+    this.x = (wx * co - wz * si) / scale.x - s * 0.135 - shift
+    this.z = (wx * si + wz * co) / scale.z
+    const toeHeight = groundAt(p.x + wx, p.z + wz) - p.y
+    const delta = Math.abs(toeHeight) > 0.25 ? 0 : toeHeight
+    const slope = groundAt(p.x + wx + 0.15, p.z + wz) - groundAt(p.x + wx - 0.15, p.z + wz)
+    this.slope = Math.abs(slope) > 0.15 ? 0 : slope / 0.3
+    this.y = ankle + delta / scale.y + this.target[2] * drive
+    this.pitch = this.target[3] * drive
+    this.yaw = contact ? Math.atan2(Math.sin(this.facing - p.yaw), Math.cos(this.facing - p.yaw)) : s * 0.078
+    this.z = mix(this.z, (s < 0 ? 0.134 : -0.3) - 0.22 * fold, air)
+    this.y = mix(this.y, ankle + 0.19 + (s < 0 ? 0.12 : 0.03) + 0.097 * fold, air)
+    this.pitch = mix(this.pitch, s < 0 ? 0.21 : 0.7, air)
+    this.x = mix(this.x, s * 0.152, dead)
+    this.z = mix(this.z, s < 0 ? 0.137 : -0.088, dead)
+    this.y = mix(this.y, ankle + (s < 0 ? 0.122 : 0.029), dead)
+    this.pitch = mix(this.pitch, s < 0 ? 0.32 : 0.044, dead)
+    const horizontal = this.x * this.x + this.z * this.z
+    return this.y + Math.sqrt(Math.max(0.02, maxReach * maxReach - horizontal))
+  }
+
+  solve(bones: Bone[], hipHeight: number, heading: number) {
+    const down = Math.max(0.08, hipHeight - this.y)
+    const reach = Math.min(maxReach, Math.hypot(this.x, this.z, down))
+    const knee = Math.acos((reach * reach - thigh * thigh - shin * shin) / (2 * thigh * shin))
+    const pitch =
+      -Math.atan2(this.z, Math.hypot(down, this.x)) -
+      Math.atan2(shin * Math.sin(knee), thigh + shin * Math.cos(knee))
+    Quaternion.RotationYawPitchRollToRef(0, 0, Math.atan2(this.x, down), this.plane)
+    Quaternion.RotationYawPitchRollToRef(0, pitch, 0, this.joint)
+    this.plane.multiplyToRef(this.joint, this.world)
+    bones[this.index].setRotationQuaternion(this.world)
+    bones[this.index + 1].setYawPitchRoll(0, knee, 0)
+    Quaternion.RotationYawPitchRollToRef(0, knee, 0, this.joint)
+    this.world.multiplyToRef(this.joint, this.plane)
+    const facing = heading + this.yaw
+    Quaternion.RotationYawPitchRollToRef(
+      this.yaw,
+      this.pitch - this.slope * Math.sin(facing),
+      this.slope * Math.cos(facing),
+      this.joint,
+    )
+    this.plane.conjugateInPlace().multiplyToRef(this.joint, this.sole)
+    bones[this.side < 0 ? 10 : 11].setRotationQuaternion(this.sole)
+  }
+}
+
+// Seconds after a confirmed contact. The shoulders snap first, the
+// head follows, then the weight sinks over the catching foot.
+const flinch = [
+  [0, 0.48, 0.13, 0.0, 0.08],
+  [0.058, 1, 0.65, 0.053, 0.31],
+  [0.118, 0.7, 1, 0.089, 0.51],
+  [0.201, 0.025, 0.27, 0.15, 0.23],
+  [0.286, -0.174, -0.11, 0.072, 0.062],
+  [0.39, 0, 0, 0, 0],
+]
+// Flight and landing around the pelvis. Recoil into a crumple, settle,
+// turn onto the shoulder. The mesh remains at full scale throughout.
+const fall = [
+  [0, 0, 0, 0, 0],
+  [0.15, 0.095, 0.21, 0.036, 0.36],
+  [0.36, 0.51, 1.08, -0.13, 0.64],
+  [0.544, 1.01, 1.59, -0.355, 0.812],
+  [0.64, 0.864, 1.455, -0.215, 0.71],
+  [0.757, 1, 1.569, -0.202, 0.92],
+  [fallTime, 1, 1.568, -0.197, 1],
+]
+
+export function thrown(hit: CrewHit) {
+  return (
+    hit.source === 'push' ||
+    hit.source === 'collapse' ||
+    (hit.source === 'katana' && hit.damage === SLASHES[3].damage)
+  )
+}
+
+export class CrewMotion {
+  private left = new Boot(6, -1)
+  private right = new Boot(8, 1)
+  private phase: number
+  private lastX?: number
+  private lastZ = 0
+  private drive = 0
+  private hover = 0
+  private air = 0
+  private windup?: number
+  private jump = false
+  private recovery?: number
+  private interrupted?: Float32Array
+  private reaction = Infinity
+  private impulseAngle = 0
+  private power = 0
+  private twist = 0
+  private pose = new Float32Array(12)
+  private clip = new Float32Array(12)
+  private impact = new Float32Array(5)
+  private drop = new Float32Array(5)
+  private axis = new Vector3()
+  private rotation = Quaternion.Identity()
+  private pivot = new Vector3()
+  private offset = new Vector3()
+  constructor(private id: number) {
+    this.phase = (id * 0.381966) % 1
+  }
+
+  hit(e: CrewHit) {
+    // Blend a committed wind-up into the impact instead of snapping to idle.
+    if (this.windup !== undefined || this.recovery !== undefined) this.interrupted = this.pose.slice()
+    this.reaction = 0
+    this.impulseAngle = e.yaw + (e.source === 'wall' ? Math.PI : 0)
+    this.power = thrown(e) ? 1.46 : e.source === 'pull' ? 0.73 : 1
+    this.twist = e.source === 'katana' && e.damage === SLASHES[2].damage ? -1 : 1
+    this.windup = this.recovery = undefined
+  }
+
+  // Attack start and follow-through follow the interpolated simulation clock,
+  // independent of refresh rate. Contact is defined by the falling edge of
+  // attacking. Interruptions cancel the swing instead of finishing it.
+  private attack(p: Enemy, tick: number, longJump: boolean) {
+    if (p.pulled || p.stagger || this.reaction < 0.18) {
+      this.windup = this.recovery = undefined
+      return 0
+    }
+    const fast = p.kind === 'runner'
+    if (p.attacking) {
+      if (this.windup === undefined) {
+        this.windup = tick
+        this.jump = fast && longJump
+        this.recovery = undefined
+      }
+      this.jump ||= p.leaping
+      const length = this.jump ? 17 : fast ? 10 : 14
+      return clamp((tick - this.windup + 1) / length)
+    }
+    if (this.windup !== undefined) {
+      this.recovery = tick
+      this.windup = undefined
+    }
+    if (this.recovery === undefined) return 0
+    const elapsed = (tick - this.recovery) / HZ
+    if (elapsed >= 0.33) {
+      this.recovery = undefined
+      return 0
+    }
+    return 1 + (0.62 * elapsed) / 0.33
+  }
+
+  update(
+    p: Enemy,
+    tick: number,
+    dt: number,
+    mesh: Mesh,
+    bones: Bone[],
+    longJump = false,
+    death?: CrewHit,
+    age = 0,
+  ) {
+    const fast = p.kind === 'runner'
+    const step = this.lastX === undefined ? 0 : Math.hypot(p.x - this.lastX, p.z - this.lastZ)
+    this.lastX = p.x
+    this.lastZ = p.z
+    const free = !p.pulled && !p.attacking && !p.stagger && !death && this.reaction > 0.15
+    const distance = free && step < 1.6 ? step : 0
+    const stride = fast ? 2.16 : 1.48
+    this.phase = (this.phase + distance / stride) % 1
+    const moving = distance > dt * 0.1
+    this.drive = mix(this.drive, +moving, 1 - Math.exp(-dt * (moving ? 19 : 14)))
+    this.hover = mix(this.hover, +p.pulled, 1 - Math.exp(-dt * 12))
+    this.air = mix(this.air, clamp(p.height * 6 + Number(p.leaping || p.pulled)), 1 - Math.exp(-dt * 24))
+
+    const pose = this.pose,
+      clip = this.clip
+    sample(idle, ((tick / HZ + this.id * 0.8) / 2.31) % 1, pose, true)
+    if (fast) {
+      pose[2] += 0.073
+      pose[3] += 0.219
+      pose[8] -= 0.31
+      pose[10] -= 0.45
+    }
+    sample(fast ? chase : trudge, this.phase, clip, true)
+    layer(pose, clip, this.drive)
+    const attack = death ? 0 : this.attack(p, tick, longJump)
+    if (attack) {
+      sample(fast ? pounce : swipe, attack, clip)
+      layer(pose, clip, ease(attack / 0.29) * (1 - ease((attack - 1.18) / 0.44)))
+    }
+
+    if (this.interrupted) {
+      layer(pose, this.interrupted, 1 - ease(this.reaction / 0.127))
+      if (this.reaction >= 0.127) this.interrupted = undefined
+    }
+
+    const hover = this.hover
+    pose[3] = mix(pose[3], -0.288, hover)
+    pose[4] += hover * 0.207
+    pose[7] = mix(pose[7], -0.562, hover)
+    pose[9] = mix(pose[9], -0.209, hover)
+    pose[11] = mix(pose[11], 1.164, hover)
+
+    const local = this.impulseAngle - p.yaw
+    const side = Math.sin(local),
+      forward = Math.cos(local)
+    const impact = this.impact
+    sample(flinch, Math.min(0.39, this.reaction), impact)
+    const recoil = impact[1] * this.power,
+      follow = impact[2] * this.power
+    const launch = clamp(p.height * 2.7) * Number(p.stagger > 0 && !p.pulled)
+    pose[1] += 0.054 * side * recoil
+    pose[2] += impact[3]
+    pose[3] += forward * (0.47 * recoil + 0.34 * launch)
+    pose[4] -= 0.53 * side * recoil + 0.25 * side * launch
+    pose[5] += recoil * (0.423 * this.twist + 0.21 * side)
+    pose[6] += forward * 0.286 * follow
+    pose[7] += 0.39 * follow * this.twist
+    pose[9] -= 0.39 * follow * this.twist
+    pose[11] += impact[4] * this.power + 0.42 * launch
+
+    const drop = this.drop
+    sample(fall, age, drop)
+    const dead = death ? ease(age / 0.6) : 0
+    pose[1] *= 1 - dead
+    pose[2] *= 1 - dead
+    pose[3] = mix(pose[3], drop[3] * forward, dead)
+    pose[4] = mix(pose[4], -drop[3] * side, dead)
+    pose[5] = mix(pose[5], 0.26 * this.twist, dead)
+    pose[7] = mix(pose[7], -0.21, dead)
+    pose[8] = mix(pose[8], -0.57, dead)
+    pose[9] = mix(pose[9], -0.106, dead)
+    pose[10] = mix(pose[10], -0.165, dead)
+    pose[11] = mix(pose[11], drop[4], dead)
+
+    const maxLeft = this.left.aim(p, mesh, this.phase, stride, this.drive, pose[1], this.air, launch, dead)
+    const maxRight = this.right.aim(p, mesh, this.phase, stride, this.drive, pose[1], this.air, launch, dead)
+    const pelvis = Math.min(0.84 - pose[2], maxLeft, maxRight)
+    this.left.solve(bones, pelvis, p.yaw)
+    this.right.solve(bones, pelvis, p.yaw)
+    mesh.position.set(pose[1] * mesh.scaling.x, p.height + (pelvis - 0.84) * mesh.scaling.y, 0)
+    if (death) {
+      const angle = drop[2]
+      this.axis.set(forward, 0, -side)
+      Quaternion.RotationAxisToRef(this.axis, angle, this.rotation)
+      mesh.rotationQuaternion = this.rotation
+      this.pivot.set(0, 0.84 * mesh.scaling.y, 0)
+      this.pivot.rotateByQuaternionToRef(this.rotation, this.offset)
+      const flight = thrown(death) ? Math.max(0, age * (4.83 - 9.2 * age)) : 0
+      mesh.position.x -= this.offset.x
+      mesh.position.z = -this.offset.z
+      mesh.position.y = mix(pelvis * mesh.scaling.y + p.height, 0.272, drop[1]) + flight - this.offset.y
+    }
+
+    bones[0].setYawPitchRoll(pose[5], pose[3], pose[4])
+    bones[1].setYawPitchRoll(
+      -0.77 * pose[5],
+      -0.89 * pose[3] + pose[6],
+      -0.48 * pose[4] + (fast ? -0.064 : 0.101) - side * follow * 0.27,
+    )
+    for (let i = 0; i < 2; i++) {
+      const sign = i === 0 ? -1 : 1
+      const joint = 2 + 2 * i
+      const sweep = Math.max(0, -pose[7 + i * 2] - 1.56)
+      bones[joint].setYawPitchRoll(-sign * (0.104 + 0.36 * sweep), pose[7 + i * 2], sign * pose[11])
+      bones[joint + 1].setYawPitchRoll(0, pose[8 + i * 2], -sign * 0.093)
+    }
+    const flash = this.reaction < 0.055
+    this.reaction += dt
+    return flash
+  }
+}

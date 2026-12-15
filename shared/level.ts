@@ -1,11 +1,22 @@
-// Flutbruch. One source of truth for the mesh builder, collision and navigation.
-// X points inland, +Z into the freight hall. Y=0 is the broken terminal apron.
-export const HALF_X = 22
-export const HALF_Z = 16
+// Aschenstadt · fortress cemetery, western gate and eastern burial ground.
+export const HALF_X = 44
+export const HALF_Z = 24
 export const BODY = 0.4
 export const WALKWAY = { left: -10, right: 9, ramp: 4.5, near: -11, far: -7.5, height: 1.35 }
 export const HALL = { west: -7, east: 6, front: 3, rear: 13, height: 5.6 }
-export type Shell = 'hall' | 'freight' | 'wreck' | 'breach' | 'ruin'
+export type Shell =
+  | 'cage'
+  | 'tower'
+  | 'tree'
+  | 'pit'
+  | 'tomb'
+  | 'cart'
+  | 'brick'
+  | 'hall'
+  | 'freight'
+  | 'wreck'
+  | 'breach'
+  | 'ruin'
 export interface Obstacle {
   x: number
   z: number
@@ -30,26 +41,82 @@ export const BLOCKS: Obstacle[] = [
   block('hall', 5.45, h.east, 9.5, h.rear, h.height),
   block('hall', -6.45, 5.45, 12.4, h.rear, h.height),
   block('freight', -3.9, -1.2, 8.4, 10.1, 2.3),
-  // Split lanes outside the hall.
-  block('ruin', -15.5, -12, 1.4, 5.5, 3.1),
-  block('freight', 10, 14, 2.1, 4.5, 2.6),
+  // Three overlapping chords keep the pool edges close to the visible ring.
+  block('pit', -12.8, -7.2, -5.35, -2.15, 0.62),
+  block('pit', -11.6, -8.4, -6.55, -0.95, 0.62),
+  block('pit', -12.3, -7.7, -6.05, -1.45, 0.62),
+  block('tree', -12, -9, 3.8, 6.8, 8),
+  block('tower', -23.9, -18.1, -13, -7, 8),
+  block('tower', -23.9, -18.1, 1.2, 7, 8),
+  block('cart', -17, -14, -0.2, 1.5, 2.1),
+  block('cage', -16, -14, 9, 11, 2.8),
+  block('tomb', 10, 14, 2.1, 5, 2),
   block('ruin', 15.8, 18, -6.6, -2.6, 3.8),
-  block('freight', -4, -0.2, -15.8, -13.7, 2.35),
-  // The stranded ferry has punched through the western edge.
-  block('wreck', -22, -18.5, -7.3, -0.4, 4),
-  block('breach', -22, -16.5, -16, -11.2, 0),
-  block('breach', -22, -17.5, 9.5, 16, 0),
-  block('breach', 15, 22, 10.8, 16, 0),
-  block('breach', 18.5, 22, -16, -10.3, 0),
-  block('breach', 7, 11, -16, -13.6, 0),
+  block('tomb', -10, -7, -19, -16, 1.5),
+  block('cage', 3, 5, -20, -18, 2.9),
+  block('tomb', -15, -11, 18, 20, 1.7),
+  block('tower', -3, 3, 18, 24, 7),
+  block('tomb', 11, 14, 17, 19, 1.6),
+  // Outer yard and raised western battery.
+  block('ruin', -36, -29, -14, -12, 3),
+  block('brick', -44, -42.5, -9, 2, 5),
+  block('tower', -39, -33, 7, 13, 7),
+  block('tomb', -29, -25, 9, 11, 1.6),
+  block('cage', -28, -26, 18, 20, 2.6),
+  block('tower', -32, -26, -24, -18, 8),
+  block('ruin', -41, -39, -18, -15, 3),
+  // Eastern ossuary and processional road.
+  block('brick', 21, 31, -16, -15, 4),
+  block('tower', 38, 44, -24, -18, 8),
+  block('tower', 38, 44, 5, 11, 8),
+  block('ruin', 25, 36, 19, 20, 3),
+  block('cart', 21, 23, -8, -4, 2.3),
+  block('tomb', 28, 32, -8, -5.5, 1.7),
+  block('cage', 32, 34, 4, 6, 2.8),
+  block('tree', 20, 23, 5, 8, 8),
+  block('tomb', 39, 41, -5, -1, 1.6),
+]
+export const TERRACES = [
+  WALKWAY,
+  { left: -17, right: 16, ramp: 6, near: -24, far: -20.6, height: 2.8 },
+  { left: -35.5, right: -30.5, ramp: 6, near: -2, far: 3, height: 2.9 },
+  { left: 24, right: 31, ramp: 5, near: 11, far: 15, height: 1.55 },
+]
+export const GATES = [
+  [-15, -5],
+  [19, -8],
+  [0, 9],
+  [-13, 12],
+  [15, -1],
+  [1, -13],
+  [-8, 1],
+  [7, 13],
+  [-21, -4],
+  [-28, 6],
+  [-37, -5],
+  [-40, 15],
+  [-27, -16],
+  [-18, 14],
+  [-16, -13],
+  [-42, -12],
+  [26, -10],
+  [36, -2],
+  [25, 8],
+  [41, 18],
+  [36, 10],
+  [19, 12],
+  [33, -16],
+  [30, 17],
 ]
 
 export function groundAt(x: number, z: number) {
-  const w = WALKWAY
-  if (z < w.near || z > w.far || x <= w.left - w.ramp || x >= w.right + w.ramp) return 0
-  return w.height * Math.min(1, 1 + (x - w.left) / w.ramp, 1 + (w.right - x) / w.ramp)
+  for (const w of TERRACES) {
+    if (z < w.near || z > w.far || x <= w.left - w.ramp || x >= w.right + w.ramp) continue
+    return w.height * Math.min(1, 1 + (x - w.left) / w.ramp, 1 + (w.right - x) / w.ramp)
+  }
+  return 0
 }
 
 export function wet(x: number, z: number) {
-  return z < WALKWAY.near || (x < -14.5 && z < -7.5)
+  return z < WALKWAY.near && !groundAt(x, z)
 }

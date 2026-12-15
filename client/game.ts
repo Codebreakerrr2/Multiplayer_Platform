@@ -11,7 +11,7 @@ import { Controls } from './input'
 import { Boom } from './camera'
 import { Prediction, Timeline, blendPlayer } from './timeline'
 import { el, feedback, updateHud } from './hud'
-import { sound, ambience, listener } from './sound'
+import { sound, ambience, listener, footstep } from './sound'
 import {
   HZ,
   MATCH,
@@ -32,7 +32,7 @@ import {
   type Snapshot,
 } from '../shared/game'
 
-function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeof createEffects>) {
+export function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeof createEffects>) {
   const model = createHero(scene, partner)
   const { root } = model
   let action: Parameters<typeof model.update>[3] = null
@@ -41,15 +41,18 @@ function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeof creat
     first = true,
     grounded = true,
     prevSpeed = 0,
-    land = 0,
     brake = 0,
-    step = 0
+    pivot = 0
   return {
     root,
+    get ninja() {
+      return model.ninja
+    },
     reset() {
+      model.reset()
       action = null
       first = grounded = true
-      prevSpeed = land = brake = step = 0
+      prevSpeed = brake = pivot = 0
       root.setEnabled(false)
     },
     play(move: typeof action, yaw = root.rotation.y) {
@@ -77,39 +80,30 @@ function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeof creat
       const floor = groundAt(p.x, p.z)
       if (!first && hp) {
         if (p.grounded && !grounded) {
-          land = 1
           sound('land', where)
           if (water) sound('splash', where)
           effects.burst('land', p, yaw, 1)
-          step = t + 0.16
         } else if (!p.grounded && grounded && p.vy > 0) {
           sound('jump', where)
           effects.burst('jump', { ...p, y: floor }, yaw, 1)
-        }
-        if (p.grounded && speed > 1.3 && !p.dashLeft && t >= step) {
-          sound(water ? 'splash' : sprint ? 'sprint' : 'step', where)
-          effects.burst(water ? 'splash' : 'step', p, Math.atan2(p.vx, p.vz), sprint ? 1 : 0.5)
-          step = t + 1 / (2 * (1.38 + 0.106 * speed))
         }
       }
       grounded = p.grounded
       first = false
       if (action && action !== 'dead' && age > 0.65) action = null
-      // Jog and dodge facing the camera heading. Turn into a forward sprint
+      // Sprint into the travel direction. Keep strafes and dodges camera-relative
       // but retain the windup's facing through the contact frame.
       const moving = speed > 0.25
       const heading = Math.atan2(p.vx, p.vz)
-      const angle =
-        action && age < 0.32
-          ? facing
-          : sprint && Math.cos(heading - yaw) > 0.2
-            ? heading
-            : moving
-              ? yaw
-              : root.rotation.y
+      const angle = action && age < 0.32 ? facing : sprint ? heading : moving ? yaw : root.rotation.y
       const diff = angle - root.rotation.y
       const turn = Math.atan2(Math.sin(diff), Math.cos(diff))
-      root.rotation.y += turn * (1 - Math.exp(-(action ? 32 : 17) * dt))
+      // A hard change starts at the hips and shoulders. Limit the visual
+      // turn speed, never the heading sent to the server for movement or hits.
+      const rate = action ? 32 : 17
+      const angularStep = Math.min(1 - Math.exp(-rate * dt), (rate * dt) / Math.max(0.001, Math.abs(turn)))
+      root.rotation.y += turn * angularStep
+      pivot += (Math.max(-1, Math.min(1, turn * 1.25)) - pivot) * (1 - Math.exp(-22 * dt))
       root.position.set(p.x, p.y, p.z)
       const rel = heading - root.rotation.y
       if (speed < prevSpeed - 0.3 && !p.dashLeft)
@@ -117,14 +111,17 @@ function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeof creat
       model.update(t, dt, speed, action, age, {
         grounded: p.grounded,
         vy: p.vy,
-        land,
         brake,
         height: Math.max(0, p.y - floor),
         forward: moving ? Math.cos(rel) : 0,
         right: moving ? Math.sin(rel) : 0,
-        turn: Math.max(-1, Math.min(1, turn * 1.25)),
+        turn: pivot,
       })
-      land = Math.max(0, land - dt * 4.8)
+      const foot = model.step
+      if (foot && hp) {
+        footstep(foot, sprint, partner ? foot : undefined)
+        effects.burst(wet(foot.x, foot.z) ? 'splash' : 'step', foot, heading, sprint ? 1 : 0.5)
+      }
       brake = Math.max(0, brake - dt * 5.6)
       // Hold the opening pose until the swing arrives, even on a slow link.
       age = anticipating && action === 'slash1' ? Math.min(0.03, age + dt) : age + dt
@@ -154,7 +151,7 @@ export async function makeGame(send: (input: Input) => void) {
     powerPreference: 'high-performance',
   })
   const scene = new Scene(engine)
-  const camera = new FreeCamera('Flutbruch', new Vector3(13, 3, -4), scene)
+  const camera = new FreeCamera('Aschenstadt', new Vector3(13, 3, -4), scene)
   camera.rotation.set(0.23, -Math.PI / 2, 0)
   camera.minZ = 0.04
   camera.maxZ = 190
@@ -255,6 +252,8 @@ export async function makeGame(send: (input: Input) => void) {
       wave = current
       sound('start')
     }
+    // Optional, read-only capture for the offline animation inspection.
+    if (profile) canvas.dispatchEvent(new CustomEvent('game-frame', { detail: s }))
     timeline.push(state)
     prediction.reconcile(me)
     updateHud(state, me, ally)
@@ -262,6 +261,7 @@ export async function makeGame(send: (input: Input) => void) {
 
   function event(e: GameEvent) {
     if (!running) return
+    if (profile) canvas.dispatchEvent(new CustomEvent('game-frame', { detail: e }))
     if (e.type === 'attack') return sound('attack', e)
     const self = e.player === me.id
     if (profile && self) {
@@ -500,6 +500,9 @@ export async function makeGame(send: (input: Input) => void) {
       canvas.dataset.z = String(me.z)
       canvas.dataset.y = String(me.y)
       canvas.dataset.grounded = String(me.grounded)
+      canvas.dataset.ninja = String(local.ninja)
+      canvas.dataset.speed = String(Math.hypot(me.vx, me.vz))
+      canvas.dataset.vy = String(me.vy)
       canvas.dataset.draws = String(engine._drawCalls.current)
       canvas.dataset.enemies = String(state.enemies.length)
       canvas.dataset.nearest = String(Math.min(...state.enemies.map((e) => distance(me, e))))

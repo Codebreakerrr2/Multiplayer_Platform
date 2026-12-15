@@ -1,30 +1,17 @@
-# Himmelsflut · Flutbruch
+# Himmelsflut · Aschenstadt
 
-**60 Sekunden am zerstörten Fährterminal.** Überlebe allein oder zu zweit drei Angriffswellen. Vom erhöhten Steg siehst du die ganze Gruppe. In der Lagerhalle kannst du Gegner durch einen der vier Zugänge auf eine Linie ziehen. Wenn dir ein Läufer den Weg abschneidet, spring über die Kante oder weiche seitlich aus.
+**Aschenhof** ist ein befestigter Friedhof. Vom Start blickst du auf das Tor zwischen den Rundtürmen. Hinter der ersten Gruppe teilen sich die Wege an der grünen Grube. Rechts geht es am Laternenbaum zur Krypta, links über den erhöhten Weg zum Gräberfeld. Hinter dem Tor liegt die westliche Bastion.
 
-## Zwei Lichtstimmungen
+[Übersicht und Spielbilder](docs/aschenhof.md) · [Abendrot](http://localhost:3000/?look=a) · [Mondlicht](http://localhost:3000/?look=b)
 
-Im Hauptmenü wählst du vor der Partie **A · Abendrot** oder **B · Mondlicht**. Die Auswahl bleibt in deinem Browser gespeichert. Beim ersten Start ist Abendrot aktiv. Beide Spieler können im selben Koop-Raum unterschiedliche Varianten nutzen. Die Auswahl ändert weder Gelände und Kollisionen noch die Spielregeln.
-
-[Interaktiver Bildvergleich auf dem laufenden lokalen Server](http://localhost:3000/licht/index.html) · [Mit Abendrot starten](http://localhost:3000/?look=a) · [Mit Mondlicht starten](http://localhost:3000/?look=b)
-
-| A · Abendrot | B · Mondlicht |
-| --- | --- |
-| [![Steg, Fährhalle und Wrack im warmen Gegenlicht](public/licht/abendrot.jpg)](public/licht/abendrot.jpg) | [![Fährterminal unter violettgrauem Himmelsmeer](public/licht/mondlicht.jpg)](public/licht/mondlicht.jpg) |
-| Holz, Rost und Beton sind am Vorplatz besser zu unterscheiden. Die Lampen spiegeln sich in den Rissen und Pfützen. | Die kühlen Schatten betonen den roten Schal und die Silhouette der Spielfigur. Nasser Stein und Stahl liegen farblich näher zusammen. |
-| [![Tiefpunkt zieht die erste Gruppe zusammen](public/licht/abendrot-tiefpunkt.jpg)](public/licht/abendrot-tiefpunkt.jpg) | [![Tiefpunkt unter kaltem Licht](public/licht/mondlicht-tiefpunkt.jpg)](public/licht/mondlicht-tiefpunkt.jpg) |
-| Das Cyan des Sogs fällt vor dem rostbraunen Kai sofort auf. Deshalb ist A die Empfehlung für Kämpfe. | Das warme Licht an der Halle hebt sich deutlicher von der Umgebung ab. Die violetten Bahnen um den Kern sind vor dem Himmel dezenter. |
-
-[Himmelsmeer in A](public/licht/abendrot-himmel.jpg) · [Himmelsmeer in B](public/licht/mondlicht-himmel.jpg) · [Prüfbericht zu beiden Varianten](docs/licht.md) · [Quellen und Lizenzen](ASSET_CREDITS.md)
-
-Die Aufnahmen und das [Video des früheren Spieltests](docs/flutbruch/abnahme.mp4) im [Testbericht zu Flutbruch 0.3](docs/testbericht.md) zeigen die vorherige Gestaltung.
+![Aschenhof](docs/aschenhof/Mauer.jpg)
 
 ## Lokal starten
 
 Du brauchst Node.js ab 22.12, npm und einen aktuellen Desktop-Browser mit WebGL 2, Maus und Tastatur. Für einen frischen Checkout im Terminal ausführen.
 
 ```sh
-git clone --branch feature/flutbruch-art https://github.com/Codebreakerrr2/Multiplayer_Platform.git
+git clone --branch integration/flutbruch-art-motion https://github.com/Codebreakerrr2/Multiplayer_Platform.git
 cd Multiplayer_Platform
 npm ci
 npm run dev
@@ -39,7 +26,8 @@ Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustas
 | Eingabe | Aktion | Energie | Wieder bereit nach |
 | --- | --- | ---: | ---: |
 | Maus und WASD | Umsehen und relativ zur Kamera laufen | – | – |
-| Shift halten | Sprinten bis 9,5 m/s | – | – |
+| V + WASD | Gehen mit 1,73 m/s | – | – |
+| Shift + WASD | Sprint bis 9,5 m/s, Übergang in den Ninja-Sprint | – | – |
 | Leertaste | Springen, in der Luft mit WASD nachsteuern | – | bei Bodenkontakt |
 | Strg links oder C | Dash in Bewegungsrichtung, im Stand nach vorn | 0 | 1,2 s |
 | Linksklick | Katana, bis zu drei schnelle Klicks pro Kombo | 0 | je nach Schlag |
@@ -53,10 +41,9 @@ Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustas
 
 Jede Figur startet mit 100 Leben und 100 Energie. Pro Sekunde kommen zehn Energie zurück. Katana-Treffer erstatten bis zu zehn Punkte pro Schlag, Stoß, Sog und Raumriss bis zu zwölf pro Einsatz. Tiefpunkt erfasst drei Sekunden lang bis zu zehn Gegner im Umkreis von 5,5 m. Dann kollabiert er und schleudert sie nach außen. Ein harter Aufprall an einer Wand verursacht zusätzlichen Schaden.
 
-### Zwei Wege durch den Terminal
+### Rundweg durch Aschenstadt
 
-- **Am Wasser** führt vom Start links ein Sprung auf den 1,35 m hohen Steg. Lauf zum Wrack, nimm die Rampe zurück auf den Vorplatz und kehre zwischen Halle und Steg zurück. Über die andere Seite erreichst du den überfluteten Kai. Beide Rampen sind auch für Gegner passierbar.
-- **An der Halle** führt vom Start rechts ein Seiteneingang zwischen die Stahlträger. Lauf an der Fracht vorbei zum gegenüberliegenden Ausgang und außen über den Vorplatz zurück. Zwei große Öffnungen zur Platzseite verkürzen den Weg, falls dir die Gruppe zu nahe kommt.
+[Route mit Bildern und Testablauf](docs/aschenhof.md)
 
 Unter **Optionen** stellst du Lautstärke, Mausempfindlichkeit und 3D-Auflösung ein. Die Automatik begrenzt auf erkannten Software-Renderern die Pixelzahl stärker. Wenn die Mausfreigabe des Browsers blockiert ist, klicke **Weiterspielen** und drehe die Kamera mit gedrücktem Mausrad. Der Browser speichert den besten Solo- und Koop-Versuch getrennt. Zuerst zählt Überlebenszeit, bei Gleichstand die Zahl besiegter Gegner.
 
@@ -90,9 +77,9 @@ Die Domain muss auf den Host zeigen. Für Caddy müssen die öffentlichen Ports 
 ## Technik und aktueller Stand
 
 - Der Colyseus-Server simuliert mit 30 Schritten und verschickt 15 Zustände pro Sekunde. Er entscheidet über Bewegung, Treffer, Gegner, Leben, Energie, Abklingzeiten und Runde. Der Client sagt auch Sprung und Dash voraus, gleicht offene Eingaben ab und interpoliert fremde Figuren. Kamera, Skelett, Partikel, Licht und räumliches Audio laufen lokal in Babylon.js.
-- [Leveldaten](shared/level.ts) und [Bewegung](shared/game.ts) verbinden Gelände, Kollisionen und Navigation. Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße. Figuren, Katana, Halle und Wrack sind eigene 3D-Modelle. Die 42 lokalen Tondateien verwenden [externe CC0-Quellen](ASSET_CREDITS.md).
+- [Leveldaten](shared/level.ts) und [Bewegung](shared/game.ts) verbinden Gelände, Kollisionen und Navigation. Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße. Figuren, Katana, Halle und Wrack sind eigene 3D-Modelle. Die 48 lokalen Tondateien verwenden [externe CC0-Quellen](ASSET_CREDITS.md).
 - [Der Testbericht der vorherigen Fassung](docs/testbericht.md) dokumentiert 33 Tests, eine aufgezeichnete Spielsequenz, zwei SDK-Clients, Koop in zwei Chromium-Prozessen, eine vollständige Solo-Runde und Messwerte. Für den nächsten Spieltest bleiben insbesondere Hardware mit dedizierter GPU, zwei unabhängige Internetanschlüsse und die Beurteilung von Eingabegefühl und Klang durch Menschen offen.
-- Das Spiel umfasst eine Arena, zwei Gegnertypen und bis zu 16 Gegner allein oder 22 zu zweit. Die Kollisionen folgen vereinfachten Grundrissen. Das Wasser ist begehbar. Es gibt keinen Doppelsprung, kein Luftkampfsystem, keine Wiederbelebung und keine rückwirkende Trefferberechnung. Räume leben im Arbeitsspeicher. Alte Clients müssen nach dem Serverwechsel neu laden.
+- Das Spiel umfasst einen befestigten Friedhof mit zwei Außenhöfen, zwei Gegnertypen und bis zu 16 Gegner allein oder 22 zu zweit. Die Kollisionen folgen vereinfachten Grundrissen. Es gibt keinen Doppelsprung, kein Luftkampfsystem, keine Wiederbelebung und keine rückwirkende Trefferberechnung. Räume leben im Arbeitsspeicher. Alte Clients müssen nach dem Serverwechsel neu laden.
 
 ## Ausgangsmaterial
 

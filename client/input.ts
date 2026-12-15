@@ -84,14 +84,19 @@ export class Controls {
 
   read(round: number, seq: number, consume = true): Input {
     const key = (name: string) => Number(this.keys.has(name))
+    const forward = key('KeyW') - key('KeyS'),
+      right = key('KeyD') - key('KeyA')
+    const sprint = !!(key('ShiftLeft') || key('ShiftRight'))
+    // Walking uses the existing analog axes on both server and prediction.
+    const amount = key('KeyV') && !sprint ? 0.32 / Math.max(1, Math.hypot(right, forward)) : 1
     const input: Input = {
       seq,
       round,
       yaw: this.yaw,
       pitch: this.pitch,
-      forward: key('KeyW') - key('KeyS'),
-      right: key('KeyD') - key('KeyA'),
-      sprint: !!(key('ShiftLeft') || key('ShiftRight')),
+      forward: forward * amount,
+      right: right * amount,
+      sprint,
       power: this.queued[0] ?? (this.keys.has('KeyF') ? 'push' : null),
       dash: this.dash,
       jump: this.jump,

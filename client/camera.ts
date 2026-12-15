@@ -1,4 +1,4 @@
-import { BLOCKS, type Point } from '../shared/game'
+import { HALF_X, HALF_Z, groundAt, BLOCKS, type Point } from '../shared/game'
 
 // Clip the camera arm at the first padded building face. When backed into
 // a corner, lift above the hero instead of passing through her head.
@@ -22,6 +22,15 @@ export function armLength(p: Focus, yaw: number, pitch: number, length: number) 
     const surface = Math.max(0, Math.min(near, length))
     const y = (p.y ?? 0) + 1.92 + surface * Math.tan(pitch)
     if (y <= b.height + 0.25) length = near
+  }
+  // Clip against the raised battery and parapet as well as solid walls.
+  for (let d = 0.12; d < length; d += 0.12) {
+    if (
+      Math.abs(p.x + d * x) > HALF_X - 0.15 ||
+      Math.abs(p.z + d * z) > HALF_Z - 0.15 ||
+      groundAt(p.x + d * x, p.z + d * z) > (p.y ?? 0) + 1.55 + d * Math.tan(pitch)
+    )
+      return d - 0.12
   }
   return length
 }

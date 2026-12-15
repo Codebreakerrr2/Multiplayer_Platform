@@ -1,4 +1,4 @@
-import { WALKWAY } from '../shared/level'
+import { TERRACES, GATES as gates } from '../shared/level'
 import {
   BLOCKS,
   SLASHES,
@@ -32,21 +32,6 @@ import {
 const powers = Object.keys(POWERS) as Power[]
 const towards = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
 const at = (p: Position) => ({ x: p.x, y: p.y, z: p.z })
-const gates = [
-  [-15, -5],
-  [-12, -9],
-  [-15.5, -12],
-  [-11, -1.5],
-  [19, -8],
-  [13, 9],
-  [0, 9],
-  [-14, 9],
-  [15, -1],
-  [1, -14],
-  [6, -6.7],
-  [-8, 0.5],
-]
-
 function newPlayer(id: string, index: number): Player {
   return {
     id,
@@ -82,27 +67,31 @@ function valid(i: Input) {
   )
 }
 
-// Visibility graph of the expanded terminal walls, ramps and collapsed sections. Precompute distances once.
+// Visibility graph of the expanded city walls, ramps and collapsed sections. Precompute distances once.
 // A small tolerance lets an actor walk away from a wall it is touching.
 const visiblePath = (a: Point, b: Point) => clear(a, b, BODY - 0.0001)
 // Crossing a vertical side would instantly lift a pursuer. Both ramps are
 // part of the navigation graph and must be reachable from the wet quay.
-const w = WALKWAY
+
 function traverse(a: Point, b: Point) {
-  if (a.z < w.near !== b.z < w.near && crossesLedge(a, b, w.near)) return false
-  if (a.z > w.far !== b.z > w.far && crossesLedge(a, b, w.far)) return false
+  for (const w of TERRACES) {
+    if (a.z < w.near !== b.z < w.near && crossesLedge(a, b, w, w.near)) return false
+    if (a.z > w.far !== b.z > w.far && crossesLedge(a, b, w, w.far)) return false
+  }
   return visiblePath(a, b)
 }
 
-function crossesLedge(a: Point, b: Point, z: number) {
+function crossesLedge(a: Point, b: Point, w: (typeof TERRACES)[number], z: number) {
   const x = a.x + ((b.x - a.x) * (z - a.z)) / (b.z - a.z)
   return x > w.left - w.ramp && x < w.right + w.ramp
 }
 
 const corners: Point[] = []
-for (const x of [w.left - w.ramp - 0.1, w.right + w.ramp + 0.1]) {
-  for (const z of [w.near - 0.1, w.near + 0.1, w.far - 0.1, w.far + 0.1]) corners.push({ x, z })
-}
+for (const w of TERRACES)
+  for (const x of [w.left - w.ramp - 0.1, w.right + w.ramp + 0.1]) {
+    for (const z of [w.near - 0.1, w.near + 0.1, w.far - 0.1, w.far + 0.1])
+      if (walkable({ x, z })) corners.push({ x, z })
+  }
 for (const b of BLOCKS) {
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
@@ -161,7 +150,7 @@ function approach(e: Enemy, target: Point, speed: number) {
   const factor = Math.min(1, speed / (HZ * d))
   e.yaw = Math.atan2(target.x - e.x, target.z - e.z)
   const next = { x: e.x + factor * (target.x - e.x), z: e.z + factor * (target.z - e.z) }
-  if (walkable(next)) Object.assign(e, next)
+  if (walkable(next) && traverse(e, next)) Object.assign(e, next)
 }
 
 // Small local repulsion keeps the group readable while allowing it to funnel through doors.
@@ -315,6 +304,7 @@ export class Simulation {
     for (let i = 0; i < gates.length && added < count; i++) {
       const [x, z] = gates[this.gate++ % gates.length]
       if (
+        !s.players.some((p) => p.hp > 0 && distance(p, { x, z }) <= 23) ||
         s.players.some((p) => distance(p, { x, z }) < 6) ||
         s.enemies.some((e) => distance(e, { x, z }) < 1)
       )
@@ -512,12 +502,12 @@ export class Simulation {
     const to = { x: e.x + b.vx / HZ, z: e.z + b.vz / HZ }
     e.height = Math.max(0, e.height + b.vy / HZ)
     b.vy -= 22 / HZ
-    if (walkable(to) && visiblePath(e, to)) {
+    if (walkable(to) && traverse(e, to)) {
       Object.assign(e, to)
       b.vx *= 0.86
       b.vz *= 0.86
     } else {
-      if (Math.hypot(b.vx, b.vz) > 6) {
+      if (!visiblePath(e, to) && Math.hypot(b.vx, b.vz) > 6) {
         this.damage(e, b.owner, 'wall', 55, Math.atan2(b.vx, b.vz))
         e.stagger = 19
       }

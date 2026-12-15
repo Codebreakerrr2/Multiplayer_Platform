@@ -2,7 +2,13 @@
 
 Die [Cartoon-Engine-Dokumentation](docs/cartoon-engine.md) enthält den MIT-Lizenzhinweis und beschreibt die aus vier Manifesten übernommenen Werte für Figur, Animation und Hafen.
 
+## Animationen
+
+Die acht Bewegungsclips der Spielfigur in [locomotion.json](client/locomotion.json) stammen aus der **Universal Animation Library, Standard** von [Quaternius](https://quaternius.com/packs/universalanimationlibrary.html). [Die Veröffentlichung des Autors](https://quaternius.itch.io/universal-animation-library) nennt CC0, ebenso die [Lizenzdatei der verwendeten Kopie](docs/licenses/quaternius-cc0.txt). Den [Ablauf der Übertragung, die Clipnamen, den verwendeten Stand und dessen Prüfsummen](docs/bewegung.md) dokumentiert der Bewegungsbericht. Das Figurenmodell, die Komboposen und die Bewegungsfolgen der Gegner stammen aus dem Projekt.
+
 ## Audio
+
+Für Schritte, Sprint, Sprung, Landung und Treffer enthält der [Foley-Nachweis](docs/foley.md) die geprüften Archive, Lizenzbelege und SHA-256-Prüfsummen. Die Aufnahmen von Stiefeln und Metall sind auf dem erhöhten Stahlsteg und den beiden Rampen als eigene Mischungen zu hören.
 
 Alle in den Mischungen verwendeten Tondateien stehen unter [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.de). Das erlaubt Bearbeitung, kommerzielle Nutzung und Weitergabe. Eine Namensnennung ist für keine dieser Tondateien vorgeschrieben. Die Angaben beziehen sich auf die verlinkten Veröffentlichungen und ihre jeweils aufgeführten Dateien, geprüft am 15. Dezember 2026.
 
@@ -62,6 +68,12 @@ Jede Zeile ordnet eine lokale Mischung in [public/audio](public/audio) ihren Que
 | `sprint-2.mp3` | Ausrüstung `boots-leather-step-02.wav`<br>Foley `sfx100v2_footstep_01.ogg`, `sfx100v2_footstep_wood_02.ogg`<br>Schwung `swish-9.wav` |
 | `step-3.mp3` | Ausrüstung `boots-leather-step-03.wav`<br>Foley `sfx100v2_footstep_02.ogg`, `sfx100v2_footstep_wood_03.ogg` |
 | `sprint-3.mp3` | Ausrüstung `boots-leather-step-03.wav`<br>Foley `sfx100v2_footstep_02.ogg`, `sfx100v2_footstep_wood_03.ogg`<br>Schwung `swish-7.wav` |
+| `steelStep-1.mp3` | Ausrüstung `boots-leather-step-04.wav`<br>Metall `dull_metal_collision_01_44k_32bit_stereo.wav` |
+| `steelStep-2.mp3` | Ausrüstung `boots-leather-step-02.wav`<br>Metall `dull_metal_collision_06_44k_32bit_stereo.wav` |
+| `steelStep-3.mp3` | Ausrüstung `boots-leather-step-03.wav`<br>Metall `dull_metal_collision_13_44k_32bit_stereo.wav` |
+| `steelSprint-1.mp3` | Ausrüstung `boots-leather-step-04.wav`<br>Metall `dull_metal_collision_01_44k_32bit_stereo.wav`<br>Schwung `swish-7.wav` |
+| `steelSprint-2.mp3` | Ausrüstung `boots-leather-step-02.wav`<br>Metall `dull_metal_collision_06_44k_32bit_stereo.wav`<br>Schwung `swish-9.wav` |
+| `steelSprint-3.mp3` | Ausrüstung `boots-leather-step-03.wav`<br>Metall `dull_metal_collision_13_44k_32bit_stereo.wav`<br>Schwung `swish-7.wav` |
 | `click.mp3` | Foley `sfx100v2_switch_01.ogg` |
 | `start.mp3` | Glocke `bell_ding4.wav`<br>Luft `qubodup-megaswosh1.wav` |
 | `won.mp3` | Glocke `bell_ding4.wav`, `bell_ding1.wav`, `bell_ding2.wav`<br>Luft `qubodup-megaswosh1.wav` |

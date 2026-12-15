@@ -1,76 +1,84 @@
 import type { Scene } from '@babylonjs/core/scene'
-import { SLASHES, distance, stride, type GameEvent, type Snapshot, type Point } from '../shared/game'
+import { distance, groundAt, stride, type Enemy, type Snapshot, type Point } from '../shared/game'
 import { createActor } from './actors'
+import { fallTime, thrown, type CrewHit } from './crewMotion'
 import { blend } from './timeline'
 import { visibility } from './camera'
 
-type Hit = Extract<GameEvent, { type: 'hit' }>
-type Body = ReturnType<typeof createActor> & { death?: Hit; age: number; height: number }
+type Body = ReturnType<typeof createActor> & { death?: CrewHit; age: number; pose: Enemy }
 
 // The server removes a dead enemy immediately. Finish its last gesture on the
 // delayed render timeline, without letting that body participate in gameplay.
 export function crowd(scene: Scene) {
   const bodies = new Map<number, Body>()
-  const impacts = new Map<number, Hit>()
+  const impacts = new Map<number, { hit: CrewHit; remaining: number }>()
+  function react(body: Body, hit: CrewHit) {
+    body.react(hit)
+    if (hit.kill) body.death = hit
+  }
 
   return {
-    hit(e: Hit) {
-      impacts.set(e.enemy, e)
+    hit(e: CrewHit) {
+      const body = bodies.get(e.enemy)
+      if (body) react(body, e)
+      else impacts.set(e.enemy, { hit: e, remaining: 0.5 })
     },
     reset() {
       for (const body of bodies.values()) body.dispose()
       impacts.clear()
       bodies.clear()
     },
-    update(t: number, dt: number, a: Snapshot, b: Snapshot, alpha: number, hero: Point, camera: Point) {
+    update(_t: number, dt: number, a: Snapshot, b: Snapshot, alpha: number, hero: Point, camera: Point) {
+      const tick = a.tick + (b.tick - a.tick) * alpha
       for (const enemy of a.enemies) {
         const after = b.enemies.find((e) => e.id === enemy.id)
-        const pose = blend(enemy, after, alpha)
+        // Keep a private render pose even when blend returns the last snapshot.
+        const pose = after ? blend(enemy, after, alpha) : { ...enemy }
+        pose.height = enemy.height + ((after?.height ?? enemy.height) - enemy.height) * alpha
         let actor = bodies.get(enemy.id)
         if (!actor) {
-          actor = { ...createActor(scene, enemy.kind, enemy.id), age: 0, height: 0 }
+          actor = { ...createActor(scene, enemy.kind, enemy.id), age: 0, pose }
           bodies.set(enemy.id, actor)
+          const pending = impacts.get(enemy.id)
+          if (pending) {
+            react(actor, pending.hit)
+            impacts.delete(enemy.id)
+          }
         }
+        actor.pose = pose
         actor.root.position.set(pose.x, pose.y, pose.z)
         actor.root.rotation.y = pose.yaw
-        actor.opacity(visibility(pose, hero, camera))
-        actor.height = enemy.height + ((after?.height ?? enemy.height) - enemy.height) * alpha
-        const hit = impacts.get(enemy.id)
-        if (hit?.kill) actor.death = hit
-        actor.update(
-          t,
-          dt,
-          !!after && distance(enemy, after) > 0.005 && !pose.stagger,
-          pose.attacking,
-          pose.pulled,
-          !!hit,
-          actor.height,
-          !!pose.stagger,
-          pose.leaping,
-        )
+        const longJump =
+          enemy.kind === 'runner' && enemy.attacking && a.players.every((p) => !p.hp || distance(enemy, p) > 2.1)
+        actor.update(pose, tick, dt, visibility(pose, hero, camera), longJump)
       }
       for (const [id, body] of bodies) {
         if (a.enemies.some((e) => e.id === id)) continue
-        const hit = body.death ?? impacts.get(id)
-        if (hit?.kill && body.age < 0.58) {
-          body.death = hit
-          const u = body.age / 0.58
-          const flying =
-            hit.source === 'push' ||
-            hit.source === 'collapse' ||
-            (hit.source === 'katana' && hit.damage === SLASHES[3].damage)
-          const speed = flying ? 10 : hit.source === 'wall' ? -1.5 : 2
-          stride(body.root.position, hit.yaw, speed * (1 - u) ** 2 * dt)
-          if (hit.source === 'cut') body.root.rotation.y += dt * 5
-          const y = body.height * (1 - u) + (flying ? 3.8 * u * (1 - u) : 0)
-          body.update(t, dt, false, false, false, u === 0, y, flying, false, u)
-          body.age += dt
-        } else {
+        const hit = body.death
+        if (!hit || body.age >= fallTime) {
           body.dispose()
           bodies.delete(id)
+          continue
         }
+        // Integral of a decaying launch speed. Frame rate cannot increase the
+        // travel of the body. Probe the walkable area before each short step.
+        const speed = thrown(hit) ? 10 : hit.source === 'wall' ? -1.5 : 2
+        const travel = (time: number) => Math.max(0, 1 - time / 0.58) ** 3
+        const d = ((speed * 0.58) / 3) * (travel(body.age) - travel(body.age + dt))
+        const steps = Math.max(1, Math.ceil(Math.abs(d) / 0.15))
+        const pose = body.pose
+        for (let i = 0; i < steps; i++) stride(pose, hit.yaw, d / steps)
+        pose.y = groundAt(pose.x, pose.z)
+        body.age += dt
+        body.root.position.set(pose.x, pose.y, pose.z)
+        body.update(pose, tick, dt, visibility(pose, hero, camera), false, hit, body.age)
       }
-      impacts.clear()
+      // The hit can arrive before the first snapshot showing this actor.
+      // Bound the lifetime in case it spawned and died between snapshots.
+      for (const [id, pending] of impacts) {
+        pending.remaining -= dt
+        if (pending.remaining <= 0) impacts.delete(id)
+      }
     },
   }
 }

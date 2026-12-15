@@ -60,7 +60,7 @@ export class Blood {
   private sprays: Spray[] = []
 
   hit = (hit: CrewHit) => {
-    if (!hit.kill && hit.source !== 'katana') return
+    if (!hit.kill && !hit.zone && hit.source !== 'katana') return
     if (this.sprays.length >= 32) this.sprays.shift()
     this.sprays.push({ hit, age: 0 })
   }
@@ -84,7 +84,7 @@ export class Blood {
       const wall = hit.source === 'wall'
       const scale = hit.kill ? 1 : hit.blade?.step === 1 ? 0.82 : 0.92
       const count = hit.kill ? 38 : hit.blade?.step === 1 ? 17 : 23
-      lines.origin({ x: hit.x, y: hit.y + 1.09, z: hit.z }, hit.yaw + (wall ? Math.PI : 0))
+      lines.origin(hit.impact ?? { x: hit.x, y: hit.y + 1.09, z: hit.z }, hit.yaw + (wall ? Math.PI : 0))
       const fade = Math.min(1, (duration - t) * (hit.kill ? 0.85 : 5))
       jets(lines, hit, t, scale)
       // Let the central stain spread only after the fall from the actual

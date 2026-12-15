@@ -18,6 +18,7 @@ import {
   DURATION,
   POWERS,
   SLASHES,
+  type Gun,
   type Strike,
   coreTarget,
   DASH_RANGE,
@@ -46,6 +47,10 @@ export function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeo
     pivot = 0
   return {
     root,
+    fire(gun: Gun) {
+      action = null
+      model.fire(gun)
+    },
     bladeTip: model.bladeTip,
     palm: model.palm,
     get ninja() {
@@ -76,7 +81,8 @@ export function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeo
         age = Math.min(age, 0.03)
       } else this.play(move, yaw)
     },
-    pose(p: Motion, hp: number, yaw: number, t: number, dt: number, anticipating = false) {
+    pose(p: Motion, player: Player, pitch: number, yaw: number, t: number, dt: number, anticipating = false) {
+      const hp = player.hp
       if (!hp && action !== 'dead') this.play('dead')
       root.setEnabled(action !== 'dead' || age < 0.75)
       if (!root.isEnabled()) return
@@ -111,6 +117,7 @@ export function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeo
       const rate = action ? 32 : 17
       const angularStep = Math.min(1 - Math.exp(-rate * dt), (rate * dt) / Math.max(0.001, Math.abs(turn)))
       root.rotation.y += turn * angularStep
+      if (player.weapon !== 'katana' && !action) root.rotation.y = yaw
       pivot += (Math.max(-1, Math.min(1, turn * 1.25)) - pivot) * (1 - Math.exp(-22 * dt))
       root.position.set(p.x, p.y, p.z)
       const rel = heading - root.rotation.y
@@ -125,6 +132,7 @@ export function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeo
         right: moving ? Math.sin(rel) : 0,
         turn: pivot,
       })
+      model.arm(player, pitch, dt, action)
       const foot = model.step
       if (foot && hp) {
         footstep(foot, sprint, partner ? foot : undefined)
@@ -187,7 +195,11 @@ export async function makeGame(send: (input: Input) => void) {
     lastHit = 0,
     wave = 0,
     lastImpact = 0,
+    recoil = 0,
     kick = 0
+  let targets = 0,
+    damage = 0,
+    heads = 0
   let anticipation = 0
   let lastSever = -Infinity
   const contacts = new Map<string, Extract<GameEvent, { type: 'hit' }>>()
@@ -237,6 +249,8 @@ export async function makeGame(send: (input: Input) => void) {
   function snapshot(s: Snapshot, id: string) {
     state = s
     me = state.players.find((p) => p.id === id)!
+    controls.aiming = me.weapon !== 'katana'
+    if (!controls.aiming) controls.pitch = Math.max(-0.1, controls.pitch)
     ally = state.players.find((p) => p.id !== id)
     if (!running) {
       prediction = new Prediction()
@@ -244,7 +258,7 @@ export async function makeGame(send: (input: Input) => void) {
       boom = new Boom()
       controls.yaw = me.yaw
       controls.pitch = me.pitch
-      seq = debt = reminder = nextGroan = wave = streak = lastHit = kick = 0
+      seq = debt = reminder = nextGroan = wave = streak = lastHit = recoil = kick = 0
       if (profile) {
         for (const key of ['slash', 'bladeHits', 'pullHits', 'cutHits', 'pushHits', 'dodge'])
           canvas.dataset[key] = '0'
@@ -296,6 +310,19 @@ export async function makeGame(send: (input: Input) => void) {
     const where = self ? undefined : e
     const now = performance.now()
     switch (e.type) {
+      case 'reload':
+        sound(e.gun === 'pistol' ? 'magazine' : 'shell', where)
+        break
+      case 'shot':
+        actor.fire(e.gun)
+        sound(e.gun, where)
+        if (self) {
+          targets = damage = heads = 0
+          showHint = false
+          recoil = e.gun === 'shotgun' ? 0.049 : 0.021
+          kick = recoil * 0.67
+        }
+        break
       case 'swing': {
         const name = `slash${e.step}` as const
         if (self) {
@@ -380,7 +407,7 @@ export async function makeGame(send: (input: Input) => void) {
         }
         const kind = e.source === 'wall' ? 'wall' : e.kill ? 'kill' : 'hit'
         effects.blood(e)
-        effects.burst(kind, { ...e, y: e.y + 1 }, e.yaw, 1)
+        effects.burst(kind, e.impact ?? { ...e, y: e.y + 1 }, e.yaw, 1)
         if (e.blade?.reaction === 'diagonal' && e.kill) {
           if (now - lastSever > 42) sound('sever', e)
           lastSever = lastImpact = now
@@ -390,6 +417,20 @@ export async function makeGame(send: (input: Input) => void) {
           lastImpact = now
         }
         if (!self) break
+        if (e.zone) {
+          const mark = el('confirm')
+          targets++
+          damage += e.damage
+          if (e.zone === 'head') heads++
+          mark.textContent =
+            (targets > 1 ? targets + ' ZIELE' : heads ? 'KOPFTREFFER' : 'TREFFER') + '  ' + damage
+          mark.style.color = heads ? '#ffb255' : '#fff'
+          mark.getAnimations().forEach((a) => a.cancel())
+          mark.animate(
+            [{ opacity: 1 }, { opacity: 1, offset: 0.64 }, { opacity: 0, translate: '0 -9px' }],
+            740,
+          )
+        }
         if (now - lastHit > 40) feedback(e.kill ? 'kill' : 'hit')
         streak = now - lastHit < 1350 ? streak + 1 : 1
         lastHit = now
@@ -420,6 +461,7 @@ export async function makeGame(send: (input: Input) => void) {
     send(input)
     prediction.push(input)
     if (
+      (input.equip ?? me.weapon) === 'katana' &&
       input.melee &&
       !input.dash &&
       !me.combo &&
@@ -495,7 +537,7 @@ export async function makeGame(send: (input: Input) => void) {
     const input = controls.read(state.round, seq + 1, false)
     const hero = me.hp ? prediction.sample(input, debt) : me
     const sprint = hero.grounded && !hero.dashLeft && Math.hypot(hero.vx, hero.vz) > RUN + 0.7
-    local.pose(hero, me.hp, controls.yaw, t, dt, now < anticipation)
+    local.pose(hero, me, controls.pitch, controls.yaw, t, dt, now < anticipation)
     let eye = hero,
       yaw = controls.yaw,
       pitch = controls.pitch
@@ -503,14 +545,17 @@ export async function makeGame(send: (input: Input) => void) {
       const before = a.players.find((p) => p.id === ally!.id)!
       const after = b.players.find((p) => p.id === ally!.id)!
       const partner = blendPlayer(before, after, alpha)
-      other.pose(partner, ally.hp, partner.yaw, t, dt)
+      other.pose(partner, ally, partner.pitch, partner.yaw, t, dt)
       if (!me.hp) {
         eye = partner
         yaw = partner.yaw
         pitch = partner.pitch
       }
     }
-    const view = boom.pose(eye, yaw, pitch, sprint, dt, t)
+    const view =
+      (me.hp ? me : (ally ?? me)).weapon !== 'katana'
+        ? boom.aim(eye, yaw, pitch)
+        : boom.pose(eye, yaw, pitch, sprint, dt, t)
     camera.position.set(view.x, view.y, view.z)
     const cores = a.cores
       .filter((c) => !collapsed.has(c.owner))
@@ -549,7 +594,8 @@ export async function makeGame(send: (input: Input) => void) {
           compression: 0,
         })
     }
-    camera.rotation.set(view.pitch, yaw, view.roll)
+    camera.rotation.set(view.pitch - recoil, yaw, view.roll)
+    recoil *= Math.exp(-16 * dt)
     kick *= Math.exp(-8 * dt)
     camera.fov = view.fov + kick
     listener(eye, yaw)
@@ -576,7 +622,9 @@ export async function makeGame(send: (input: Input) => void) {
         : controls.dragMode
           ? 'Kamera mit gedrücktem Mausrad drehen'
           : state.left > MATCH - 4 * HZ && showHint
-            ? 'Sog mit RMT  ·  Dann 3 × Linksklick'
+            ? me.weapon !== 'katana'
+              ? 'LMT  Schuss   /   R  Nachladen   /   1  Katana'
+              : 'Sog mit RMT  ·  Dann 3 × Linksklick'
             : ''
     if (notice.textContent !== message) notice.textContent = message
     if (profile) engine._drawCalls.fetchNewFrame()

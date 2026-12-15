@@ -1,4 +1,4 @@
-import { HALF_X, HALF_Z, groundAt, BLOCKS, type Point } from '../shared/game'
+import { sight, type Position, HALF_X, HALF_Z, groundAt, BLOCKS, type Point } from '../shared/game'
 
 // Clip the camera arm at the first padded building face. When backed into
 // a corner, lift above the hero instead of passing through her head.
@@ -43,6 +43,20 @@ export class Boom {
 
   impact(amount: number) {
     this.pulse = Math.max(this.pulse, amount)
+  }
+
+  aim(p: Position, yaw: number, pitch: number) {
+    const target = sight(p, yaw)
+    const arm = armLength({ ...target, y: target.y - 1.92 }, yaw, pitch, 2.18 * Math.cos(pitch))
+    this.pulse = 0
+    return {
+      x: target.x - Math.sin(yaw) * arm,
+      z: target.z - Math.cos(yaw) * arm,
+      y: target.y + Math.tan(pitch) * arm,
+      pitch,
+      roll: 0,
+      fov: 0.83,
+    }
   }
 
   pose(p: Focus, yaw: number, pitch: number, sprint: boolean, dt: number, t: number) {

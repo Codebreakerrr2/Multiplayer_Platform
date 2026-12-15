@@ -42,7 +42,7 @@ function sample(blood: Blood, dt = 1 / 60) {
   return { points, stains, origin, yaw }
 }
 
-test('Only Katana draws blood on surviving targets. All lethal sources draw blood.', () => {
+test('Katana draws blood on surviving targets. Powers need a lethal hit.', () => {
   for (const source of ['katana', 'cut', 'collapse', 'push', 'wall', 'pull'] as const) {
     const blood = new Blood()
     blood.hit({ ...hit, source })
@@ -72,4 +72,15 @@ test('Airborne blood starts at the reported height, reaches the floor, then expi
   blood.hit(death)
   blood.reset()
   assert.equal(sample(blood).points, 0)
+})
+
+test('Gun impacts draw blood at the server contact even on a surviving target', () => {
+  for (const source of ['pistol', 'shotgun'] as const) {
+    const blood = new Blood()
+    const impact = { x: 3, y: 1.64, z: -4 }
+    blood.hit({ ...hit, source, zone: 'head', impact })
+    const spray = sample(blood)
+    assert.equal(spray.origin, impact.y)
+    assert.ok(spray.points > 0)
+  }
 })

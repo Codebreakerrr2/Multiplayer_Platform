@@ -31,6 +31,8 @@ import {
   type Snapshot,
 } from '../shared/game'
 
+import { guns, type Gun } from '../shared/game'
+import { trace, type Impact } from './shots'
 const powers = Object.keys(POWERS) as Power[]
 const towards = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
 const at = (p: Position) => ({ x: p.x, y: p.y, z: p.z })
@@ -38,6 +40,10 @@ function newPlayer(id: string, index: number): Player {
   return {
     id,
     ...atRest(8, -4 + index * 1.8),
+    weapon: 'katana',
+    ammo: { pistol: { loaded: 12, reserve: 60 }, shotgun: { loaded: 5, reserve: 15 } },
+    delay: 0,
+    reload: 0,
     combo: 0,
     yaw: -Math.PI / 2,
     pitch: 0.23,
@@ -64,6 +70,8 @@ function valid(i: Input) {
     typeof i.sprint === 'boolean' &&
     typeof i.dash === 'boolean' &&
     typeof i.jump === 'boolean' &&
+    (i.equip === undefined || i.equip === 'katana' || i.equip === 'pistol' || i.equip === 'shotgun') &&
+    (i.reload === undefined || typeof i.reload === 'boolean') &&
     typeof i.melee === 'boolean' &&
     (i.power === null || powers.includes(i.power))
   )
@@ -328,7 +336,11 @@ export class Simulation {
     if (s.tick % 3 === 0) p.energy = Math.min(100, p.energy + 1)
     if (s.tick > c.comboUntil) p.combo = 0
     if (i) {
-      if (i.melee) {
+      if (i.equip && i.equip !== p.weapon) {
+        p.weapon = i.equip
+        p.reload = p.combo = c.taps.length = 0
+      }
+      if (i.melee && p.weapon === 'katana') {
         if (c.taps.length < 2) c.taps.push(s.tick + 26)
         // Held F may request another push each tick. Don't let it starve clicks.
         if (c.buffer?.power === 'push') c.buffer = undefined
@@ -339,7 +351,9 @@ export class Simulation {
       if (i.power && (i.power !== 'push' || (!c.buffer && !c.taps.length && !c.swing)))
         c.buffer = { power: i.power, until: s.tick + 7 }
     }
+    if (p.delay) p.delay--
     if (move(p, i)) {
+      p.reload = 0
       // A dodge cancels pending contact and any buffered follow-through.
       c.taps.length = 0
       c.swing = undefined
@@ -372,12 +386,16 @@ export class Simulation {
       this.events.push({ type: 'swing', player: p.id, step, yaw: p.yaw, range, ...at(p) })
       return
     }
+    if (p.weapon !== 'katana' && !p.dashLeft && s.tick >= c.recover && !c.buffer) {
+      this.firearm(p, p.weapon, i)
+    }
     if (!c.buffer) return
     const key = c.buffer.power
     const spec = POWERS[key]
     if (p.cooldowns[key] || p.energy < spec.cost) return
     c.buffer = undefined
     c.comboUntil = c.recover = p.combo = 0
+    p.reload = 0
     p.cooldowns[key] = spec.cooldown
     p.energy -= spec.cost
     c.cast = { power: key, due: s.tick + spec.windup, yaw: p.yaw, pitch: p.pitch }
@@ -407,6 +425,39 @@ export class Simulation {
     p.energy = Math.min(100, p.energy + Math.min(10, hits * 3))
   }
 
+  private firearm(p: Player, gun: Gun, i?: Input) {
+    const spec = guns[gun],
+      ammo = p.ammo[gun]
+    const reload = () => {
+      p.reload = spec.reload
+      this.events.push({ type: 'reload', player: p.id, gun, ...at(p) })
+    }
+    if (p.reload && !--p.reload) {
+      const n = Math.min(ammo.reserve, gun === 'shotgun' ? 1 : spec.capacity - ammo.loaded)
+      ammo.loaded += n
+      ammo.reserve -= n
+      if (gun === 'shotgun' && ammo.reserve && ammo.loaded < spec.capacity && !i?.melee) reload()
+    }
+    if (p.delay && !i?.reload) return
+    if (!p.delay && i?.melee && ammo.loaded && (!p.reload || gun === 'shotgun')) {
+      p.reload = 0
+      p.delay = spec.delay
+      ammo.loaded--
+      this.events.push({ type: 'shot', player: p.id, gun, ...at(p) })
+      for (const [e, hit] of trace(p, gun, this.state.enemies)) {
+        const heavy = gun === 'shotgun' && hit.damage >= 35
+        this.launch(e, p.id, p.yaw, heavy ? 10 : 1.55, heavy ? 1.8 : 0, heavy ? 15 : 6)
+        this.damage(e, p.id, gun, hit.damage, p.yaw, undefined, hit)
+      }
+    } else if (
+      !p.reload &&
+      ammo.reserve &&
+      ammo.loaded < spec.capacity &&
+      (i?.reload || (i?.melee && !ammo.loaded))
+    )
+      reload()
+  }
+
   private damage(
     e: Enemy,
     owner: string,
@@ -414,12 +465,14 @@ export class Simulation {
     damage: number,
     yaw: number,
     step?: Strike | 'cut',
+    hit?: Impact,
   ) {
     if (!e.hp) return
     e.hp = Math.max(0, e.hp - damage)
     if (!e.hp) this.state.kills++
     this.events.push({
       type: 'hit',
+      ...hit,
       ...(step && {
         blade: {
           step,

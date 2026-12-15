@@ -101,10 +101,16 @@ async function fight(a: Page) {
 }
 
 async function jumpAndFight(page: Page) {
+  // The HUD can reappear before the first frame of the rematch. Ignore
+  // stale coordinates from the previous defeat before timing the jump.
+  await page.waitForFunction(() => {
+    const { z, grounded, life } = document.getElementById('game')!.dataset
+    return Number(z) === -4 && grounded === 'true' && Number(life) === 100
+  })
   // Read the server-confirmed position from the stats view. Drive only keyboard and mouse.
   await page.keyboard.down('Shift')
   await page.keyboard.down('a')
-  await page.waitForFunction(() => Number(document.getElementById('game')!.dataset.z) < -4.25)
+  await page.waitForFunction(() => Number(document.getElementById('game')!.dataset.z) < -4.05)
   await page.keyboard.press('Space')
   await page.waitForFunction((edge) => {
     const { z, grounded } = document.getElementById('game')!.dataset

@@ -4,6 +4,10 @@ import { BLOCKS, groundAt, wet } from '../shared/level'
 
 // Dry gain, priority, maximum simultaneous voices, number of recorded takes.
 const mix = {
+  pistol: [0.83, 4, 4, 1],
+  shotgun: [0.97, 4, 3, 1],
+  magazine: [0.58, 3, 2, 1],
+  shell: [0.55, 3, 2, 1],
   click: [0.44, 2, 1, 1],
   draw: [0.52, 3, 1, 1],
   slash1: [0.48, 3, 2, 1],

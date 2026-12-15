@@ -3,14 +3,14 @@ import { Skeleton } from '@babylonjs/core/Bones/skeleton'
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
-import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import '@babylonjs/core/Shaders/ShadersInclude/bonesDeclaration'
 import '@babylonjs/core/Shaders/ShadersInclude/bonesVertex'
 import type { Scene } from '@babylonjs/core/scene'
-import { DASH_TICKS, HZ, POWERS, type Power } from '../shared/game'
+import { guns, type Weapon, type Player, DASH_TICKS, HZ, POWERS, type Power } from '../shared/game'
 import { rescue } from './cartoon'
 import { Channel as C, mix } from './motionClips'
 import { Gait, ease, type HeroMotion } from './heroMotion'
@@ -79,9 +79,15 @@ function outfit(partner: boolean) {
     colors: number[] = []
   const bones: number[] = [],
     weights: number[] = []
+  let layer = 0
   function vertex(j: Joint, dye: number, x: number, y: number, z: number) {
     pos.push(x, y, z)
-    colors.push(((dye >> 16) & 255) / 255, ((dye >> 8) & 255) / 255, (dye & 255) / 255, 1 + (dye >>> 24))
+    colors.push(
+      ((dye >> 16) & 255) / 255,
+      ((dye >> 8) & 255) / 255,
+      (dye & 255) / 255,
+      1 + (dye >>> 24) + layer * 16,
+    )
     if (typeof j === 'number') {
       bones.push(j, 0, 0, 0)
       weights.push(1, 0, 0, 0)
@@ -1077,6 +1083,7 @@ function outfit(partner: boolean) {
       [1, 0, 0],
     )
   }
+  layer = 1
   band(ink, -0.043, 0.026, 0.148)
   for (let i = 0; i < 6; i++) {
     const z = -0.173 + i * 0.022
@@ -1124,6 +1131,80 @@ function outfit(partner: boolean) {
     if (i) connect(facets.length)
   }
 
+  // Grip-space props share the sleeve rig and its ink/metal shading.
+  for (const long of [false, true]) {
+    layer = long ? 3 : 2
+    const tip = long ? 0.68 : 0.31
+    function rail(dye: number, y: number, start: number, end: number, r: number, flat = 1, x = 0) {
+      const edge = Math.min(0.018, (end - start) * 0.25)
+      path(
+        8,
+        dye,
+        [
+          [gripX + x, gripY + y, start, 0.001],
+          [gripX + x, gripY + y, start + edge, r],
+          [gripX + x, gripY + y, end - edge, r],
+          [gripX + x, gripY + y, end, 0.001],
+        ],
+        flat,
+        8,
+        [1, 0, 0],
+      )
+    }
+    path(
+      8,
+      leather,
+      [
+        [gripX, gripY - 0.11, -0.048, 0.001],
+        [gripX, gripY - 0.103, -0.042, 0.05],
+        [gripX, gripY + 0.085, 0.02, 0.046],
+      ],
+      0.73,
+      8,
+      [1, 0, 0],
+    )
+    rail(gold, -0.098, -0.095, 0.015, 0.017, 1.9)
+    rail(navy, 0.074, -0.105, long ? 0.32 : 0.284, 0.069, 0.72)
+    rail(long ? leather : slate, 0.113, -0.112, long ? 0.25 : 0.302, 0.052, 0.86)
+    rail(gold, 0.122, -0.119, -0.087, 0.052, 0.92)
+    rail(inlay, 0.158, -0.085, 0.105, 0.009)
+    for (const s of [-1, 1]) {
+      rail(gold, 0.091, -0.076, 0.224, 0.007, 1, s * 0.047)
+      for (let j = 0; j < 5; j++)
+        rail(ink, 0.117, j * 0.018 - 0.056, j * 0.018 - 0.044, 0.022, 0.28, s * 0.044)
+    }
+    if (long) {
+      rail(hide, 0.035, -0.36, -0.036, 0.082, 0.55)
+      rail(ink, 0.035, -0.383, -0.334, 0.089, 0.59)
+      rail(ink, 0.052, 0.19, 0.592, 0.038)
+      rail(shell, 0.049, 0.15, 0.41, 0.062, 0.87)
+      for (let j = 0; j < 7; j++)
+        rail(j === 0 ? gold : fold, 0.049, 0.18 + j * 0.03, 0.201 + j * 0.03, 0.066, 0.91)
+    }
+    rail(ocean, 0.123, long ? 0.205 : 0.26, tip, 0.042)
+    rail(ink, 0.123, tip - 0.075, tip + 0.015, 0.049)
+    rail(gold, 0.123, tip - 0.06, tip - 0.04, 0.052)
+    rail(inlay, 0.171, tip - 0.066, tip - 0.032, 0.012)
+    layer += 2
+    for (let i = 0; i < 7; i++) {
+      const a = (i * TAU) / 7,
+        dx = 0.13 * Math.sin(a),
+        dy = 0.13 * Math.cos(a)
+      path(
+        8,
+        i % 2 ? 0x2ffad37 : 0x2fff5c3,
+        [
+          [gripX, gripY + 0.123, tip, 0.027],
+          [gripX + dx * 0.32, gripY + 0.123 + dy * 0.32, tip + 0.08, 0.047],
+          [gripX + dx, gripY + 0.123 + dy, tip + (i % 2 ? 0.15 : 0.26), 0.001],
+        ],
+        0.86,
+        5,
+        [1, 0, 0],
+      )
+    }
+  }
+  layer = 0
   // Two articulated pennants flow from the left shoulder. The join is skinned
   // to both bones, so it remains closed when the pennant turns back on itself.
   for (let i = 0; i < 2; i++) {
@@ -1181,6 +1262,7 @@ function cel(scene: Scene) {
       attribute vec3 position, normal;
       attribute vec4 color;
       uniform mat4 world, viewProjection;
+      uniform float equipped, flash;
       varying vec3 vNormal, vPosition, vRest;
       varying vec4 vColor;
       #include<bonesDeclaration>
@@ -1192,7 +1274,10 @@ function cel(scene: Scene) {
         vPosition = p.xyz;
         vNormal = mat3(finalWorld) * normal;
         vRest = position;
-        vColor = color;
+        float part=floor(color.a/16.);
+        vColor = vec4(color.rgb,mod(color.a,16.));
+        if(part>=4.) vColor.a=6.;
+        if(part>0. && part!=equipped && !(flash>0. && part==equipped+2. && part>=4.)) gl_Position=vec4(2.,2.,2.,1.);
       }
     `,
       fragmentSource: `
@@ -1252,13 +1337,15 @@ function cel(scene: Scene) {
         tint+=vec3(.075,.24,.31)*min(pool,1.55);
         tint+=impulseTint*reflected(impulse,1.1,n,edge)*.48+.034*aura*pulse;
         tint*=1.-.46*smoothstep(.83,.97,edge);
-        gl_FragColor=vec4(tint,1.);
+        gl_FragColor=vec4(vColor.a>5.5?dye*1.6:tint,1.);
       }
     `,
     },
     {
       attributes: ['position', 'normal', 'color'],
       uniforms: [
+        'equipped',
+        'flash',
         'viewProjection',
         'world',
         'eye',
@@ -1322,11 +1409,60 @@ export function createHero(scene: Scene, partner: boolean) {
   const b = skeleton.bones
   let gait = new Gait(),
     blade = new BladeAnimation()
+  let fired = 10
+  let lastGun: Weapon = 'pistol'
+  const wrist = new Quaternion()
   const ring = new Vector3()
   const lid = new Vector3()
 
   return {
     root,
+    fire(gun: Weapon) {
+      lastGun = gun
+      fired = 0
+    },
+    arm(p: Player, pitch: number, dt: number, action: Action) {
+      const weapon: Weapon = action === 'cut' || action?.startsWith('slash') ? 'katana' : fired < 0.067 ? lastGun : p.weapon
+      material.setFloat('equipped', weapon === 'katana' ? 1 : weapon === 'pistol' ? 2 : 3)
+      material.setFloat('flash', fired < 0.067 ? 1 : 0)
+      const t = fired
+      fired += dt
+      if (
+        weapon === 'katana' ||
+        action === 'dead' ||
+        action === 'push' ||
+        action === 'pull' ||
+        action === 'core'
+      )
+        return
+      const long = weapon === 'shotgun'
+      const recoil = Math.exp(-t * (long ? 8 : 15)) * (long ? 0.39 : 0.24)
+      const cycle = p.reload ? 1 - p.reload / guns[weapon].reload : 0
+      const load = Math.sin(Math.PI * cycle)
+      const aim = pitch - recoil + (long ? 0.33 : -0.72) * load
+      b[1].setYawPitchRoll(0, 0.045 - recoil * 0.22, 0)
+      b[2].setYawPitchRoll(0, pitch * 0.45 + load * 0.34, 0)
+      b[6].setYawPitchRoll(
+        -0.09 + load * 0.52,
+        (long ? -0.85 : -1.36) + pitch * 0.76 + load * 0.39 + recoil * 0.35,
+        0,
+      )
+      b[7].setYawPitchRoll(0, (long ? -1.65 : -0.68) - load * 0.79, 0)
+      // Counter-rotate the animated parents so the prop tracks the reticle.
+      const chain = b[0].rotationQuaternion
+        .multiply(b[1].rotationQuaternion)
+        .multiply(b[6].rotationQuaternion)
+        .multiply(b[7].rotationQuaternion)
+      Quaternion.RotationYawPitchRollToRef(0, aim, -load * 0.82, wrist)
+      b[8].setRotationQuaternion(chain.conjugateInPlace().multiply(wrist))
+      b[3].setYawPitchRoll(
+        0.57 + load * 0.26,
+        -1.31 + pitch * 0.64 + load * (long ? 0.67 : 1.17) + recoil * 0.37,
+        0,
+      )
+      b[4].setYawPitchRoll(0.27, -0.62 - load * 0.8, 0)
+      b[5].setYawPitchRoll(0, 0.21, 0)
+    },
     bladeTip() {
       model.computeWorldMatrix(true)
       skeleton.computeAbsoluteMatrices(true)
@@ -1347,6 +1483,7 @@ export function createHero(scene: Scene, partner: boolean) {
       return gait.step
     },
     reset() {
+      fired = 10
       gait = new Gait()
       blade = new BladeAnimation()
     },

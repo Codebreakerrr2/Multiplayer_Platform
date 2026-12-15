@@ -242,7 +242,52 @@ async function checkDuo() {
   )
 }
 
+async function checkGuns() {
+  const a = observe(await new Client(endpoint).create('kai'))
+  const b = observe(await new Client(endpoint).joinById(a.room.roomId))
+  a.room.send('ready')
+  b.room.send('ready')
+  const pair = [a, b]
+  await until('Koop mit Testausrüstung', () =>
+    pair.every((peer) => Array.from(peer.frames.values()).some((s) => s.phase === 'playing')),
+  )
+  const click: Input = {
+    seq: 1,
+    round: 1,
+    yaw: -Math.PI / 2 - 0.106,
+    pitch: 0.06,
+    forward: 0,
+    right: 0,
+    jump: false,
+    sprint: false,
+    dash: false,
+    power: null,
+    equip: 'pistol',
+    melee: true,
+  }
+  for (let i = 0; i < 3; i++) a.room.send('input', click)
+  await until('Beide Clients sehen den gleichen Treffer', () =>
+    pair.every((peer) => peer.events.some((e) => e.type === 'hit' && e.source === 'pistol')),
+  )
+  b.room.send('input', { ...click, equip: 'shotgun', yaw: -Math.PI / 2 - 0.08 })
+  await until('Munition beider Spieler synchron', () =>
+    pair.every((peer) =>
+      Array.from(peer.frames.values()).some((s) =>
+        s.players.every((p) =>
+          p.id === a.room.sessionId ? p.ammo.pistol.loaded === 11 : p.ammo.shotgun.loaded === 4,
+        ),
+      ),
+    ),
+  )
+  const combat = (peer: typeof a) => peer.events.filter((e) => e.type === 'shot' || e.type === 'hit')
+  assert.deepEqual(combat(a), combat(b))
+  assert.equal(combat(a).filter((e) => e.type === 'shot').length, 2)
+  assert.ok(combat(a).some((e) => e.type === 'hit' && e.source === 'shotgun'))
+  await Promise.all(pair.map((peer) => peer.room.leave()))
+}
+
 try {
+  await checkGuns()
   await checkSolo()
   await checkDuo()
 } finally {

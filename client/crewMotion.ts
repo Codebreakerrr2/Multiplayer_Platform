@@ -287,6 +287,7 @@ export class CrewMotion {
   private impulseAngle = 0
   private power = 0
   private twist = 0
+  private head = false
   private heavy = false
   private pose = new Float32Array(12)
   private clip = new Float32Array(12)
@@ -306,7 +307,9 @@ export class CrewMotion {
     this.reaction = 0
     this.impulseAngle = e.yaw + (e.source === 'wall' ? Math.PI : 0)
     this.power = thrown(e) ? 1.46 : e.source === 'pull' ? 0.73 : 1
-    this.heavy = e.source === 'katana' && e.blade?.reaction === 'heavy'
+    this.head = e.zone === 'head'
+    this.heavy =
+      (e.source === 'shotgun' && e.damage >= 35) || (e.source === 'katana' && e.blade?.reaction === 'heavy')
     this.twist = e.blade?.step === 2 ? -1 : 1
     this.windup = this.recovery = undefined
   }
@@ -460,7 +463,7 @@ export class CrewMotion {
     this.right.solve(bones, pelvis, p.yaw)
     mesh.position.set(pose[1] * mesh.scaling.x, p.height + (pelvis - 0.84) * mesh.scaling.y, 0)
     if (death) {
-      const angle = drop[2]
+      const angle = death.zone === 'head' ? drop[2] + 0.42 * Math.sin(Math.PI * clamp(age / 0.48)) : drop[2]
       this.axis.set(forward, 0, -side)
       Quaternion.RotationAxisToRef(this.axis, angle, this.rotation)
       mesh.rotationQuaternion = this.rotation
@@ -473,6 +476,12 @@ export class CrewMotion {
       mesh.position.y = mix(pelvis * mesh.scaling.y + p.height, 0.272, descent) + flight - this.offset.y
     }
 
+    if (this.head) {
+      const snap = Math.exp(-this.reaction * 7)
+      pose[6] -= 1.05 * snap
+      pose[3] -= 0.33 * snap
+      pose[11] += 0.6 * snap
+    }
     bones[0].setYawPitchRoll(pose[5], pose[3], pose[4])
     bones[1].setYawPitchRoll(
       -0.77 * pose[5],

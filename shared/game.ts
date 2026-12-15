@@ -63,6 +63,21 @@ export function atRest(x: number, z: number): Motion {
   }
 }
 
+export const guns = {
+  pistol: { capacity: 12, reload: 39, delay: 7, range: 42, pellets: 1 },
+  shotgun: { capacity: 5, reload: 18, delay: 26, range: 18, pellets: 18 },
+}
+export type Gun = keyof typeof guns
+export type Weapon = Gun | 'katana'
+export function sight(p: Position, yaw: number) {
+  const offset = 0.56
+  const eye = { x: p.x + Math.cos(yaw) * offset, z: p.z - Math.sin(yaw) * offset, y: p.y + 1.47 }
+  if (!clear(p, eye, 0.02)) {
+    eye.x = p.x
+    eye.z = p.z
+  }
+  return eye
+}
 export interface Player extends Motion {
   id: string
   yaw: number
@@ -72,6 +87,10 @@ export interface Player extends Motion {
   cooldowns: Record<Power, number>
   ack: number
   ready: boolean
+  weapon: Weapon
+  ammo: Record<Gun, { loaded: number; reserve: number }>
+  reload: number
+  delay: number
   combo: 0 | 1 | 2 | 3
 }
 export interface Enemy extends Position {
@@ -121,12 +140,15 @@ export interface Input {
   sprint: boolean
   dash: boolean
   jump: boolean
+  equip?: Weapon
+  reload?: boolean
   melee: boolean
   power: Power | null
 }
-export type DamageSource = Exclude<Power, 'core'> | 'collapse' | 'wall' | 'katana'
+export type DamageSource = Exclude<Power, 'core'> | 'collapse' | 'wall' | 'katana' | Gun
 export type GameEvent = Position &
   (
+    | { type: 'shot' | 'reload'; player: string; gun: Gun }
     | { type: 'swing' | 'slash'; player: string; step: Strike; yaw: number; range: number }
     | { type: 'windup' | 'cast'; player: string; power: Power; yaw: number; range: number }
     | {
@@ -136,6 +158,9 @@ export type GameEvent = Position &
         source: DamageSource
         kill: boolean
         blade?: { step: Strike | 'cut'; reaction: 'light' | 'heavy' | 'diagonal' }
+        zone?: 'head' | 'body'
+        pellets?: number
+        impact?: Position
         damage: number
         yaw: number
       }

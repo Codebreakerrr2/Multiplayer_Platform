@@ -11,7 +11,7 @@ type Ability = Power | 'dash'
 const slots = Object.keys(keys) as Ability[]
 el('skills').innerHTML =
   `<div id="skill-blade" class="skill"><div class="glyph">${icon('blade')}</div>
-  <div><b>Katana</b><small id="combo">Bereit</small></div>
+  <div><b id="weapon">Katana</b><small id="combo">Bereit</small></div>
   <kbd>LMT</kbd></div>` +
   slots
     .map(
@@ -35,7 +35,29 @@ export function updateHud(state: Snapshot, me: Player, ally?: Player) {
   el('clock').classList.toggle('last', secs <= 10)
   display('wave', 'Flut 0' + (1 + Math.floor((60 - secs) / 20)))
   display('kills', String(state.kills))
-  display('combo', me.combo ? me.combo + ' / 3' : 'Bereit')
+  const w = me.weapon,
+    gun = w !== 'katana' ? me.ammo[w] : null
+  display('weapon', w === 'katana' ? 'Katana' : w === 'pistol' ? 'Pistole' : 'Schrotflinte')
+  display(
+    'combo',
+    gun
+      ? me.reload
+        ? 'Laden ...'
+        : gun.loaded + ' / ' + gun.reserve
+      : me.combo
+        ? me.combo + ' / 3'
+        : 'Bereit',
+  )
+  display(
+    'loadout',
+    gun
+      ? me.reload
+        ? 'NACHLADEN  ' + gun.loaded
+        : gun.loaded + ' / ' + gun.reserve + (gun.reserve ? '   [R]' : '')
+      : '1  Katana    2  Pistole    3  Schrotflinte',
+  )
+  el('hud').dataset.weapon = w
+
   el('skill-blade').classList.toggle('chain', me.combo > 0)
   display('hp', String(me.hp))
   display('ep', String(me.energy))

@@ -80,7 +80,7 @@ export async function inspectMotion(trace: (Snapshot | GameEvent)[]) {
     const alpha = a === b ? 0 : (tick - a.tick) / (b.tick - a.tick)
     const p = blendPlayer(a.players[0], b.players[0], alpha)
     if (tick === a.tick) for (const e of events) cue(e, a)
-    actor.pose(p, p.hp, p.yaw, t, dt)
+    actor.pose(p, p, p.pitch, p.yaw, t, dt)
     // Keep the entire figure in view during takeoff, then follow the blade
     // and the oncoming group past the camera on the open side of the quay.
     const action = ease((tick - dash + 28) / 48)

@@ -80,7 +80,7 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
         }
         // Integral of a decaying launch speed. Frame rate cannot increase the
         // travel of the body. Probe the walkable area before each short step.
-        const speed = thrown(hit) ? 10 : hit.source === 'wall' ? -1.5 : 2
+        const speed = hit.source === 'shotgun' ? 8 : thrown(hit) ? 10 : hit.source === 'wall' ? -1.5 : 2
         const travel = (time: number) => Math.max(0, 1 - time / 0.58) ** 3
         const d = ((speed * 0.58) / 3) * (travel(body.age) - travel(body.age + dt))
         const steps = Math.max(1, Math.ceil(Math.abs(d) / 0.15))

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Client, ErrorCode, type Room } from '@colyseus/sdk'
-import { COST, EYE, HZ, MAG, distance, type GameEvent, type Input, type Snapshot } from '../shared/game'
+import { HZ, MATCH, distance, type GameEvent, type Input, type Snapshot } from '../shared/game'
 
 // Run against a normal server. Both clients see only messages sent over the wire.
 const endpoint = process.argv[2] ?? 'http://127.0.0.1:3000'
@@ -12,8 +12,8 @@ function observe(room: Room) {
   room.reconnection.enabled = false
   const frames = new Map<number, Snapshot>()
   const events: GameEvent[] = []
-  room.onMessage<Snapshot>('snapshot', frame => frames.set(frame.tick, frame))
-  room.onMessage<GameEvent>('event', event => events.push(event))
+  room.onMessage<Snapshot>('snapshot', (frame) => frames.set(frame.tick, frame))
+  room.onMessage<GameEvent>('event', (event) => events.push(event))
   return { room, frames, events }
 }
 
@@ -23,108 +23,162 @@ async function until(label: string, matches: () => boolean, timeout = 5000) {
     if (Date.now() >= end) throw new Error('Zeitüberschreitung bei ' + label)
     await sleep(12)
   }
+  console.log('✓', label)
 }
 
-async function check() {
+async function checkSolo() {
+  const a = observe(await new Client(endpoint).create('kai', { solo: true }))
+  a.room.send('ready')
+  await until('Solostart ohne zweiten Spieler', () =>
+    Array.from(a.frames.values()).some(
+      (s) =>
+        s.solo &&
+        s.phase === 'playing' &&
+        s.players.length === 1 &&
+        s.enemies.length > 0 &&
+        s.left > MATCH - HZ,
+    ),
+  )
+  await assert.rejects(new Client(endpoint).joinById(a.room.roomId).then(observe), {
+    code: ErrorCode.MATCHMAKE_INVALID_ROOM_ID,
+  })
+  await a.room.leave()
+}
+
+async function checkDuo() {
   const a = observe(await new Client(endpoint).create('kai'))
   const id = a.room.roomId
-  await assert.rejects(new Client(endpoint).join('kai').then(observe), { code: ErrorCode.MATCHMAKE_INVALID_CRITERIA })
+  await assert.rejects(new Client(endpoint).join('kai').then(observe), {
+    code: ErrorCode.MATCHMAKE_INVALID_CRITERIA,
+  })
   let b = observe(await new Client(endpoint).joinById(id))
-  await assert.rejects(new Client(endpoint).joinById(id).then(observe), { code: ErrorCode.MATCHMAKE_INVALID_ROOM_ID })
+  await assert.rejects(new Client(endpoint).joinById(id).then(observe), {
+    code: ErrorCode.MATCHMAKE_INVALID_ROOM_ID,
+  })
   assert.notEqual(a.room.sessionId, b.room.sessionId)
 
   // Compare matching simulation ticks, independent of delivery time on each socket.
   const owner = a.room.sessionId
-  const me = (s: Snapshot) => s.players.find(p => p.id === owner)!
+  const me = (s: Snapshot) => s.players.find((p) => p.id === owner)!
   let tick = -1
   async function both(label: string, match: (s: Snapshot) => boolean, timeout?: number) {
     let frame: Snapshot | undefined
-    await until(label, () => {
-      for (const [t, s] of a.frames) {
-        if (t <= tick || !b.frames.has(t) || !match(s)) continue
-        assert.deepEqual(b.frames.get(t), s, label)
-        frame = s
-        tick = t
-        return true
-      }
-      return false
-    }, timeout)
-    console.log('✓', label)
+    await until(
+      label,
+      () => {
+        for (const [t, s] of a.frames) {
+          if (t <= tick || !b.frames.has(t) || !match(s)) continue
+          assert.deepEqual(b.frames.get(t), s, label)
+          frame = s
+          tick = t
+          return true
+        }
+        return false
+      },
+      timeout,
+    )
     return frame!
   }
 
   a.room.send('ready')
-  await both('Privater Raum mit zwei Plätzen', s => s.phase === 'lobby' && s.players.length === 2 && me(s).ready)
+  await both(
+    'Privater Raum mit zwei Plätzen',
+    (s) => s.phase === 'lobby' && s.players.length === 2 && me(s).ready,
+  )
   b.room.send('ready')
-  const start = await both('Gemeinsamer Start', s => s.phase === 'playing' && s.enemies.length > 0)
+  const start = await both('Gemeinsamer Start', (s) => s.phase === 'playing' && s.enemies.length > 0)
 
-  let seq = 0
-  function input(changes: Partial<Input>) {
-    a.room.send('input', {
-      seq: ++seq, round: start.round, forward: 0, right: 0, yaw: me(start).yaw, pitch: 0,
-      sprint: false, cast: false, reload: false, fire: false, ...changes,
-    } satisfies Input)
+  function control(peer: typeof a) {
+    let seq = 0
+    return (changes: Partial<Input>) =>
+      peer.room.send('input', {
+        seq: ++seq,
+        round: start.round,
+        forward: 0,
+        right: 0,
+        yaw: me(start).yaw,
+        pitch: 0,
+        sprint: false,
+        dash: false,
+        power: null,
+        ...changes,
+      } satisfies Input)
   }
-
+  const input = control(a),
+    partner = control(b)
   for (let i = 0; i < 4; i++) {
     input({ forward: 1, sprint: true })
     await sleep(1000 / HZ)
   }
-  const moved = await both('Bewegung', s => me(s).ack >= seq)
+  const moved = await both('Sprint', (s) => me(s).ack >= 4)
   assert.ok(distance(me(moved), me(start)) > 0.6)
-  const p = me(moved)
-  const target = moved.enemies.filter(e => (e.x - p.x) * Math.sin(p.yaw) > 0)
-    .sort((x, y) => distance(p, x) - distance(p, y))[0]
-  assert.ok(target)
-  input({ cast: true, yaw: Math.atan2(target.x - p.x, target.z - p.z), pitch: Math.atan2(EYE, distance(p, target)) })
-  const pulled = await both('Identische Gegner im Sog', s => s.cores.length === 1 && s.enemies.some(e => e.pulled))
-  assert.equal(me(pulled).energy, p.energy - COST)
-  assert.ok(me(pulled).cooldown > 0)
-
-  // Keep the first player on the moving target. The partner covers the other side.
-  const kills = (peer: typeof a) => peer.events.filter(e => e.type === 'hit' && e.kill)
-  const killed = (player: string) => kills(a).some(e => e.player === player)
-  const partner = start.players.find(player => player.id === b.room.sessionId)!
-  for (let i = 0; i < HZ * 2 && !(killed(owner) && killed(partner.id)); i++) {
-    const s = Array.from(a.frames.values()).at(-1)!
-    const enemy = s.enemies.find(e => e.id === target.id)
-    if (enemy && !killed(owner)) {
-      input({ fire: true, yaw: Math.atan2(enemy.x - me(s).x, enemy.z - me(s).z) })
-    }
-    if (!killed(partner.id)) {
-      b.room.send('input', {
-        seq: i + 1, round: start.round, forward: 0, right: 0, yaw: partner.yaw, pitch: 0,
-        sprint: false, cast: false, reload: false, fire: true,
-      } satisfies Input)
-    }
-    await sleep(1000 / HZ)
+  input({ power: 'pull' })
+  await both(
+    'Energieverbrauch während der Vorbereitung',
+    (s) => me(s).cooldowns.pull > 0 && me(s).energy < 100,
+  )
+  await both(
+    'Pull bewegt die Gruppe',
+    (s) =>
+      s.enemies.filter((e) =>
+        start.enemies.some((from) => e.id === from.id && distance(e, me(s)) + 2 < distance(from, me(s))),
+      ).length >= 2,
+  )
+  await sleep(350)
+  input({ power: 'push' })
+  await both(
+    'Push schleudert Gegner hoch',
+    (s) => me(s).cooldowns.push > 0 && s.enemies.some((e) => e.height > 0.1),
+  )
+  const ally = start.players.find((p) => p.id === b.room.sessionId)!
+  partner({ power: 'core', pitch: 0.23, yaw: Math.atan2(-8, moved.players[0].z - ally.z) })
+  await both(
+    'Identische Gruppe im Sog des Partners',
+    (s) => s.cores[0]?.owner === b.room.sessionId && s.enemies.filter((e) => e.pulled).length >= 2,
+  )
+  input({ power: 'cut' })
+  await both('Bestätigter Tod auf beiden Seiten', (s) => me(s).cooldowns.cut > 0 && s.kills > 0)
+  input({ dash: true, forward: 1 })
+  await both('Dash mit Ortswechsel', (s) => me(s).dashCooldown > 0 && distance(me(s), me(moved)) > 2)
+  await both('Gemeinsamer Kollaps', (s) => s.cores.length === 0)
+  await both('Niederlage', (s) => s.phase === 'lost' && s.players.every((p) => p.hp === 0), 45000)
+  assert.deepEqual(a.events, b.events)
+  for (const power of ['pull', 'push', 'core', 'cut']) {
+    const windup = a.events.findIndex((e) => e.type === 'windup' && e.power === power)
+    assert.ok(windup >= 0 && a.events.findIndex((e) => e.type === 'cast' && e.power === power) > windup)
   }
-  await until('Treffer und Tod', () => killed(owner) && killed(partner.id) && kills(b).length >= 2)
-  const dead = await both('Bestätigter Tod auf beiden Seiten', s => s.remaining <= start.remaining - 2 && !s.enemies.some(e => e.id === target.id))
-  assert.ok(me(dead).ammo < MAG && me(dead).energy > me(pulled).energy)
-  input({ reload: true })
-  await both('Nachladen begonnen', s => me(s).reload > 0)
-  await both('Nachladen beendet', s => me(s).reload === 0 && me(s).ammo === MAG)
-  assert.deepEqual(a.events.filter(e => e.type === 'hit'), b.events.filter(e => e.type === 'hit'))
-  await both('Niederlage', s => s.phase === 'lost' && s.players.every(p => p.hp === 0), 30000)
+  assert.ok(a.events.some((e) => e.type === 'collapse'))
+  assert.ok(a.events.filter((e) => e.type === 'hit' && e.source === 'cut').length >= 2)
+  assert.ok(a.events.some((e) => e.type === 'hit' && e.kill))
+  console.log('✓ Beide sehen dieselben Kräfte, Treffer und Todesfälle')
+
   a.room.send('ready')
-  await both('Einzelne Stimme startet keine Revanche', s => s.phase === 'lost' && me(s).ready)
+  await both('Einzelne Stimme startet keine Revanche', (s) => s.phase === 'lost' && me(s).ready)
   b.room.send('ready')
-  const fresh = await both('Gemeinsamer Neustart', s => s.phase === 'playing' && s.round > start.round)
-  assert.ok(fresh.players.every(p => p.hp === 100 && p.energy === COST && p.ammo === MAG && !p.cooldown))
-  assert.equal(fresh.remaining, start.remaining)
+  const fresh = await both('Gemeinsamer Neustart', (s) => s.phase === 'playing' && s.round > start.round)
+  assert.ok(
+    fresh.players.every(
+      (p) => p.hp === 100 && p.energy === 100 && Object.values(p.cooldowns).every((cd) => cd === 0),
+    ),
+  )
+  assert.equal(fresh.kills, 0)
   assert.equal(fresh.cores.length, 0)
   await b.room.leave(false)
-  await until('Verbindungsabbruch', () => Array.from(a.frames.values()).some(s =>
-    s.tick > tick && s.phase === 'lobby' && s.disconnected && s.players.length === 1 && !me(s).ready))
-  console.log('✓ Nach Abbruch wieder in der Lobby')
+  await until('Verbindungsabbruch und Rückkehr in die Lobby', () =>
+    Array.from(a.frames.values()).some(
+      (s) => s.tick > tick && s.phase === 'lobby' && s.disconnected && s.players.length === 1 && !me(s).ready,
+    ),
+  )
   b = observe(await new Client(endpoint).joinById(id))
-  await both('Erneuter Beitritt mit demselben Code', s =>
-    s.phase === 'lobby' && s.players.length === 2 && s.players.every(p => !p.ready))
+  await both(
+    'Erneuter Beitritt mit demselben Code',
+    (s) => s.phase === 'lobby' && s.players.length === 2 && s.players.every((p) => !p.ready),
+  )
 }
 
 try {
-  await check()
+  await checkSolo()
+  await checkDuo()
 } finally {
-  await Promise.allSettled(connections.map(room => room.leave()))
+  await Promise.allSettled(connections.map((room) => room.leave()))
 }

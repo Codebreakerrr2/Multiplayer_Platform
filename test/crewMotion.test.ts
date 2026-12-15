@@ -1,0 +1,206 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
+import { Scene } from '@babylonjs/core/scene'
+import { Simulation } from '../server/simulation'
+import { createActor } from '../client/actors'
+import { crowd } from '../client/crowd'
+import { fallTime, type CrewHit } from '../client/crewMotion'
+import { groundAt, HZ, type Enemy, type Snapshot } from '../shared/game'
+
+const enemy: Enemy = {
+  id: 1,
+  kind: 'driver',
+  x: 0,
+  y: 0,
+  z: 0,
+  yaw: 0,
+  hp: 95,
+  height: 0,
+  stagger: 0,
+  attacking: false,
+  leaping: false,
+  pulled: false,
+}
+const hit: CrewHit = {
+  type: 'hit',
+  player: 'a',
+  enemy: 1,
+  source: 'katana',
+  damage: 26,
+  kill: false,
+  yaw: Math.PI,
+  x: 0,
+  y: 0,
+  z: 0,
+}
+
+function rig(kind: Enemy['kind']) {
+  const engine = new NullEngine(),
+    scene = new Scene(engine),
+    actor = createActor(scene, kind, 1)
+  const mesh = actor.root.getChildMeshes()[0],
+    bones = mesh.skeleton!.bones
+  const p = { ...enemy, kind }
+  function step(tick: number, fps: number, long = false) {
+    actor.root.position.set(p.x, p.y, p.z)
+    actor.root.rotation.y = p.yaw
+    actor.update(p, tick, 1 / fps, 1, long)
+    actor.root.computeWorldMatrix(true)
+    mesh.computeWorldMatrix(true)
+    bones[6].computeAbsoluteMatrices()
+  }
+  return { engine, actor, mesh, bones, p, step }
+}
+
+test('Both gaits plant the support boot in world space at different display rates', () => {
+  for (const kind of ['driver', 'runner'] as const)
+    for (const fps of [30, 60, 120]) {
+      const { engine, mesh, bones, p, step } = rig(kind)
+      let last = 0,
+        locked = 0
+      for (let f = 0; f < fps * 2; f++) {
+        p.z = (f * (kind === 'driver' ? 2.1 : 4.65)) / fps
+        step((f * HZ) / fps, fps)
+        const ankle = bones[10].getAbsolutePosition(mesh)
+        if (Math.abs(ankle.y - 0.1 * mesh.scaling.y) < 0.001 && Math.abs(ankle.z - last) < 0.001) locked++
+        last = ankle.z
+      }
+      assert.ok(locked > fps * 0.25, kind + ' at ' + fps + 'Hz: ' + locked + ' locked frames')
+      engine.dispose()
+    }
+})
+
+test('The ankle stays over the ramp while the root rises between snapshots', () => {
+  const { engine, mesh, bones, p, step } = rig('driver')
+  p.yaw = Math.PI / 2
+  p.z = -9
+  let planted = 0
+  for (let f = 0; f < 90; f++) {
+    p.x = -14 + (f * 2.1) / 60
+    p.y = groundAt(p.x, p.z)
+    step(f / 2, 60)
+    const ankle = bones[10].getAbsolutePosition(mesh)
+    const height = ankle.y - groundAt(ankle.x, ankle.z)
+    assert.ok(height > 0.099)
+    if (height < 0.101) planted++
+  }
+  assert.ok(planted > 25)
+  engine.dispose()
+})
+
+test('Swipes and leaps anticipate contact, reach on the final attack tick and recover', () => {
+  for (const [kind, duration] of [
+    ['driver', 14],
+    ['runner', 10],
+    ['runner', 17],
+  ] as const) {
+    const { engine, bones, p, step } = rig(kind)
+    const pitch = []
+    for (let tick = 0; tick <= duration + 12; tick++) {
+      p.attacking = tick < duration
+      p.leaping = p.attacking && duration === 17 && tick >= 9
+      step(tick, HZ, duration === 17)
+      pitch.push(bones[0].getRotation().x)
+    }
+    assert.ok(pitch[duration - 1] > pitch[Math.floor(duration * 0.5)] + 0.28)
+    assert.ok(pitch[duration - 1] > pitch[duration + 12] + 0.1)
+    engine.dispose()
+  }
+})
+
+test('A second hit immediately replaces the first recoil in the new impact direction', () => {
+  const { actor, mesh, step, engine } = rig('driver')
+  actor.react({ ...hit, yaw: Math.PI / 2 })
+  step(0, HZ)
+  assert.ok(mesh.position.x > 0)
+  actor.react({ ...hit, yaw: -Math.PI / 2 })
+  step(1, HZ)
+  assert.ok(mesh.position.x < 0)
+  engine.dispose()
+})
+
+test('Server removal leaves a full-size, falling visual body only for the clip duration', () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine),
+    actors = crowd(scene)
+  const a: Snapshot = {
+    tick: 0,
+    round: 0,
+    phase: 'playing',
+    disconnected: false,
+    solo: false,
+    left: 1,
+    kills: 0,
+    players: [],
+    enemies: [{ ...enemy }],
+    cores: [],
+  }
+  const gone = { ...a, tick: 2, enemies: [] }
+  const c = { x: 6, z: 0 }
+  actors.update(0, 1 / HZ, a, gone, 0.5, c, c)
+  const body = scene.meshes.find((m) => m.name === 'driver' && m.isEnabled())!
+  actors.hit({ ...hit, kill: true })
+  for (let i = 0; i < 20; i++) actors.update(i / HZ, 1 / HZ, gone, gone, 0, c, c)
+  assert.equal(body.scaling.y, 1)
+  assert.ok(Math.abs(body.rotationQuaternion!.x) > 0.6)
+  assert.deepEqual(a.enemies[0], enemy)
+  for (let i = 20; i < fallTime * HZ + 2; i++) actors.update(i / HZ, 1 / HZ, gone, gone, 0, c, c)
+  assert.ok(body.isDisposed())
+  engine.dispose()
+})
+
+test('Two renderers follow three real Katana hits from a two-player simulation at different frame rates', () => {
+  const sim = new Simulation()
+  for (const id of ['a', 'b']) {
+    sim.add(id)
+    sim.ready(id)
+  }
+  const state = sim.state
+  Object.assign(state.players[0], { x: 4, z: -7 })
+  state.enemies.length = 2
+  Object.assign(state.enemies[0], { x: 2, z: -7 })
+  const clients = [1, 3].map((frames, i) => {
+    const engine = new NullEngine(),
+      scene = new Scene(engine),
+      actors = crowd(scene)
+    const eye = state.players[i]
+    actors.update(0, 1 / HZ, state, state, 0, eye, eye)
+    const mesh = scene.meshes.find((m) => m.name === 'driver' && m.isEnabled())!
+    return { engine, actors, mesh, eye, frames }
+  })
+  const hits = []
+  for (let seq = 1; seq <= 60; seq++) {
+    const a = structuredClone(state)
+    sim.input('a', {
+      seq,
+      round: state.round,
+      forward: 0,
+      right: 0,
+      yaw: -Math.PI / 2,
+      pitch: 0,
+      sprint: false,
+      dash: false,
+      jump: false,
+      melee: [1, 11, 22].includes(seq),
+      power: null,
+    })
+    const events = sim.step().filter((e) => e.type === 'hit' && e.enemy === 1)
+    for (const e of events)
+      if (e.type === 'hit') {
+        hits.push(e.damage)
+        for (const client of clients) client.actors.hit(e)
+      }
+    for (const { actors, eye, frames } of clients)
+      for (let f = 0; f < frames; f++) actors.update(0, 1 / HZ / frames, a, state, f / frames, eye, eye)
+    if (events.length) {
+      for (const { mesh } of clients) assert.equal(mesh.material?.name, 'driver-flash')
+    }
+    if (seq === 46) for (const { mesh } of clients) assert.ok(Math.abs(mesh.rotationQuaternion!.x) > 0.6)
+  }
+  assert.deepEqual(hits, [26, 28, 49])
+  for (const { engine, mesh } of clients) {
+    assert.ok(mesh.isDisposed())
+    engine.dispose()
+  }
+})

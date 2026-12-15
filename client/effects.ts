@@ -21,9 +21,9 @@ const duration = {
   pull: 0.55,
   cut: 0.64,
   dash: 0.3,
-  hit: 0.23,
+  hit: 0.17,
   wall: 0.37,
-  kill: 0.55,
+  kill: 0.35,
   collapse: 0.56,
   jump: 0.34,
   land: 0.4,
@@ -228,10 +228,10 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
     death = kind === 'kill'
   const color = big ? aqua : wall ? orange : death ? blue : amber
   const speed = 1 - (1 - u) ** 2
-  const size = big ? RADIUS : wall ? 1.6 : death ? 1.36 : 0.84
-  const count = big ? 48 : death || wall ? 19 : 10
+  const size = big ? RADIUS : wall ? 1.6 : death ? 1.04 : 0.74
+  const count = big ? 48 : death || wall ? 11 : 7
   // A star at contact, followed by fragments that keep moving as it fades.
-  const flash = clamp(1 - 2.35 * u)
+  const flash = clamp(1 - (big ? 2.35 : 4.1) * u)
   if (flash) {
     const length = size * 0.72 * (0.7 + flash)
     for (let j = 0; j < 3; j++) {
@@ -239,7 +239,7 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
       const dy = j === 1 ? length * 0.89 : 0
       const dz = j === 2 ? length : 0
       lines.point(-dx, y - dy, -dz, 0, color)
-      lines.point(0, y, 0, size * 0.34 * flash, color, flash)
+      lines.point(0, y, 0, size * (big ? 0.34 : 0.13) * flash, color, flash)
       lines.point(dx, y + dy, dz, 0, color)
     }
   }
@@ -266,7 +266,7 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
     const dx = Math.cos(a),
       dz = Math.sin(a)
     const r = (0.5 + (0.5 * (i % 5)) / 4) * size * speed
-    const d = size * (0.72 - 0.65 * u)
+    const d = size * (big ? 0.72 - 0.65 * u : 0.44 - 0.39 * u)
     const h = big ? 0.38 : 1
     lines.spark(
       dx * r,
@@ -275,7 +275,7 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
       d * dx,
       d * dy * h,
       d * dz,
-      (1 - u) * 0.255,
+      (1 - u) * (big ? 0.255 : 0.079),
       i % 3 ? color : ice,
       1 - u * u,
     )

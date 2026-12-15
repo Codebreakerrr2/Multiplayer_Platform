@@ -7,6 +7,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
+import { CrewMotion, fallTime, type CrewHit } from './crewMotion'
+import type { Enemy } from '../shared/game'
 
 type Role = 'driver' | 'runner'
 type Section = [height: number, width: number, depth: number, offsetZ?: number]
@@ -19,6 +21,7 @@ const joints: [name: string, parent: number, x: number, y: number][] = [
   ['armR', 0, .301, 1.33], ['elbowR', 4, .301, 1.02],
   ['hipL', -1, -.135, .84], ['kneeL', 6, -.135, .46],
   ['hipR', -1, .135, .84], ['kneeR', 8, .135, .46],
+  ['ankleL', 7, -.135, .1], ['ankleR', 9, .135, .1],
 ]
 
 function rig(scene: Scene) {
@@ -149,7 +152,7 @@ function tailor(driver: boolean) {
       [.47, .101, .112], [.531, 0, 0],
     ], legX)
     loft(knee, rim, [[.301, .104, .113], [.339, .107, .118]], legX)
-    loft(knee, navy, [
+    loft(s < 0 ? 10 : 11, navy, [
       [.012, 0, 0], [.012, .114, .184, .055], [.062, .117, .19, .061],
       [.116, .107, .175, .058], [.165, .089, .119], [.202, 0, 0],
     ], legX)
@@ -174,8 +177,8 @@ function costume(scene: Scene, type: Role) {
   base.specularColor.set(.08, .1, .13)
   base.emissiveColor.set(.31, .31, .35)
   const flash = base.clone(type + '-flash')
-  flash.disableLighting = true
-  flash.emissiveColor.set(1, .61, .42)
+  // Keep the shaded silhouette visible through the recoil.
+  flash.emissiveColor.set(.53, .18, .07)
   flash.useEmissiveAsIllumination = true
   const suction = base.clone(type + '-suction')
   suction.emissiveColor.set(.03, .36, .46)
@@ -207,10 +210,10 @@ function costume(scene: Scene, type: Role) {
 // Clones share vertex buffers and materials. Only the poses are per actor.
 const wardrobes = new WeakMap<Scene, Partial<Record<Role, ReturnType<typeof costume>>>>()
 
-export function createActor(scene: Scene, type: Role) {
+export function createActor(scene: Scene, type: Role, id: number) {
   const wardrobe = wardrobes.get(scene) ?? {}
   wardrobes.set(scene, wardrobe)
-  const asset = wardrobe[type] ??= costume(scene, type)
+  const asset = (wardrobe[type] ??= costume(scene, type))
   const root = new TransformNode(type, scene)
   const mesh = asset.mesh.clone(type, root)
   const shadow = asset.shadow.clone('contact', root)
@@ -222,50 +225,19 @@ export function createActor(scene: Scene, type: Role) {
   mesh.skeleton = skeleton
   const driver = type === 'driver'
 
-  if (!driver) mesh.scaling.set(.83,.94,.88)
-  let step = Math.random() * 2 * Math.PI
-  let stride = 0, hover = 0, reach = 0, flash = 0
-  const phase = step
+  if (!driver) mesh.scaling.set(0.83, 0.94, 0.88)
+  const motion = new CrewMotion(id)
   return {
     root,
-    opacity(value:number) { mesh.visibility=value },
-    update(timeSeconds: number, dtSeconds: number, moving: boolean, attacking: boolean,
-      pulled: boolean, hit: boolean, height: number, stagger: boolean, leap: boolean, dying = 0) {
-      const blend = 1 - Math.exp(-13 * dtSeconds)
-      stride += ((moving ? 1 : 0) - stride) * blend
-      hover += ((pulled ? 1 : 0) - hover) * blend
-      reach += ((attacking ? 1 : 0) - reach) * blend
-      flash = hit ? .09 : Math.max(0, flash - dtSeconds)
-      mesh.material = flash > 0 ? asset.flash : pulled ? asset.suction : asset.base
-      step += dtSeconds * (driver ? 6.7 : 10.6) * stride
-      const breath = Math.sin(timeSeconds * 3.2 + phase)
-      const wave = Math.sin(step) * stride
-      const sway = driver ? .106 * wave + .042 * breath : .036 * wave
-      const lean = (driver ? .16 : .40) + .31 * reach + .065 * stride - .38 * hover - (stagger ? .32 : 0)
-      const liftBack = stagger ? Math.min(1,height*2+.24) : 0
-      mesh.position.y = height + .014*breath + .043*Math.abs(wave) + hover*.055*breath
-      shadow.scaling.setAll(Math.max(.05, 1-height*.36-dying))
-      mesh.scaling.y = (driver?1:.94) * (1-dying**3)
-      mesh.rotation.x = liftBack*.6 + dying*1.1 + (leap ? .38:0)
-      mesh.position.y += .55*(liftBack+dying)
-      mesh.rotation.z = dying*(driver ? .72:-1.2) + hover*.28*breath
-      if (!driver) mesh.position.y -= .035*stride
-      mesh.position.x = sway * .43
-      const b = skeleton.bones
-      b[0].setYawPitchRoll(wave * .13, lean - flash * 1.7, sway + hover * .15 * breath)
-      b[1].setYawPitchRoll(-wave * .12, -lean * .84 + .045 * breath, driver ? .13 : 0)
-      for (let i = 0; i < 2; i++) {
-        const s = i ? 1 : -1
-        const walk = s * wave
-        const arm = 2 + i * 2
-        const hip = arm + 4
-        const swing = -.63 + s*.18 + walk*(driver ? .37:.89) - 1.22*reach + liftBack*.72
-        b[arm].setYawPitchRoll(-s * .14, swing - hover * .4, s * (.095 + .79 * hover + .92 * liftBack))
-        b[arm + 1].setYawPitchRoll(0, driver ? -.29 + .19 * reach : -.54 - .47 * stride - .25 * reach, -s * .12)
-        b[hip].setYawPitchRoll(0, -.57 * walk - .26 * hover - liftBack*.5, s * .045)
-        const lift = Math.max(0, s * Math.cos(step)) * stride
-        b[hip + 1].setYawPitchRoll(0, .08 + .66 * lift + hover * .62, 0)
-      }
+    react(hit: CrewHit) {
+      motion.hit(hit)
+    },
+    update(p: Enemy, tick: number, dt: number, opacity: number, longJump = false, death?: CrewHit, age = 0) {
+      const flash = motion.update(p, tick, dt, mesh, skeleton.bones, longJump, death, age)
+      mesh.material = flash ? asset.flash : p.pulled && !death ? asset.suction : asset.base
+      const fade = death ? Math.max(0, Math.min(1, (fallTime - age) / 0.18)) : 1
+      mesh.visibility = opacity * fade
+      shadow.scaling.setAll(Math.max(0.05, 1 - p.height * 0.36) * fade)
     },
     dispose() {
       root.dispose()

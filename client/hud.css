@@ -114,3 +114,4 @@ meter::-moz-meter-bar { background:var(--bar,#fff6e3) }
 @media(max-width:740px){#balance{top:calc(var(--edge) + 50px);right:var(--edge);padding:5px}#route{top:calc(var(--edge) + 86px)}#offer{bottom:92px;padding:7px}}
 
 #runHud:not([hidden]) ~ #streak {top:calc(var(--edge) + 163px)}
+#valleyMap{position:fixed;inset:0;margin:auto;width:min(92vw,145vh);height:auto;max-height:90vh;box-shadow:0 12px 80px #000b;border:1px solid #ba956d;z-index:12}

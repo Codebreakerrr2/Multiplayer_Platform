@@ -1,3 +1,4 @@
+import { ValleyRoutes } from './valleyRoutes'
 import { beginRun, updateRun, buy, payKill } from './survival'
 import { gateX, offers } from '../shared/survival'
 import { verdicts, builds, catchStride, type CrewRole } from '../shared/crew'
@@ -150,7 +151,7 @@ function routes(players: Player[], direct: Float64Array, via: Float64Array) {
   }
 }
 
-function waypoint(e: Enemy, players: Player[], via: Float64Array) {
+function waypoint(e: Enemy, players: Player[], via: Float64Array, valley: ValleyRoutes) {
   let nearest = Infinity
   let next: Point | Player | undefined
   for (const p of players) {
@@ -161,6 +162,7 @@ function waypoint(e: Enemy, players: Player[], via: Float64Array) {
     }
   }
   if (next) return next
+  if (e.passages !== undefined) return valley.next(e)
   for (let j = 0; j < corners.length; j++) {
     const d = distance(e, corners[j])
     // At a corner, take the next visible edge instead of selecting the same node again.
@@ -275,6 +277,7 @@ export class Simulation {
   private controls = new Map<string, Controls>()
   private brains = new Map<number, Brain>()
   private direct = new Float64Array(corners.length)
+  private valley = new ValleyRoutes()
   private via = new Float64Array(corners.length)
   private serial = 0
   private gate = 0
@@ -373,6 +376,7 @@ export class Simulation {
 
   private spawn(x: number, z: number, kind: CrewRole) {
     const e: Enemy = {
+      passages: this.state.players[0]?.passages,
       x,
       z,
       y: groundAt(x, z),
@@ -944,7 +948,7 @@ export class Simulation {
       b.recovery--
       return
     }
-    const target = waypoint(e, players, this.via)
+    const target = waypoint(e, players, this.via, this.valley)
     if (!target) return
     const d = distance(e, target),
       pattern = ['slam', 'sweep', 'rush'] as const
@@ -1086,7 +1090,7 @@ export class Simulation {
     const spec = builds[e.kind]
     if (!b.strike) {
       if (b.recovery) b.recovery--
-      const target = waypoint(e, alive, via)
+      const target = waypoint(e, alive, via, this.valley)
       if (!target) return
       const d = distance(e, target)
       const start = fast ? 4 : contact + (spec.speed * spec.strike) / HZ
@@ -1141,7 +1145,8 @@ export class Simulation {
     this.gravity()
     this.tickAcid()
     const alive = s.players.filter((p) => p.hp > 0)
-    routes(alive, this.direct, this.via)
+    if (s.run) this.valley.update(alive)
+    else routes(alive, this.direct, this.via)
     for (const e of s.enemies) {
       if (!e.hp || e.pulled) continue
       const b = this.brains.get(e.id)!
@@ -1150,7 +1155,7 @@ export class Simulation {
         continue
       }
       if (e.kind === 'hammerBoss') this.judge(e, b, alive)
-      else if (e.kind === 'spitter') this.spitter(e, b, waypoint(e, alive, this.via))
+      else if (e.kind === 'spitter') this.spitter(e, b, waypoint(e, alive, this.via, this.valley))
       else this.pursue(e, b, alive, this.via)
       if (!e.falling && !e.height && !e.charge) this.contact(e, b, alive)
     }
@@ -1161,7 +1166,6 @@ export class Simulation {
     })
     separate(s.enemies)
     for (const e of s.enemies) {
-      if (s.players[0]?.gateLocked) e.x = Math.min(e.x, gateX - BODY - 0.18)
       e.y = groundAt(e.x, e.z)
     }
     if (s.run) {

@@ -1,4 +1,4 @@
-import { BLOCKS, groundAt, guns, type Enemy, type Player, type Position, type Gun } from '../shared/game'
+import { obstacles, groundAt, guns, type Enemy, type Player, type Position, type Gun } from '../shared/game'
 
 import { builds, CREW_SCALE } from '../shared/crew'
 import { EYE_HEIGHT } from '../shared/camera'
@@ -24,7 +24,7 @@ function box(o: Position, d: Position, x: number, y: number, z: number, w: numbe
 }
 export function wallDistance(o: Position, d: Position, range: number) {
   let limit = range
-  for (const b of BLOCKS)
+  for (const b of obstacles(o))
     if (b.height) limit = Math.min(limit, box(o, d, b.x, b.height / 2, b.z, b.hx, b.height / 2, b.hz))
   return limit
 }
@@ -33,7 +33,7 @@ export type Impact = { damage: number; zone: 'head' | 'body' | 'heart'; pellets:
 export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
   // Start at the player plane. Geometry behind the character cannot block a shot.
   const spec = guns[gun],
-    o = { x: p.x, z: p.z, y: p.y + EYE_HEIGHT },
+    o = { x: p.x, z: p.z, y: p.y + EYE_HEIGHT, passages: p.passages },
     hits = new Map<Enemy, Impact>()
   const sx = Math.sin(p.yaw),
     sz = Math.cos(p.yaw),

@@ -1,3 +1,5 @@
+import { buildValley } from './valley'
+import { valleyMesh, valleyPaving } from './valleySurface'
 import { cinders } from './cinders'
 import '@babylonjs/core/Shaders/default.vertex'
 import '@babylonjs/core/Shaders/default.fragment'
@@ -15,12 +17,17 @@ import { buildCity, lamps } from './city'
 
 import { isViolet, lightReceivers } from './art'
 import { castShadows } from './castShadows'
-import { palette, grain, skyColor, floorColor, paintedSurface } from './harborLight'
+import { palette, grain, skyColor, valleyFloor, floorColor, paintedSurface } from './harborLight'
 
 const magicUniforms = ['core0', 'core1', 'impulse', 'impulseTint']
 
-function surroundings(scene: Scene, layer: 'sky' | 'pier') {
-  const mesh = layer === 'sky' ? CreateBox('Himmelsmeer', { size: 2 }, scene) : pierMesh(scene)
+function surroundings(scene: Scene, layer: 'sky' | 'pier', valley = false) {
+  const mesh =
+    layer === 'sky'
+      ? CreateBox('Himmelsmeer', { size: 2 }, scene)
+      : valley
+        ? valleyMesh(scene)
+        : pierMesh(scene)
   const mat = new ShaderMaterial(
     mesh.name,
     scene,
@@ -50,7 +57,7 @@ function surroundings(scene: Scene, layer: 'sky' | 'pier') {
       uniform vec2 extent;
       ${grain}
       ${palette}
-      ${layer === 'sky' ? skyColor : floorColor}`,
+      ${layer === 'sky' ? skyColor : valley ? valleyFloor : floorColor}`,
     },
     {
       attributes: ['position'],
@@ -59,7 +66,7 @@ function surroundings(scene: Scene, layer: 'sky' | 'pier') {
     },
   )
   mat.setVector2('extent', { x: HALF_X, y: HALF_Z })
-  if (layer === 'pier') mat.setTexture('paving', paving(scene, lamps))
+  if (layer === 'pier') mat.setTexture('paving', valley ? valleyPaving(scene) : paving(scene, lamps))
   mat.backFaceCulling = false
   mesh.alwaysSelectAsActiveMesh = layer !== 'pier'
   mesh.isPickable = false
@@ -96,7 +103,7 @@ function enamel(scene: Scene) {
   return paint
 }
 
-export function buildWorld(scene: Scene) {
+export function buildWorld(scene: Scene, valley = true) {
   const ambient = new HemisphericLight('Wasserlicht', new Vector3(0.1, 1, 0.25), scene)
   ambient.intensity = isViolet ? 0.77 : 0.7
   ambient.diffuse = isViolet ? new Color3(0.84, 0.8, 1) : new Color3(0.95, 0.94, 1)
@@ -105,10 +112,10 @@ export function buildWorld(scene: Scene) {
   sunlight.diffuse = isViolet ? new Color3(0.86, 0.85, 1) : new Color3(1, 0.78, 0.56)
   sunlight.intensity = 0.95
 
-  const ash = cinders(scene)
+  const ash = cinders(scene, valley)
   const paint = enamel(scene)
-  const { halos, gateMotion } = buildCity(scene, paint)
-  const deck = surroundings(scene, 'pier')
+  const { halos, gateMotion } = valley ? buildValley(scene, paint) : buildCity(scene, paint)
+  const deck = surroundings(scene, 'pier', valley)
   deck.setTexture('actors', castShadows(scene))
   const sky = surroundings(scene, 'sky')
 

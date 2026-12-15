@@ -51,14 +51,13 @@ test('From the open Nordkai through the barn and back through the tunnel', () =>
 
 for (const z of [crossing.bridge, crossing.tunnel]) {
   test('Pursuit through crossing at z=' + z + ' and into the barn', () => {
-    const sim = new Simulation(true, false, false, true)
+    const sim = new Simulation(true)
     sim.add('a')
     sim.ready('a')
     const s = sim.state,
       p = s.players[0],
       e = s.enemies[0]
     Object.assign(p, atRest(128, 0), { gateLocked: false })
-    s.run!.opened = 1
     Object.assign(e, { x: 85, z })
     s.enemies = [e]
     for (let i = 0; i < 36 * HZ && p.hp === 100; i++) sim.step()

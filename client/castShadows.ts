@@ -3,22 +3,22 @@ import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import type { Scene } from '@babylonjs/core/scene'
-import { HALL, HALF_X, HALF_Z, WALKWAY } from '../shared/level'
+import { HALL } from '../shared/level'
 
 // Project both receivers and casters onto the same plane along the key light.
 // Store the highest caster on each ray. The actual pier geometry supplies the
 // receiving height, so the shadow follows ramps and stops at broken edges.
 const dx = 1.45,
   dz = -0.5
-const density = 14
-const width = density * 2 * (HALF_X + Math.ceil(WALKWAY.height * Math.abs(dx)))
-const height = density * 2 * (HALF_Z + Math.ceil(WALKWAY.height * Math.abs(dz)))
+const density = 11,
+  width = 4096,
+  height = 2304
 const metres = 7
 export const actorShadow = `
 uniform sampler2D actors;
 float contactShadow(vec3 p) {
   vec2 ray = p.xz + p.y * vec2(${dx},${dz});
-  vec2 uv = .5 + ray * vec2(${density / width},${density / height});
+  vec2 uv = .5 + (ray+vec2(0.,58.)) * vec2(${density / width},${density / height});
   float top = texture2D(actors,uv).r * ${metres}. - 1.;
   vec2 wall = min(p.xz-vec2(${HALL.west}.,${HALL.front}.),vec2(${HALL.east}.,${HALL.rear}.)-p.xz);
   float cover = smoothstep(-.4,.8,min(wall.x,wall.y));
@@ -71,9 +71,9 @@ for (let k = 0; k < 2; k++) {
 
 function stroke(map: Uint8Array, a: Vector3, b: Vector3, r: number) {
   const x = (a.x + a.y * dx) * density + width / 2
-  const z = (a.z + a.y * dz) * density + height / 2
+  const z = (a.z + 58 + a.y * dz) * density + height / 2
   const u = (b.x + b.y * dx) * density + width / 2 - x
-  const v = (b.z + b.y * dz) * density + height / 2 - z
+  const v = (b.z + 58 + b.y * dz) * density + height / 2 - z
   const inv = 1 / Math.max(0.0001, u * u + v * v)
   const radius = r * density + 0.65
   const firstX = Math.max(0, Math.floor(x + Math.min(0, u) - radius))

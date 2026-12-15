@@ -1,8 +1,9 @@
+import { passages, doors, platform } from '../shared/valley'
 import {
   HZ,
   atRest,
   clear,
-  groundAt,
+  BODY,
   walkable,
   distance,
   type Player,
@@ -11,7 +12,7 @@ import {
 } from '../shared/game'
 import {
   offers,
-  gateX,
+  isDoor,
   openingTicks,
   available,
   nearby,
@@ -20,7 +21,6 @@ import {
   type Offer,
 } from '../shared/survival'
 import type { CrewRole } from '../shared/crew'
-import { GATES } from '../shared/level'
 
 function credit(p: Player, amount: number) {
   const w = p.wallet!
@@ -33,10 +33,12 @@ export function buy(s: Snapshot, p: Player, id: Offer) {
     w = p.wallet
   if (!run || !w || !p.hp || !Object.hasOwn(offers, id) || !available(run, p, id) || !nearby(p, id)) return
   const item = offers[id]
-  if (w.marks < item.price || p.y > 1.3 || (id === 'heart' && p.gateLocked)) return
+  if (w.marks < item.price || p.y > 1.3) return
   w.marks -= item.price
-  if (id === 'gate') run.opened = s.tick
-  else if (id === 'heart') {
+  if (isDoor(id)) {
+    ;(run.unlocked ??= {})[id] = s.tick
+    run.opened ||= s.tick
+  } else if (id === 'heart') {
     w.heart = true
     p.hp = 150
   } else {
@@ -59,14 +61,41 @@ export function beginRun(s: Snapshot, spawn: Spawn) {
   s.players.forEach((p, i) => {
     // No ammunition shop in this run. The station supplies one stock for all five waves.
     p.ammo.shotgun.reserve = 35
-    Object.assign(p, atRest(32, -i * 1.6), {
+    Object.assign(p, atRest(32, platform - i * 1.6), {
       yaw: Math.PI / 2,
       pitch: 0.043,
       gateLocked: true,
+      passages: 0,
       wallet: { marks: 0, earned: 0, gun: 'pistol', heart: false },
     })
   })
   launch(s, spawn)
+}
+
+// Narrow alleys may have too few spawn points in direct sight. Walk out
+// around the corner using the same closed gates and body clearance as pursuit.
+function approachPoints(p: Player, party: Player[]) {
+  const start = { x: p.x, z: p.z, passages: p.passages }
+  const queue = [start],
+    seen = new Set<string>(),
+    points: typeof queue = []
+  for (let i = 0; i < queue.length && points.length < 64; i++) {
+    const a = queue[i]
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const b = { x: a.x + dx, z: a.z + dz, passages: p.passages }
+      const key = Math.round(b.x - p.x) + ',' + Math.round(b.z - p.z)
+      if (seen.has(key) || !walkable(b) || !clear(a, b, BODY - 0.0001)) continue
+      seen.add(key)
+      queue.push(b)
+      if (walkable(b, 0.82) && party.every((other) => distance(b, other) > 6)) points.push(b)
+    }
+  }
+  return points
 }
 
 function launch(s: Snapshot, spawn: Spawn) {
@@ -74,26 +103,31 @@ function launch(s: Snapshot, spawn: Spawn) {
   const party = s.players.filter((p) => p.hp)
   const roles = [...waves[run.wave - 1]]
   if (!s.solo) roles.push('driver', 'driver', run.wave > 1 ? 'runner' : 'driver')
+  const alternatives = new Map<Player, ReturnType<typeof approachPoints>>()
   const placed: { x: number; z: number }[] = []
   for (const [i, kind] of roles.entries()) {
     const p = party[i % party.length]
     // Approach in groups from the front and flanks, avoiding terraces and locked districts.
     const heading = p.yaw + (run.wave === 1 ? 0 : (((run.wave - 1) % 3) - 1) * 0.52)
     const offset = ((i % 5) - 2) * 0.24 + (i >= 5 ? (run.wave === 1 ? 0.18 : i >= 10 ? -1.45 : 1.55) : 0)
-    const candidates = Array.from({ length: 48 }, (_, k) => {
+    const candidates = Array.from({ length: 100 }, (_, k) => {
       const a = heading + offset + k * 2.39996
-      const r = (kind === 'hammerBoss' ? 15 : 9) + (i % 3) * 1.3 + Math.floor(i / 5) * 2 + (k % 4)
+      const r =
+        k > 45
+          ? 6.6 + (k % 5)
+          : (kind === 'hammerBoss' ? 15 : 9) + (i % 3) * 1.3 + Math.floor(i / 5) * 2 + (k % 4)
       return { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r }
     })
     const safe = (q: { x: number; z: number }) =>
-      (!p.gateLocked || q.x < gateX - 1) &&
-      walkable(q, 0.82) &&
+      clear(p, q, 0.41) &&
+      walkable({ ...q, passages: p.passages }, 0.82) &&
       party.every((other) => distance(q, other) > 6) &&
       placed.every((other) => distance(q, other) > 1.3)
-    const q =
-      candidates.find((q) => safe(q) && groundAt(q.x, q.z) === 0 && clear(q, p, 0.35)) ??
-      candidates.find(safe) ??
-      GATES.map(([x, z]) => ({ x, z })).find(safe)
+    let q = candidates.find(safe)
+    if (!q) {
+      if (!alternatives.has(p)) alternatives.set(p, approachPoints(p, party))
+      q = alternatives.get(p)!.find((b) => placed.every((o) => distance(b, o) > 1.3))
+    }
     if (q) {
       spawn(q.x, q.z, kind)
       placed.push(q)
@@ -103,7 +137,16 @@ function launch(s: Snapshot, spawn: Spawn) {
 
 export function updateRun(s: Snapshot, spawn: Spawn) {
   const run = s.run!
-  if (run.opened && s.tick - run.opened >= openingTicks) for (const p of s.players) p.gateLocked = false
+  let mask = 0
+  for (const g of doors) {
+    const t = run.unlocked?.[g.id]
+    if (t && s.tick - t >= openingTicks) mask |= g.bit
+  }
+  for (const p of s.players) {
+    p.passages = mask
+    p.gateLocked = !(mask & passages.gate.bit)
+  }
+  for (const e of s.enemies) e.passages = mask
   if (run.nextWave) {
     if (s.tick >= run.nextWave) {
       run.nextWave = 0

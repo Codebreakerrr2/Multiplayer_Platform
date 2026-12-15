@@ -5,7 +5,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { Scene } from '@babylonjs/core/scene'
 
 // A single static buffer carries the seeds for the sparks and cool drifting ash.
-export function cinders(scene: Scene) {
+export function cinders(scene: Scene, valley = false) {
   const data = new VertexData(),
     positions: number[] = [],
     uv: number[] = [],
@@ -22,7 +22,11 @@ export function cinders(scene: Scene) {
       [1, 1],
       [-1, 1],
     ]) {
-      positions.push(x, p, z)
+      positions.push(
+        valley && i >= 490 ? x * 1.6 - 50 : x,
+        p,
+        valley ? -60 + (i < 490 ? z - (i % 2 ? 0 : 30) : z * 2.35 - 32) : z,
+      )
       uv.push(u, v)
     }
     const j = 4 * i

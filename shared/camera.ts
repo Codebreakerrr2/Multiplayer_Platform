@@ -1,6 +1,7 @@
+import { inValley, platform } from './valley'
 import { gateX } from './survival'
 import { WEST, crossing, farm } from './level'
-import { HALF_X, HALF_Z, groundAt, BLOCKS, type Point } from './game'
+import { HALF_X, HALF_Z, groundAt, obstacles, type Point } from './game'
 
 // The camera and the server ray share a fixed pivot. Collision may
 // shorten the distance behind it but never rotates the player's aim.
@@ -14,7 +15,7 @@ export function armLength(p: Focus, yaw: number, pitch: number, length: number) 
   const slope = Math.tan(pitch)
   const x = -Math.sin(yaw),
     z = -Math.cos(yaw)
-  for (const b of BLOCKS) {
+  for (const b of obstacles(p)) {
     if (!b.height) continue
     const rx = b.hx + 0.36,
       rz = b.hz + 0.36
@@ -40,6 +41,23 @@ export function armLength(p: Focus, yaw: number, pitch: number, length: number) 
     const d = (length * i) / steps
     const u = p.x + d * x,
       v = p.z + d * z
+    if (inValley(p.z)) {
+      const z = v - platform
+      const ceiling =
+        u > 42.85 && u < 49.5 && Math.abs(z) < 5.96
+          ? 4.56
+          : u > 48 && u < 70 && Math.abs(z) < 4.4
+            ? 5.39
+            : z < -8 && z > -56 && Math.abs(u + 18) < 4.2
+              ? 3.15 + Math.sqrt(Math.max(0, 15.2 - (u + 18) ** 2))
+              : u > 147.5 && u < 162.5 && Math.abs(z + 65) < 7
+                ? 4.51
+                : u > 22 && u < 38 && z > -75 && z < -70
+                  ? 4.1
+                  : Infinity
+      if (height + d * slope > ceiling || height + d * slope < 0.27) return (length * (i - 1)) / steps
+      continue
+    }
     const floor = groundAt(u, v)
     // Keep an elevated boom under the beams at the portals without changing aim.
     if (height + d * slope > 4.5) {

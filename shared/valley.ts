@@ -1,0 +1,292 @@
+// The valley and the old combat benchmark occupy disjoint world bounds.
+// Plans use metres relative to the bus platform. Only world-space boxes enter physics.
+export const platform = -60
+export const bounds = { west: -34, east: 180, north: 22, south: -88 }
+export const inValley = (z: number) => z < -32
+export type XY = [number, number]
+export type Rect = [number, number, number, number]
+export interface Solid {
+  x: number
+  z: number
+  hx: number
+  hz: number
+  height: number
+}
+export function solid([a, b, c, d]: Rect, height: number): Solid {
+  return { x: (a + b) / 2, z: platform + (c + d) / 2, hx: (b - a) / 2, hz: (d - c) / 2, height }
+}
+export const passages = {
+  gate: { name: 'Brückentor', bit: 1, x: 48, z: platform, alongX: true, price: 950 },
+  tunnel: { name: 'Waldtunnel', bit: 2, x: -18, z: platform - 19, alongX: false, price: 600 },
+  bend: { name: 'Uferstraße', bit: 4, x: 34, z: platform - 19, alongX: false, price: 750 },
+  diner: { name: 'Passstraße', bit: 8, x: 48, z: platform - 66, alongX: true, price: 650 },
+  plant: { name: 'Kraftwerk', bit: 16, x: 108, z: platform - 4, alongX: true, price: 900 },
+  farm: { name: 'Farmstraße', bit: 32, x: 108, z: platform - 59, alongX: true, price: 850 },
+  field: { name: 'Maisfeld', bit: 64, x: 147, z: platform - 35, alongX: false, price: 550 },
+}
+export type Passage = keyof typeof passages
+export const doors = (Object.keys(passages) as Passage[]).map((id) => {
+  const g = passages[id]
+  return { ...g, id, hx: g.alongX ? 0.18 : 4, hz: g.alongX ? 4 : 0.18, height: 4.7 }
+})
+export const allOpen = doors.reduce((n, g) => n | g.bit, 0)
+export const roads: XY[][] = [
+  [
+    [-18, -18],
+    [-18, -9],
+    [-14, -3],
+    [-7, 1],
+    [6, 3],
+    [19, 2],
+    [27, 0],
+    [39, 0],
+    [49, 0],
+    [68, 0],
+    [74, -4],
+    [77, -12],
+    [80, -19],
+    [87, -25],
+    [90, -32],
+    [90, -43],
+    [85, -52],
+    [78, -55],
+  ],
+  [
+    [-18, -12],
+    [-18, -53],
+    [-16, -60],
+    [-9, -65],
+    [0, -66],
+    [21, -66],
+    [48, -66],
+    [58, -64],
+    [68, -58],
+    [78, -55],
+    [93, -56],
+    [108, -59],
+    [126, -63],
+    [137, -65],
+    [150, -65],
+    [165, -65],
+  ],
+  [
+    [31, 0],
+    [36, -9],
+    [34, -19],
+    [32, -28],
+    [35, -35],
+    [46, -39],
+    [56, -39],
+    [64, -33],
+    [71, -26],
+    [79, -25],
+    [89, -30],
+    [100, -31],
+    [105, -26],
+  ],
+  [
+    [66, -31],
+    [70, -18],
+    [82, -8],
+    [96, -4],
+    [108, -4],
+    [123, -4],
+    [135, -6],
+    [141, -13],
+    [151, -17],
+    [158, -23],
+    [156, -29],
+    [149, -31],
+    [147, -35],
+    [142, -41],
+    [144, -51],
+    [145, -60],
+    [146, -65],
+    [150, -65],
+  ],
+  [
+    [132, -5],
+    [126, -15],
+    [126, -27],
+    [132, -30],
+    [143, -31],
+    [147, -35],
+  ],
+  [
+    [85, -52],
+    [96, -50],
+    [102, -47],
+    [103, -42],
+    [103, -32],
+  ],
+]
+export const plots: {
+  style: 'city' | 'depot' | 'diner' | 'gas' | 'works' | 'garage'
+  rect: Rect
+  h: number
+}[] = [
+  { style: 'depot', rect: [22, 37, 10, 18], h: 5.7 },
+  { style: 'garage', rect: [23, 29, -16, -10], h: 4.3 },
+  { style: 'city', rect: [72, 81, -40, -32], h: 7.6 },
+  { style: 'city', rect: [94, 100, -45, -35], h: 10.3 },
+  { style: 'city', rect: [84, 91, -19, -12], h: 8.3 },
+  { style: 'city', rect: [95, 103, -25, -14], h: 8.8 },
+  { style: 'city', rect: [71, 79, -51, -45], h: 5.9 },
+  { style: 'city', rect: [56, 63, -29, -22], h: 6.7 },
+  { style: 'city', rect: [58, 66, -50, -44], h: 5.7 },
+  { style: 'city', rect: [83, 87, -42, -35], h: 5.2 },
+  { style: 'garage', rect: [74, 80, 5, 10], h: 4.7 },
+  { style: 'garage', rect: [6, 16, -7, -3], h: 4.1 },
+  { style: 'works', rect: [156, 166, -10, -2], h: 6.4 },
+  { style: 'diner', rect: [-1, 15, -82, -73], h: 4.5 },
+  { style: 'gas', rect: [25, 37, -82, -77], h: 4.8 },
+  { style: 'works', rect: [131, 149, 2, 16], h: 13.6 },
+  { style: 'works', rect: [112, 121, 5, 13], h: 7.4 },
+  { style: 'garage', rect: [157, 171, -54, -46], h: 5.2 },
+]
+export const ridges: Rect[] = [
+  [-34, -22, -55, -9],
+  [-14, 20, -55, -9],
+  [20, 25, -55, -18],
+  [25, 30, -21, -18],
+  [38, 48, -21, -18],
+  [25, 48, -55, -52],
+  [46, 50, -62, -54],
+  [46, 50, -88, -70],
+  [50, 62, -88, -75],
+  [62, 84, -88, -69],
+  [84, 106, -88, -66],
+  [106, 110, -88, -63],
+  [106, 110, -55, -8],
+  [106, 110, 0, 22],
+  [110, 121, -37, -33],
+  [121, 143, -37, -33],
+  [151, 180, -37, -33],
+  [-34, -25, -88, -55],
+  [-25, -8, -88, -75],
+  [69, 95, 11, 22],
+  [95, 106, 14, 22],
+  [155, 180, 4, 22],
+  [170, 180, -22, 4],
+  [167, 180, -33, -22],
+  [-34, -24, -9, 22],
+  [-24, 9, 10, 22],
+  [9, 20, 14, 22],
+]
+export const river: Rect[] = [
+  [48, 69, 4, 22],
+  [48, 69, -17, -4],
+  [48, 61, -22, -17],
+  [48, 55, -32, -22],
+]
+export const fieldBeds: Rect[] = [
+  [131, 139, -31, -17],
+  [140, 146, -30, -20],
+  [147, 151, -27, -22],
+  [153, 164, -43, -39],
+]
+export const wrecks: XY[] = [
+  [17, 7],
+  [42, -12],
+  [4, -61],
+  [20, -75],
+  [62, -58],
+  [81, 1],
+  [68, -41],
+  [93, -8],
+  [81, -44],
+  [116, -9],
+  [125, -54],
+  [171, -62],
+]
+export const tanks: Rect[] = [
+  [113, 117, -19, -15],
+  [118, 122, -19, -15],
+  [111, 115, -27, -23],
+  [117, 121, -27, -23],
+]
+export const pumps: Rect[] = [
+  [24.5, 26.5, -72.6, -71.7],
+  [33.5, 35.5, -72.6, -71.7],
+]
+export const farmOffset: XY = [27, -65]
+export const barnWalls: Rect[] = [
+  [148, 162, -72.16, -71.45],
+  [148, 162, -58.55, -57.84],
+  ...[147.72, 161.55].flatMap(
+    (x) =>
+      [
+        [x, x + 0.73, -72, -68],
+        [x, x + 0.73, -62, -58],
+      ] as Rect[],
+  ),
+]
+export const barnCargo: Rect[] = [
+  ...[-71.55, -58.93].flatMap((z) =>
+    Array.from({ length: 8 }, (_, i): Rect => [148 + i * 1.79, 148.92 + i * 1.79, z, z + 0.5]),
+  ),
+  [137, 140.14, -60, -57.04],
+  [133, 139.28, -48, -45.04],
+  [162, 166.71, -80, -77.04],
+]
+export const servicePoles: XY[] = [
+  [28, 7],
+  [28, -7],
+  [6, 7],
+  [-7, 6],
+  [-11, -70],
+  [16, -71],
+  [39, -70],
+  [55, -71],
+  [66, -63],
+  [85, -61],
+  [100, -63],
+  [116, -65],
+  [129, -68],
+  [138, -71],
+  [161, -51],
+]
+export const staticWalls: Solid[] = [
+  ...plots.map((o) => solid(o.rect, o.h)),
+  ...wrecks.map(([x, z]) => solid([x - 1.08, x + 1.08, z - 2.06, z + 2.06], 1.54)),
+  ...ridges.map((r) => solid(r, 5.2)),
+  ...river.map((r) => solid(r, 1.1)),
+  ...barnWalls.map((r) => solid(r, 6.2)),
+  ...barnCargo.map((r) => solid(r, 1.44)),
+  ...tanks.map((r) => solid(r, 5.2)),
+  ...pumps.map((r) => solid(r, 2.1)),
+  ...servicePoles.map(([x, z]) => solid([x - 0.14, x + 0.14, z - 0.14, z + 0.14], 8)),
+  solid([46.78, 49.12, -18, -4], 8),
+  solid([46.78, 49.12, 4, 22], 8),
+  solid([37, 45, 5, 7.7], 3.2),
+  solid([38.92, 41.08, -5.06, -0.93], 1.54),
+  solid([35.33, 36.67, 1.68, 3.02], 2.42),
+  solid([71.33, 72.67, 3.13, 4.47], 2.42),
+  solid([141, 144, -74, -71], 11),
+  solid([151, 156, -51, -46], 11),
+  solid([146, 159, -88, -81], 5.5),
+  ...[
+    [-35, -34, -89, 23],
+    [180, 181, -89, 23],
+    [-34, 180, 22, 23],
+    [-34, 180, -89, -88],
+  ].map((r) => solid(r as Rect, 4)),
+]
+const layouts = new Map<number, Solid[]>()
+export function valleyWalls(mask: number) {
+  let list = layouts.get(mask)
+  if (!list) {
+    list = [...staticWalls, ...doors.filter((d) => !(mask & d.bit))]
+    layouts.set(mask, list)
+  }
+  return list
+}
+export function district(x: number, worldZ: number) {
+  const z = worldZ - platform
+  if (x > 108) return z < -35 ? 'WINDHOF' : z < -13 && x > 127 ? 'MAISFELD' : 'KRAFTWERK'
+  if (x < 48 && z < -54) return x < 19 ? 'DINER' : 'TANKSTELLE'
+  if (x < -14 && z < -9) return 'WALDTUNNEL'
+  if (x < 48 && z > -19) return 'BUSDEPOT'
+  if (x < 69 && Math.abs(z) < 4.1) return 'HOLZBRÜCKE'
+  return x < 67 ? 'UFERSTRASSE' : 'ASCHENSTADT'
+}

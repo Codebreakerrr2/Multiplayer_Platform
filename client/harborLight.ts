@@ -280,3 +280,43 @@ void main() {
   c+=highLight*glow*smoothstep(16.,62.,dist)*.053;
   gl_FragColor=vec4(c,1.);
 }`
+
+export const valleyFloor = `
+${magicLight}
+${actorShadow}
+uniform sampler2D paving;
+void main(){
+ vec2 p=pos.xz+vec2(0.,60.);
+ float dist=length(pos-eye);
+ float rural=smoothstep(82.,113.,p.x);
+ float grain=noise2(p*7.);
+ float rock=noise2(p*21.)*.18+noise2(p*3.7)*.4+noise2(p*.83)*.42;
+ float puddle=noise2(p*.75)+.26*grain;
+ float glint=smoothstep(.71,.79,puddle)*noise2(p*vec2(7.,2.)+t*.08);
+ vec2 uv=(p+vec2(34.,88.))/vec2(214.,110.);
+ vec3 stone=texture2D(paving,uv).rgb;
+ float lake=step(stone.r*2.15,stone.b);
+ stone*=mix(vec3(.86,.78,.76),vec3(.62,.67,.85),rural)*(.35+rock*.98+.21*hash(floor(p*121.)));
+ stone+=vec3(.12,.104,.081)*glint+vec3(.025,.025,.04)*grain;
+ stone+=vec3(.024,.29,.45)*exp(-abs(p.x-45.)*.36-abs(p.y)*.25)*(.4+glint+grain);
+ stone+=vec3(.065,.19,.23)*lake*noise2(p*vec2(1.3,7.)+t*.27);
+ if(lake<.5){
+      float erode=abs(noise2(p*.34+rock*.28)+.12*noise2(p*1.58)-.566);
+      float band=min(abs(p.y-1.66*sin(p.x*.47)-.39*puddle+.81),min(abs(p.y+31.-2.*sin(p.x*.45)),abs(p.y+65.+1.9*sin(p.x*.31))));
+      float reach=(1.-smoothstep(98.,108.,p.x))*(1.-step(48.,p.x)*step(p.x,69.)*step(-21.,p.y))*smoothstep(-10.,4.,p.x);
+      float zone=(1.-smoothstep(.35,4.,band)) * reach;
+      float hot=exp(-erode*18.)*zone*(.83+.17*sin(t*2.85+p.x+rock));
+      float seam=1.-smoothstep(.012,.036+fwidth(p.x)*.11,erode);
+      stone*=1.-.77*zone*smoothstep(.15,.55,rock);
+      stone+=vec3(1.,.182,.018)*hot*1.23+vec3(1.,.47,.06)*seam*zone*(.5+rock);
+      stone+=vec3(.38,.063,.01)*zone*(.48+glint);
+
+ }
+ stone*=1.-.61*step(-22.,p.x)*step(p.x,-14.)*step(-55.,p.y)*step(p.y,-9.);
+ stone*=1.-.48*step(148.,p.x)*step(p.x,162.)*step(abs(p.y+65.),7.);
+ stone+=magic(pos.xz)*(.42+glint*.56);
+ stone*=1.-contactShadow(pos);
+ vec3 mist=mix(mix(fogColor,vec3(.58,.235,.127),.69*smoothstep(20.,57.,eye.x)),vec3(.235,.267,.364),smoothstep(78.,111.,eye.x));
+ float haze=.29*smoothstep(10.,49.,dist)+.68*smoothstep(30.,95.,dist);
+ gl_FragColor=vec4(mix(stone,mist,min(.98,haze)),1.);
+}`

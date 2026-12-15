@@ -114,7 +114,8 @@ function lobby(s: Snapshot) {
     el('record').textContent =
       (me.wallet?.earned ?? 0) +
       ' Flutmarken verdient   ·   ' +
-      (s.run.opened ? 'Altstadt offen' : 'Aschenhof')
+      Object.keys(s.run.unlocked ?? {}).length +
+      ' / 7 Tore offen'
   } else if (playing && ended) {
     // A win outranks any defeat, then compare eliminations at equal survival time.
     const seconds = Math.floor((60 * HZ - s.left) / HZ)

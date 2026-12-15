@@ -1,3 +1,4 @@
+import { platform } from '../shared/valley'
 import { EYE_HEIGHT } from '../shared/camera'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -493,7 +494,7 @@ async function checkSurvivalDuo() {
       if (p.x < 54)
         send(i, {
           forward: 1,
-          right: p.z < -0.45 ? -0.45 : 0,
+          right: p.z < platform - 0.45 ? -0.45 : 0,
           sprint: true,
           buy: i === payer && p.x > 44 && !s.run!.opened ? 'gate' : undefined,
         })
@@ -501,7 +502,7 @@ async function checkSurvivalDuo() {
     await sleep(34)
   }
   const crossed = latest()
-  await until('Gemeinsamer Torzustand im Altmarkt', () => b.frames.has(crossed.tick))
+  await until('Gemeinsamer Torzustand auf der Holzbrücke', () => b.frames.has(crossed.tick))
   assert.deepEqual(crossed, b.frames.get(crossed.tick))
   assert.ok(crossed.run!.opened)
   for (const [i, p] of crossed.players.entries()) {

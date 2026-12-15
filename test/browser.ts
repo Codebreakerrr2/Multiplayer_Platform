@@ -197,7 +197,10 @@ try {
     assert.match(await page.innerText('#balance'), /^0 FLUTMARKEN/)
     assert.match(await page.innerText('#route'), /950/)
   }
-  // The host looks along the gate road. The guest starts behind a tomb.
+  await a.keyboard.press('m')
+  await a.waitForSelector('#valleyMap', { state: 'visible', timeout: 3000 })
+  await a.keyboard.press('m')
+  await a.waitForSelector('#valleyMap', { state: 'hidden', timeout: 3000 })
   await a.keyboard.press('e')
   await cooldown(a, 'cut')
   await b.keyboard.press('q')

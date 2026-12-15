@@ -1,3 +1,4 @@
+import { inValley, valleyWalls, allOpen, bounds, platform } from './valley'
 import { gateX, type Wallet, type Run, type Offer } from './survival'
 // Fixed server steps. Distances are in metres, all timers are in ticks.
 export const HZ = 30
@@ -32,7 +33,7 @@ export const SLASHES = {
 } as const
 export type Strike = keyof typeof SLASHES
 export type Power = keyof typeof POWERS
-export type Point = { x: number; z: number }
+export type Point = { x: number; z: number; passages?: number }
 export interface Position extends Point {
   y: number
 }
@@ -206,7 +207,18 @@ export type GameEvent = Position &
   )
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 
+export function obstacles(p: Point) {
+  return inValley(p.z) ? valleyWalls(p.passages ?? allOpen) : BLOCKS
+}
 export function walkable(p: Point, padding = BODY) {
+  if (inValley(p.z))
+    return (
+      p.x >= bounds.west + padding &&
+      p.x <= bounds.east - padding &&
+      p.z >= platform + bounds.south + padding &&
+      p.z <= platform + bounds.north - padding &&
+      !obstacles(p).some((b) => Math.abs(p.x - b.x) < b.hx + padding && Math.abs(p.z - b.z) < b.hz + padding)
+    )
   return (
     p.x >= WEST + padding &&
     p.x <= HALF_X - padding &&
@@ -225,7 +237,7 @@ export function clear(a: Point, b: Point, padding = 0) {
     maxX = Math.max(a.x, b.x) + padding
   const minZ = Math.min(a.z, b.z) - padding,
     maxZ = Math.max(a.z, b.z) + padding
-  for (const box of BLOCKS) {
+  for (const box of obstacles(a.passages === undefined && b.passages !== undefined ? b : a)) {
     if (box.x + box.hx < minX || box.x - box.hx > maxX || box.z + box.hz < minZ || box.z - box.hz > maxZ)
       continue
     const cross = (box.x - a.x) * dz - (box.z - a.z) * dx
@@ -241,13 +253,14 @@ export function direction(i: Input) {
 export function stride(p: Point, yaw: number, length: number) {
   const x = p.x + Math.sin(yaw) * length
   const z = p.z + Math.cos(yaw) * length
-  if (walkable({ x, z: p.z })) p.x = x
-  if (walkable({ x: p.x, z })) p.z = z
+  if (walkable({ x, z: p.z, passages: p.passages })) p.x = x
+  if (walkable({ x: p.x, z, passages: p.passages })) p.z = z
 }
 
 // Walking up the short ends is continuous. The long sides are vertical
 // ledges: a jump must clear them, even if a dash crosses an edge mid-step.
 function canStep(p: Motion, x: number, z: number) {
+  if (inValley(p.z)) return walkable({ x, z, passages: p.passages })
   if (p.gateLocked && x > gateX - BODY - 0.18) return false
   if (!walkable({ x, z })) return false
   const support = groundAt(x, z)
@@ -331,7 +344,7 @@ export function aimPoint(p: Point & { gateLocked?: boolean }, yaw: number, range
   for (let i = 1; i <= Math.round(range * 10); i++) {
     const next = { x: p.x + (dx * i) / 10, z: p.z + (dz * i) / 10 }
     if (
-      (p.gateLocked && next.x > gateX - padding - 0.18) ||
+      (!inValley(p.z) && p.gateLocked && next.x > gateX - padding - 0.18) ||
       !walkable(next, padding) ||
       !clear(p, next, padding - 0.001)
     )

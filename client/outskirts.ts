@@ -37,7 +37,7 @@ const letters: Record<string, string> = {
   '7': '004016',
   W: '0006133640',
 }
-function sign(g: Scenery, text: string, x: number, y: number, z: number, size: number, color: number) {
+export function sign(g: Scenery, text: string, x: number, y: number, z: number, size: number, color: number) {
   for (let i = 0; i < text.length; i++)
     for (const stroke of letters[text[i]]?.split(' ') ?? []) {
       const at = (k: number): P => [
@@ -48,7 +48,7 @@ function sign(g: Scenery, text: string, x: number, y: number, z: number, size: n
       for (let j = 2; j < stroke.length; j += 2) g.beam(at(j - 2), at(j), size * 0.105, color)
     }
 }
-function wire(g: Scenery, a: P, b: P, dip: number, w = 0.04) {
+export function wire(g: Scenery, a: P, b: P, dip: number, w = 0.04) {
   const point = (t: number): P => [
     a[0] + (b[0] - a[0]) * t,
     a[1] + (b[1] - a[1]) * t - 4 * t * (1 - t) * dip,
@@ -56,7 +56,7 @@ function wire(g: Scenery, a: P, b: P, dip: number, w = 0.04) {
   ]
   for (let i = 0; i < 12; i++) g.beam(point(i / 12), point((i + 1) / 12), w, dark)
 }
-function light(g: Scenery, h: Halos, x: number, y: number, z: number) {
+export function light(g: Scenery, h: Halos, x: number, y: number, z: number) {
   g.taper(x, y, z, 0.23, 0.26, 0.1, iron, 10)
   g.taper(x, y - 0.14, z, 0.14, 0.12, 0.17, glow, 10)
   h.add(x, y - 0.11, z)
@@ -101,7 +101,7 @@ function coach(g: Scenery) {
   g.box(36.89, 0.71, z, 0.28, 0.21, 2.76, iron)
   for (let i = 0; i < 6; i++) g.box(36.94, 0.97 + i * 0.077, z, 0.14, 0.052, 1.18, dark)
 }
-function wreck(g: Scenery) {
+export function wreck(g: Scenery) {
   // Bent hood, sloping windscreen and the missing passenger door.
   const body = 0x79432b
   g.box(40, 0.59, -3, 1.92, 0.52, 3.98, body)
@@ -290,7 +290,7 @@ export function townFront(
     halos.add(x - hx - 1, 4.65, z, 'cyan')
   }
 }
-function roof(
+export function roof(
   g: Scenery,
   x: number,
   end: number,
@@ -309,7 +309,7 @@ function roof(
   }
   g.beam([x, peak, z], [end, peak, z], 0.24, rim)
 }
-function crossings(sector: Batch, halos: Halos) {
+export function coveredBridge(sector: Batch, halos: Halos) {
   const { west: l, east: r, tunnel: t, bridge: z, half: k } = crossing
   const g = sector(95, z)
   roof(g, l - 0.79, r + 0.79, z, k + 0.68, 5.75, 8.48, 0x552f29)
@@ -334,13 +334,14 @@ function crossings(sector: Batch, halos: Halos) {
     g.box(87.16 + i * 0.354, 0.008, z, 0.342, 0.024, 8.12, i % 3 ? 0x51413a : 0x604a3b)
   g.box(l - 0.32, 6.52, z, 0.23, 1.07, 5.83, iron)
   sign(g, 'NORDSTEG', l - 0.52, 6.49, z, 0.55, glow)
-  const q = sector(95, t)
+}
+export function tunnelVault(q: Scenery, halos: Halos) {
+  const { west: l, east: r, tunnel: t } = crossing
   for (const s of [-1, 1]) {
     q.box(95.5, 2.7, t + 4.4 * s, 17, 5.4, 0.8, 0x403e40)
     for (const y of [0.25, 0.47, 1.37, 3.32])
       q.box(95.5, y, t + 4.02 * s, 17, 0.084, 0.2, y === 1.37 ? brass : iron)
   }
-  q.box(95.5, 4.38, -22.2, 17, 8.76, 11.6, 0x393336)
   for (let j = 0; j < 20; j++) {
     const at = (x: number, i: number, v: number): P => [
       x,
@@ -371,6 +372,14 @@ function crossings(sector: Batch, halos: Halos) {
       halos.add(x, 2.78, u)
     }
   }
+}
+function crossings(sector: Batch, halos: Halos) {
+  const { west: l, east: r, tunnel: t, bridge: z } = crossing
+  coveredBridge(sector, halos)
+  const g = sector(95, z),
+    q = sector(95, t)
+  tunnelVault(q, halos)
+  q.box(95.5, 4.38, -22.2, 17, 8.76, 11.6, 0x393336)
   for (const [a, b] of [
     [-7.62, 8],
     [16, 28],
@@ -386,7 +395,7 @@ function crossings(sector: Batch, halos: Halos) {
     q.taper(x, 0, z, 2 + rand(i + 71) * 6, 1.23, 0.7, 0x494447, 6)
   }
 }
-function barn(sector: Batch, h: Halos) {
+export function barn(sector: Batch, h: Halos) {
   const { west: l, east: r, half: k, door: v } = farm
   const g = sector(l, 0)
   const red = 0x822f23,
@@ -514,7 +523,7 @@ function barn(sector: Batch, h: Halos) {
       }
   }
 }
-function pine(g: Scenery, x: number, z: number, h: number, n: number) {
+export function pine(g: Scenery, x: number, z: number, h: number, n: number) {
   g.taper(x, -0.3, z, h * 0.81, h * 0.022, 0.06, 0x31282a, 6)
   for (let j = 0; j < 7; j++) {
     const y = h * (0.14 + 0.111 * j),

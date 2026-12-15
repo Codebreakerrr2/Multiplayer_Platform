@@ -73,6 +73,14 @@ export function marketWard(scene: Scene, paint: ShaderMaterial, sector: Batch, h
       }
     for (const t of [-1, 0, 1]) m.box(x + t, 1.34, z, 0.86, 0.46, 1.13, 0x91663f)
   }
+  return (run: Run | undefined, tick: number) => {
+    const t = run ? (run.opened ? Math.max(0, Math.min(1, (tick - run.opened) / openingTicks)) : 0) : 1
+    door.position.y = 8 * t * t * (3 - 2 * t)
+    door.setEnabled(t < 1)
+  }
+}
+
+export function stations(sector: Batch, halos: Halos) {
   for (const item of [offers.shotgun, offers.heart]) {
     const { x, z } = item,
       m = sector(x, z),
@@ -102,10 +110,5 @@ export function marketWard(scene: Scene, paint: ShaderMaterial, sector: Batch, h
       m.box(x, 2.74, z, 0.15, 0.115, 0.81, bronze)
     }
     halos.add(x, 2.75, z, heart)
-  }
-  return (run: Run | undefined, tick: number) => {
-    const t = run ? (run.opened ? Math.max(0, Math.min(1, (tick - run.opened) / openingTicks)) : 0) : 1
-    door.position.y = 8 * t * t * (3 - 2 * t)
-    door.setEnabled(t < 1)
   }
 }

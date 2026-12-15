@@ -38,6 +38,7 @@ export class Prediction {
     const { x, y, z, vx, vy, vz, dashLeft, dashCooldown, dashYaw, jumpBuffer, coyote, grounded } = player
     this.position = {
       gateLocked: player.gateLocked,
+      passages: player.passages,
       x,
       y,
       z,

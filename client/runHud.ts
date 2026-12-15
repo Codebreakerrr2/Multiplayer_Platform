@@ -1,12 +1,15 @@
+import { valleyMap, closeMap } from './valleyMap'
+import { district, doors } from '../shared/valley'
 import { distance, HZ, type Player, type Snapshot } from '../shared/game'
-import { gateX, offers, nearby, available, waves, type Offer } from '../shared/survival'
+import { atGate, offers, nearby, available, waves, type Offer } from '../shared/survival'
 
 export function runHud(s: Snapshot, p: Player) {
   const hud = document.getElementById('runHud')!
   const run = s.run,
     w = p.wallet
   hud.hidden = !run || !w || !p.hp
-  if (!run || !w || !p.hp) return
+  if (!run || !w || !p.hp) return closeMap()
+  valleyMap(s, p)
   const balance = document.getElementById('balance')!,
     route = document.getElementById('route')!,
     offer = document.getElementById('offer')!
@@ -27,7 +30,8 @@ export function runHud(s: Snapshot, p: Player) {
     if (!available(run!, p, id)) return o.name + '  ✓'
     return '[' + key + ']  ' + o.name + '   ' + o.price.toLocaleString('de-DE') + ' ◆'
   }
-  if (nearby(p, 'gate') && !run.opened) prompt = label('gate', 'G') + '   ·   Öffnet für alle'
+  const gate = atGate(p)
+  if (gate && !run.unlocked?.[gate.id]) prompt = label(gate.id, 'G') + '   ·   Öffnet für alle'
   else if (nearby(p, 'heart') && run.opened && !w.heart)
     prompt = label('heart', 'G') + '   ·   150 LP & Heilung'
   else if (nearby(p, 'shotgun')) prompt = label('shotgun', 'G') + '     /     ' + label('rifle', 'B')
@@ -44,29 +48,24 @@ export function runHud(s: Snapshot, p: Player) {
       ' m'
     )
   }
+  const nearest = doors
+    .filter((g) => !run.unlocked?.[g.id])
+    .sort((a, b) => distance(a, p) - distance(b, p))[0]
   const info = [
-    p.x > 104
-      ? 'WINDHOF'
-      : p.x > 87
-        ? p.z > 0
-          ? 'NORDSTEG'
-          : 'STOLLEN 07'
-        : p.x > gateX
-          ? 'ALTMARKT'
-          : 'ASCHENHOF',
-    !run.opened
-      ? bearing('gate') + '  ·  ' + offers.gate.price.toLocaleString('de-DE') + ' ◆'
-      : p.gateLocked
-        ? 'Tor öffnet …'
-        : w.heart
-          ? '♥  Titanherz  ·  150 LP'
-          : bearing('heart') + '  ·  ' + offers.heart.price.toLocaleString('de-DE') + ' ◆',
-    w.gun === 'pistol'
-      ? bearing('shotgun').replace('Schrotflinte', 'Waffenstand') +
-        '  ·  ab ' +
-        offers.shotgun.price.toLocaleString('de-DE') +
-        ' ◆'
-      : '',
+    district(p.x, p.z) + '   [M] Karte',
+    gate && run.unlocked?.[gate.id] && !(p.passages! & gate.bit)
+      ? 'Tor öffnet ...'
+      : nearest
+        ? bearing(nearest.id) + '  ·  ' + nearest.price.toLocaleString('de-DE') + ' ◆'
+        : 'Alle Tore offen',
+    !w.heart && distance(p, offers.heart) < 30
+      ? bearing('heart') + '  ·  1.200 ◆'
+      : w.gun === 'pistol'
+        ? bearing('shotgun').replace('Schrotflinte', 'Waffenstand') +
+          '  ·  ab ' +
+          offers.shotgun.price.toLocaleString('de-DE') +
+          ' ◆'
+        : '',
   ]
     .filter(Boolean)
     .join('\n')

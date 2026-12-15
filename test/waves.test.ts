@@ -134,6 +134,8 @@ test('Duo pays once, collision lasts through opening, Titanherz is personal', ()
     sim.step()
   }
   assert.ok(s.players.every((p) => p.x > 55))
+  a.x = offers.heart.x
+  a.z = offers.heart.z + 2
   a.hp = 35
   const money = a.wallet!.marks
   send(sim, { buy: 'heart' })
@@ -163,9 +165,10 @@ test('An enemy pursues a player into the market after unlocking', () => {
     s = sim.state,
     p = s.players[0]
   s.enemies = s.enemies.slice(0, 1)
-  Object.assign(s.enemies[0], { x: 42, z: 0 })
-  Object.assign(p, { x: 58, z: 0, gateLocked: false })
+  Object.assign(s.enemies[0], { x: 42, z: offers.gate.z, passages: 1 })
+  Object.assign(p, { x: 58, z: offers.gate.z, passages: 1, gateLocked: false })
   s.run!.opened = 1
+  s.run!.unlocked = { gate: 1 }
   advance(sim, 135)
   assert.ok(s.enemies[0].x > 48)
 })

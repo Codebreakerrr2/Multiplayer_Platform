@@ -1,4 +1,5 @@
-import { nearby, available, offers } from '../shared/survival'
+import { closeMap } from './valleyMap'
+import { atGate, nearby, available, offers } from '../shared/survival'
 import { crewStyle } from './crewStyle'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { Scene } from '@babylonjs/core/scene'
@@ -176,7 +177,10 @@ export async function makeGame(send: (input: Input) => void) {
   camera.minZ = 0.04
   camera.maxZ = 190
   camera.fov = 1.02
-  const environment = buildWorld(scene)
+  const environment = buildWorld(
+    scene,
+    !['classic', 'horde', 'boss'].some((key) => new URLSearchParams(location.search).get(key) === '1'),
+  )
   const effects = createEffects(scene)
   const local = avatar(scene, false, effects),
     other = avatar(scene, true, effects)
@@ -235,6 +239,7 @@ export async function makeGame(send: (input: Input) => void) {
   el('focus').onclick = () => void controls.capture()
 
   function stop() {
+    closeMap()
     running = false
     window.clearInterval(timer)
     engine.stopRenderLoop()
@@ -259,7 +264,7 @@ export async function makeGame(send: (input: Input) => void) {
     me = state.players.find((p) => p.id === id)!
     if (previous?.run && s.run) {
       const prior = previous.players.find((p) => p.id === id)?.wallet
-      if (!previous.run.opened && s.run.opened) {
+      if (Object.keys(previous.run.unlocked ?? {}).length < Object.keys(s.run.unlocked ?? {}).length) {
         sound('unlockGate')
       }
       if (s.run.nextWave && !previous.run.nextWave) sound('won')
@@ -505,7 +510,8 @@ export async function makeGame(send: (input: Input) => void) {
     const input = controls.read(state.round, ++seq)
     if (me.wallet && input.equip === 'pistol') input.equip = me.wallet.gun
     if (input.buy === 'shotgun' && state.run) {
-      if (nearby(me, 'gate')) input.buy = 'gate'
+      const gate = atGate(me)
+      if (gate) input.buy = gate.id
       else if (nearby(me, 'heart')) input.buy = 'heart'
     }
     if (

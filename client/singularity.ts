@@ -6,8 +6,9 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import type { Field } from './lens'
 import type { Scene } from '@babylonjs/core/scene'
-import { RADIUS, type Point } from '../shared/game'
-import { BLOCKS, HALF_X, HALF_Z } from '../shared/level'
+import { inValley } from '../shared/valley'
+import { obstacles, RADIUS, type Point } from '../shared/game'
+import { HALF_X, HALF_Z } from '../shared/level'
 import type { Trails } from './ribbons'
 
 const tau = Math.PI * 2
@@ -24,8 +25,10 @@ const circle = Array.from({ length: count }, (_, i) => {
 /** Clip a projected ring against the same walls as the simulation. One slab
  * intersection per wall and ray replaces repeated walkability/vision tests. */
 function reach(x: number, z: number, invX: number, invZ: number) {
-  let r = Math.min(RADIUS, (Math.sign(invX) * HALF_X - x) * invX, (Math.sign(invZ) * HALF_Z - z) * invZ)
-  for (const b of BLOCKS) {
+  let r = inValley(z)
+    ? RADIUS
+    : Math.min(RADIUS, (Math.sign(invX) * HALF_X - x) * invX, (Math.sign(invZ) * HALF_Z - z) * invZ)
+  for (const b of obstacles({ x, z })) {
     const tx = (b.x - x) * invX,
       rx = Math.abs(b.hx * invX)
     if (tx - rx > r || tx + rx < 0) continue

@@ -150,6 +150,23 @@ test('Server removal leaves a full-size, falling visual body only for the clip d
   engine.dispose()
 })
 
+test('A hit arriving ahead of the spawn snapshot still makes the new actor recoil', (t) => {
+  const engine = new NullEngine()
+  const scene = new Scene(engine)
+  t.after(() => engine.dispose())
+  const actors = crowd(scene)
+  const before = new Simulation(true).state
+  const born = { ...before, tick: 2, enemies: [enemy] }
+  const eye = { x: 6, z: 0 }
+  actors.hit({ ...hit, yaw: -Math.PI / 2 })
+  // Events arrive ahead of the delayed render playhead.
+  actors.update(0, 1 / HZ, before, born, 0.5, eye, eye)
+  actors.update(1 / HZ, 1 / HZ, born, born, 0, eye, eye)
+  actors.update(2 / HZ, 1 / HZ, born, born, 0, eye, eye)
+  const body = scene.meshes.find((m) => m.name === 'driver' && m.isEnabled())!
+  assert.ok(body.position.x < -0.01, 'the first visible pose recoils in the hit direction')
+})
+
 test('Two renderers follow three real Katana hits from a two-player simulation at different frame rates', () => {
   const sim = new Simulation()
   for (const id of ['a', 'b']) {

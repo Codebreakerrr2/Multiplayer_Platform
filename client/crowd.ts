@@ -11,7 +11,7 @@ type Body = ReturnType<typeof createActor> & { death?: CrewHit; age: number; pos
 // delayed render timeline, without letting that body participate in gameplay.
 export function crowd(scene: Scene) {
   const bodies = new Map<number, Body>()
-  const impacts = new Map<number, CrewHit>()
+  const impacts = new Map<number, { hit: CrewHit; remaining: number }>()
   function react(body: Body, hit: CrewHit) {
     body.react(hit)
     if (hit.kill) body.death = hit
@@ -21,7 +21,7 @@ export function crowd(scene: Scene) {
     hit(e: CrewHit) {
       const body = bodies.get(e.enemy)
       if (body) react(body, e)
-      else impacts.set(e.enemy, e)
+      else impacts.set(e.enemy, { hit: e, remaining: 0.5 })
     },
     reset() {
       for (const body of bodies.values()) body.dispose()
@@ -39,8 +39,11 @@ export function crowd(scene: Scene) {
         if (!actor) {
           actor = { ...createActor(scene, enemy.kind, enemy.id), age: 0, pose }
           bodies.set(enemy.id, actor)
-          const hit = impacts.get(enemy.id)
-          if (hit) react(actor, hit)
+          const pending = impacts.get(enemy.id)
+          if (pending) {
+            react(actor, pending.hit)
+            impacts.delete(enemy.id)
+          }
         }
         actor.pose = pose
         actor.root.position.set(pose.x, pose.y, pose.z)
@@ -70,7 +73,12 @@ export function crowd(scene: Scene) {
         body.root.position.set(pose.x, pose.y, pose.z)
         body.update(pose, tick, dt, visibility(pose, hero, camera), false, hit, body.age)
       }
-      impacts.clear()
+      // The hit can arrive before the first snapshot showing this actor.
+      // Bound the lifetime in case it spawned and died between snapshots.
+      for (const [id, pending] of impacts) {
+        pending.remaining -= dt
+        if (pending.remaining <= 0) impacts.delete(id)
+      }
     },
   }
 }

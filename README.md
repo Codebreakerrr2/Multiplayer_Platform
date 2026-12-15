@@ -1,46 +1,53 @@
-# Himmelsflut
+# Himmelsflut · Anleger 7
 
-**Anleger 7 · Online-Koop für zwei Personen im PC-Browser**
+**60 Sekunden gegen die Flut.** Spiele allein oder zu zweit im PC-Browser. Über dem Hafen hängt ein zweites Meer. Zwischen Kiosk, Sperren und Reling verfolgen dich ertrunkene Hafenarbeiter und schnelle Springer. Überlebe drei zunehmend dichte Angriffswellen und übertriff deinen letzten Versuch.
 
-Über Luvhafen hängt das Meer kopfüber am Himmel. Verteidigt gemeinsam den Anleger gegen eine Welle von 18 Treibern. Beide haben den Impulsgeber Takt und die Gravitationskraft Tiefpunkt. Ihr könnt den Kiosk umrunden, um der Horde auszuweichen, oder die Gegner im Sog bündeln.
+![Die Heldin bündelt mehrere Gegner mit Tiefpunkt unter dem schwebenden Kutter.](docs/rework/tiefpunkt.jpg)
 
-![Spielansicht mit Tiefpunkt, zwei Treibern und dem Leuchtturm am Kai](docs/anleger-7-spiel.jpg)
+[Spielansicht](docs/rework/anleger.jpg) · [Sog](docs/rework/sog.jpg) · [Stoß](docs/rework/stoss.jpg) · [Raumriss](docs/rework/raumriss.jpg) · [Blick über den Hafen](docs/rework/luvhafen.jpg) · [Testbericht](docs/testbericht.md) · [Quellen und Lizenzen](ASSET_CREDITS.md)
 
 ## Lokal starten
 
-Du brauchst Node.js ab 22.12, npm und einen aktuellen PC-Browser mit WebGL 2, Maus und Tastatur. Getestet mit Node 24 und Chromium. Führe die Befehle im Projektverzeichnis aus.
+Du brauchst Node.js ab 22.12, npm und einen aktuellen Desktop-Browser mit WebGL 2, Maus und Tastatur. Für einen frischen Checkout im Terminal ausführen.
 
 ```sh
+git clone --branch rework/anime-survival https://github.com/Codebreakerrr2/Multiplayer_Platform.git
+cd Multiplayer_Platform
 npm ci
 npm run dev
 ```
 
-Öffne [localhost auf Port 3000](http://localhost:3000). Ein Prozess startet den Colyseus-Server und liefert den Babylon.js-Client über Vite aus. Für einen Kurztest auf einem Rechner eignen sich zwei Browserfenster. Nur das aktive Fenster empfängt die Maus. Bei Änderungen am Server den Prozess neu starten, bei Client-Änderungen die Seite neu laden.
+Im vorhandenen Checkout genügen auf diesem Branch die letzten beiden Befehle. Öffne [localhost auf Port 3000](http://localhost:3000) und wähle **Solo starten**. Vite liefert den Babylon.js-Client aus. Der Colyseus-Server läuft im selben Prozess. Auch Solo benötigt diesen Server. Starte lokal nur einen Entwicklungsserver gleichzeitig, da Vite einen eigenen WebSocket-Port belegt. Nach Serveränderungen den Prozess neu starten.
 
-## Gemeinsam spielen
+## Der erste Versuch
 
-1. Beide öffnen dieselbe Spieladresse. Auf zwei Rechnern muss das eine für beide erreichbare Adresse sein. `localhost` verweist jeweils auf den eigenen Rechner.
-2. Eine Person klickt auf **Raum erstellen** und dann auf **Link kopieren**. Die andere öffnet den Link. Alternativ lässt sich unter **Raum beitreten** der zehnstellige Code eingeben. Im lokalen Netz geht das auch ohne Zwischenablage über die LAN-Adresse des Servers, sofern die Firewall den Zugriff zulässt.
-3. Sobald die Szene geladen ist, klicken beide auf **Bereit machen**. Die Welle beginnt nach der zweiten Bestätigung. Der Raum ist nicht gelistet. Wer den Code kennt, kann einen freien Platz belegen.
-4. Wer ausscheidet, schaut dem Partner zu. Wenn beide fallen oder die Welle geschafft ist, wählen beide **Revanche**. Die nächste Runde startet im selben Raum mit zurückgesetzten Werten.
-5. Bei einem Abbruch endet der Versuch. Die verbleibende Person wartet in der Lobby. Die andere kann mit demselben Link erneut beitreten. Wenn beide gehen, wird der Raum gelöscht.
+Drücke **rechts**, wenn die erste Gruppe auf dich zuläuft. Warte, bis sie sich unmittelbar vor dir sammelt. Drücke **links**, um die Gegner wegzuschleudern. Ziele beim nächsten Stoß auf eine feste Wand, damit der Aufprall zusätzlichen Schaden verursacht. Mit **E** triffst du eine ganze Reihe. Mit **Q** hältst du eine zweite Gruppe fest. Die roten Läufer springen in ihre beim Ausholen gewählte Richtung. Ein seitlicher Dash bringt dich aus ihrer Bahn.
 
-| Eingabe | Aktion |
-| --- | --- |
-| Maus, W A S D | Umsehen und bewegen |
-| Umschalt halten | Sprinten |
-| Linke Maustaste | Takt abfeuern, für mehrere Impulse gedrückt halten |
-| R | Nachladen, auch bei leerer Anzeige |
-| Q halten und loslassen | Zielkreis anzeigen und Tiefpunkt auslösen. Blick zum Boden verkürzt die Reichweite. |
-| Esc | Maus freigeben. Die Online-Partie läuft weiter. Mit **Weiterspielen** zurückkehren. |
+| Eingabe | Aktion | Energie | Wieder bereit nach |
+| --- | --- | ---: | ---: |
+| Maus und WASD | Frei umsehen und relativ zur Kamera laufen | – | – |
+| Umschalt halten | Sprinten | – | – |
+| Leertaste | 4,32 m Dash in Bewegungsrichtung, im Stand nach vorn | 0 | 1,4 s |
+| Linke Maustaste | **Stoß** bis 8 m. Gedrückt halten für weitere Stöße. | 0 | 0,87 s |
+| Rechte Maustaste | **Sog** zieht Gegner aus bis zu 13 m vor dir zusammen. | 12 | 2,5 s |
+| Q | **Tiefpunkt** bis 12 m entfernt. Blick zum Boden setzt den Kern näher. | 38 | 8 s |
+| E | **Raumriss** schneidet eine 3,7 m breite Bahn bis 16 m weit. | 22 | 3,1 s |
+| Esc | Maus lösen, weiterspielen oder verlassen. Der Timer läuft weiter. | – | – |
 
-Falls der Browser die Maus nicht einfangen kann, funktioniert der Blick mit gedrückter rechter Maustaste. Empfindlichkeit und Lautstärke lassen sich in den Optionen ändern.
+Jede Figur startet mit 100 Leben und 100 Energie. Pro Sekunde kommen zehn Energie zurück. Stoß, Sog und Raumriss erstatten drei Punkte pro getroffenem Gegner, maximal zwölf pro Einsatz. Tiefpunkt erfasst drei Sekunden lang bis zu zehn Gegner im Umkreis von 5,5 m. Dann kollabiert er und schleudert sie nach außen. Der Kiosk und beide Sperren blockieren Kräfte und Bewegung. Ein roter Pfeil warnt vor nahen Gegnern außerhalb der Blickrichtung.
 
-**Tiefpunkt** kostet 40 Energie und ist nach 14 Sekunden wieder verfügbar, sofern genug Energie vorhanden ist. Ihr startet mit je 40 von 100. Bestätigte Treffer geben 5 Punkte, höchstens zweimal pro Sekunde. Der Kern lässt sich bis zu 12 Meter entfernt platzieren. Er zieht drei Sekunden lang bis zu acht sichtbare Gegner im Umkreis von fünf Metern an. Hindernisse blockieren den Sog.
+Unter **Optionen** stellst du Lautstärke, Mausempfindlichkeit und 3D-Auflösung ein. Die Automatik begrenzt auf erkannten Software-Renderern die Pixelzahl stärker. Wenn die Mausfreigabe des Browsers blockiert ist, klicke **Weiterspielen** und drehe die Kamera mit gedrücktem Mausrad. Der Browser speichert den besten Solo- und Koop-Versuch getrennt. Zuerst zählt Überlebenszeit, bei Gleichstand die Zahl besiegter Gegner.
+
+## Zu zweit spielen
+
+1. Beide öffnen dieselbe erreichbare Spieladresse. Im lokalen Netz geht das über die LAN-Adresse des Rechners mit dem Server und Port 3000, sofern die Firewall dies zulässt. Auf zwei Rechnern führt `localhost` jeweils zum eigenen Rechner.
+2. Wähle **Koop-Raum erstellen** und **Link kopieren**. Dein Partner öffnet den Link. Alternativ gibt er unter **Raum beitreten** den zehnstelligen Code ein. Der Raum ist ungelistet. Wer den Code kennt, kann den freien Platz belegen.
+3. Sobald die Szene geladen ist, klicken beide **Bereit machen**. Die eigene Figur trägt Orange, der Partner Türkis. Wer ausscheidet, sieht dem anderen zu. Es reicht, wenn eine Person die Minute überlebt.
+4. Bei Sieg oder Niederlage wählen beide **Revanche**. Verlässt jemand die Partie oder verliert die Verbindung, endet der Versuch. Solange eine Person in der Lobby bleibt, funktioniert der bisherige Link für den Wiedereinstieg.
 
 ## Über das Internet bereitstellen
 
-Auf einem erreichbaren Node-Host im Projektverzeichnis ausführen. Für den Build werden auch die Entwicklungsabhängigkeiten benötigt.
+Auf einem für beide erreichbaren Node-Host im Projektverzeichnis ausführen.
 
 ```sh
 npm ci --include=dev
@@ -48,9 +55,7 @@ npm run build
 npm start
 ```
 
-Der Server lauscht auf `0.0.0.0` und dem Port aus `PORT` (Standard 3000). Eine dauerhaft laufende Instanz genügt. Sie liefert `dist/`, die Raumvermittlung und WebSockets über dieselbe Adresse aus. Der Client wählt je nach Adresse WS oder WSS. Reines statisches Hosting reicht dafür nicht.
-
-Ein möglicher Aufbau ist ein Server mit eigener Domain und Caddy als HTTPS-Proxy. Die Domain muss auf den Host zeigen, Port 80 und 443 müssen erreichbar sein. Den Namen im folgenden Caddyfile durch die eigene Domain ersetzen und den internen Spielport auf dem Host belassen.
+Der Server lauscht auf `0.0.0.0` und dem Port aus `PORT` (Standard 3000). Eine dauerhaft laufende Instanz liefert die gebaute Webseite, das Matchmaking und WebSockets an derselben Adresse aus. Statisches Hosting allein reicht dafür nicht. Ein HTTPS-Reverse-Proxy muss alle Pfade einschließlich `/matchmake/` weiterleiten und WebSocket-Upgrades erlauben. Beispiel für Caddy mit eigener Domain und lokalem Spielserver.
 
 ```caddyfile
 spiel.example.org {
@@ -58,29 +63,17 @@ spiel.example.org {
 }
 ```
 
-Bei einem anderen Reverse Proxy alle Pfade einschließlich `/matchmake/` weiterleiten und WebSocket-Upgrades zulassen. Ein Aufruf von `/__healthcheck` sollte `OK` liefern. Beide Spieler öffnen anschließend die HTTPS-Adresse. Wer den Raum auf einer lokalen Adresse erstellt, kopiert auch diese lokale Adresse in den Link. Den Entwicklungsserver nur lokal benutzen.
+Die Domain muss auf den Host zeigen. Für Caddy müssen die öffentlichen Ports 80 und 443 erreichbar sein. Den internen Spielport auf dem Host belassen. `/__healthcheck` sollte `OK` liefern. Beide Spieler öffnen die HTTPS-Adresse, damit auch der Einladungslink auf diesen Host verweist. Der Client verwendet dann WSS.
 
-## Was bereits geprüft wurde
+## Technik und Umfang
 
-| Prüfung | Ergebnis |
-| --- | --- |
-| `npm run build` | TypeScript-Prüfung und Produktionsbuild erfolgreich. Die 3D-Szene wird beim Raumbeitritt nachgeladen. Vite meldet dafür einen großen JavaScript-Block. |
-| `npm test` | 11 Tests bestanden. Unter anderem Kollision, Gegnerwege, Treffer und Tod, Energie, Soggrenzen, ungültige Eingaben, Bewegungsvorhersage, Interpolation, Sieg, Niederlage und Neustart. |
-| `npm run test:online` | Zwei unabhängige Colyseus-Clients bestätigten übereinstimmende Zustände und Treffer, identische Gegner im Sog, Nachladen, Neustart nach beiden Stimmen, Abbruch und Wiederbeitritt. Freie Suche und dritter Beitritt wurden abgewiesen. |
-| `npm run test:browser` | Zwei getrennte Chromium-Prozesse auf demselben Rechner. Ungültiger und gültiger Code, Einladungslink, Abbruch vor dem Start, Tiefpunkt, Abschuss, Nachladen, Niederlage, Revanche und Partnerverlust geprüft. |
-| Lokaler HTTPS-Proxy | Zusätzlicher Durchlauf über WSS mit künstlicher Verzögerung von 50 ms pro Richtung. SDK-Test und Browserablauf erfolgreich. |
+- TypeScript und Colyseus simulieren mit 30 Schritten und senden 15 Zustände pro Sekunde. Eingaben enthalten Bewegung, Blick und gewünschte Aktionen. Der Server entscheidet über Treffer, Bewegung, Gegner, Energie, Abklingzeiten und Runde. Der Client sagt eigene Schritte und Dash voraus, gleicht sie mit Bestätigungen ab und interpoliert fremde Figuren. Kamera, Animation, Licht, Partikel und räumliches Audio laufen lokal.
+- Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße über vier versionierte Manifeste. Die frei drehbaren Modelle, Gelenke und Hafengeometrie entstehen in Babylon.js. Vier Tonquellen stammen aus der dortigen Bibliothek. Der Build benötigt keinen Zugriff auf das Filmprojekt.
+- Der Prototyp umfasst eine ebene Arena, zwei Gegnertypen, höchstens 16 Gegner allein oder 22 zu zweit und drei Kraftarten mit vier Aktionen. Vierergruppen, weitere Kräfte, Wiederbelebung und ein Steam-Client bleiben offen. Räume leben im Arbeitsspeicher. Es gibt keine Konten, fortsetzbaren Sitzungen oder rückwirkende Trefferberechnung bei hoher Latenz.
+- [Testbericht und Messwerte](docs/testbericht.md) dokumentieren Build, 20 Tests, zwei SDK-Clients, getrennte Chromium-Prozesse, Audio und die Sichtprüfung der Spielaufnahmen. Ein menschlicher Spiel- und Hörtest, ein Test auf einem Gaming-PC und zwei physische Rechner über getrennte Internetanschlüsse stehen aus.
 
-Für die beiden Integrationstests muss der Server laufen. Standardziel ist `http://127.0.0.1:3000`. Bei einem anderen Ziel die Adresse anhängen, etwa `npm run test:online -- https://spiel.example.org`. Der Browsertest verwendet installiertes Chrome. Für Chromium unter Linux beispielsweise `CHROMIUM_PATH=/usr/bin/chromium npm run test:browser` verwenden. Jeder Test erstellt einen eigenen Raum.
+## Ausgangsmaterial
 
-**Noch offen** ist der Praxistest an zwei physischen PCs mit getrennten Internetanschlüssen. Die lokalen Tests liefern keine Aussage über reale Paketverluste, das Spielgefühl bei hoher Latenz oder die Bildrate auf Zielhardware. Für die Abnahme beide Perspektiven beim selben Sog und Abschuss vergleichen, danach eine Niederlage, Revanche und einen Verbindungsabbruch durchspielen.
+[Ursprünglicher Entwurf](Himmelsflut.md) · [Konzeptheft](Himmelsflut.pdf) · [Kartenplan](Kartenplan.svg) · [Konzeptbild](Anleger-7.png)
 
-## Technische Grenzen dieses Meilensteins
-
-- Der Server simuliert mit 30 Schritten pro Sekunde und sendet 15 Zustände pro Sekunde. Er prüft Bewegung und Treffer und verwaltet Schaden, Gegner, Energie und Kräfte. Die Clients berechnen die eigene Bewegung voraus und spielen nach einem Abgleich nur unbestätigte Eingaben nach. Andere Figuren werden zwischen gepufferten Zuständen interpoliert. Licht, Partikel und Ton entstehen lokal.
-- Treffer nutzen die aktuelle Serverposition der Gegner. Eine zeitliche Rückrechnung bei hoher Latenz fehlt noch. Die Simulation nutzt eine ebene Karte mit festen Hindernissen.
-- Zwei Plätze, eine Welle, maximal zehn gleichzeitig aktive Treiber. Räume existieren im Arbeitsspeicher. Es gibt keine Konten, fortsetzbaren Sitzungen oder automatische Wiederverbindung.
-- Die Gepäckhalle bleibt geschlossen. Wiederbelebung, weitere Wellen, Brandlinie und Kesselschlag sind noch nicht umgesetzt.
-
-## Entwurf und Referenzen
-
-[Spielentwurf](Himmelsflut.md) · [Konzeptheft](Himmelsflut.pdf) · [Kartenplan](Kartenplan.svg) · [KI-generiertes Konzeptbild](Anleger-7.png)
+Die Entwürfe beschreiben auch Mechaniken des älteren Ego-Prototyps. Für die Spielregeln dieses Branches gelten die oben aufgeführten Kräfte.

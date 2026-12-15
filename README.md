@@ -2,16 +2,29 @@
 
 **60 Sekunden am zerstörten Fährterminal.** Überlebe allein oder zu zweit drei Angriffswellen. Vom erhöhten Steg siehst du die ganze Gruppe. In der Lagerhalle kannst du Gegner durch einen der vier Zugänge auf eine Linie ziehen. Wenn dir ein Läufer den Weg abschneidet, spring über die Kante oder weiche seitlich aus.
 
-![Tiefpunkt hält die erste Gruppe zwischen Laufsteg und Fährhalle vor dem schrägen Wrack fest.](docs/flutbruch/tiefpunkt.jpg)
+## Zwei Lichtstimmungen
 
-[Browseraufnahme mit Spielton](docs/flutbruch/abnahme.mp4) · [Laufsteg](docs/flutbruch/sprung.jpg) · [Überfluteter Kai](docs/flutbruch/kai.jpg) · [Lagerhalle](docs/flutbruch/halle.jpg) · [Katana](docs/flutbruch/katana.jpg) · [Dimensionsschnitt](docs/flutbruch/raumriss.jpg) · [Testbericht](docs/testbericht.md) · [Quellen und Lizenzen](ASSET_CREDITS.md)
+Im Hauptmenü wählst du vor der Partie **A · Abendrot** oder **B · Mondlicht**. Die Auswahl bleibt in deinem Browser gespeichert. Beim ersten Start ist Abendrot aktiv. Beide Spieler können im selben Koop-Raum unterschiedliche Varianten nutzen. Die Auswahl ändert weder Gelände und Kollisionen noch die Spielregeln.
+
+[Interaktiver Bildvergleich auf dem laufenden lokalen Server](http://localhost:3000/licht/index.html) · [Mit Abendrot starten](http://localhost:3000/?look=a) · [Mit Mondlicht starten](http://localhost:3000/?look=b)
+
+| A · Abendrot | B · Mondlicht |
+| --- | --- |
+| [![Steg, Fährhalle und Wrack im warmen Gegenlicht](public/licht/abendrot.jpg)](public/licht/abendrot.jpg) | [![Fährterminal unter violettgrauem Himmelsmeer](public/licht/mondlicht.jpg)](public/licht/mondlicht.jpg) |
+| Holz, Rost und Beton sind am Vorplatz besser zu unterscheiden. Die Lampen spiegeln sich in den Rissen und Pfützen. | Die kühlen Schatten betonen den roten Schal und die Silhouette der Spielfigur. Nasser Stein und Stahl liegen farblich näher zusammen. |
+| [![Tiefpunkt zieht die erste Gruppe zusammen](public/licht/abendrot-tiefpunkt.jpg)](public/licht/abendrot-tiefpunkt.jpg) | [![Tiefpunkt unter kaltem Licht](public/licht/mondlicht-tiefpunkt.jpg)](public/licht/mondlicht-tiefpunkt.jpg) |
+| Das Cyan des Sogs fällt vor dem rostbraunen Kai sofort auf. Deshalb ist A die Empfehlung für Kämpfe. | Das warme Licht an der Halle hebt sich deutlicher von der Umgebung ab. Die violetten Bahnen um den Kern sind vor dem Himmel dezenter. |
+
+[Himmelsmeer in A](public/licht/abendrot-himmel.jpg) · [Himmelsmeer in B](public/licht/mondlicht-himmel.jpg) · [Prüfbericht zu beiden Varianten](docs/licht.md) · [Quellen und Lizenzen](ASSET_CREDITS.md)
+
+Die Aufnahmen und das [Video des früheren Spieltests](docs/flutbruch/abnahme.mp4) im [Testbericht zu Flutbruch 0.3](docs/testbericht.md) zeigen die vorherige Gestaltung.
 
 ## Lokal starten
 
 Du brauchst Node.js ab 22.12, npm und einen aktuellen Desktop-Browser mit WebGL 2, Maus und Tastatur. Für einen frischen Checkout im Terminal ausführen.
 
 ```sh
-git clone --branch feature/flutbruch https://github.com/Codebreakerrr2/Multiplayer_Platform.git
+git clone --branch feature/flutbruch-art https://github.com/Codebreakerrr2/Multiplayer_Platform.git
 cd Multiplayer_Platform
 npm ci
 npm run dev
@@ -51,7 +64,7 @@ Unter **Optionen** stellst du Lautstärke, Mausempfindlichkeit und 3D-Auflösung
 
 1. Beide öffnen dieselbe erreichbare Spieladresse. Im lokalen Netz geht das über die LAN-Adresse des Rechners mit dem Server und Port 3000, sofern die Firewall dies zulässt. Auf zwei Rechnern führt `localhost` jeweils zum eigenen Rechner.
 2. Wähle **Koop-Raum erstellen** und **Link kopieren**. Dein Partner öffnet den Link. Alternativ gibt er unter **Raum beitreten** den zehnstelligen Code ein. Der Raum ist ungelistet. Wer den Code kennt, kann den freien Platz belegen.
-3. Sobald die Szene geladen ist, klicken beide **Bereit machen**. Die eigene Figur trägt Orange, der Partner Türkis. Wer ausscheidet, sieht dem anderen zu. Es reicht, wenn eine Person die Minute überlebt.
+3. Sobald die Szene geladen ist, klicken beide **Bereit machen**. Deine Figur trägt Karminrot, dein Partner Salbeigrün. Wer ausscheidet, sieht dem anderen zu. Es reicht, wenn eine Person die Minute überlebt.
 4. Bei Sieg oder Niederlage wählen beide **Revanche**. Verlässt jemand die Partie oder verliert die Verbindung, endet der Versuch. Solange eine Person in der Lobby bleibt, funktioniert der bisherige Link für den Wiedereinstieg.
 
 ## Über das Internet bereitstellen
@@ -78,7 +91,7 @@ Die Domain muss auf den Host zeigen. Für Caddy müssen die öffentlichen Ports 
 
 - Der Colyseus-Server simuliert mit 30 Schritten und verschickt 15 Zustände pro Sekunde. Er entscheidet über Bewegung, Treffer, Gegner, Leben, Energie, Abklingzeiten und Runde. Der Client sagt auch Sprung und Dash voraus, gleicht offene Eingaben ab und interpoliert fremde Figuren. Kamera, Skelett, Partikel, Licht und räumliches Audio laufen lokal in Babylon.js.
 - [Leveldaten](shared/level.ts) und [Bewegung](shared/game.ts) verbinden Gelände, Kollisionen und Navigation. Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße. Figuren, Katana, Halle und Wrack sind eigene 3D-Modelle. Die 42 lokalen Tondateien verwenden [externe CC0-Quellen](ASSET_CREDITS.md).
-- [Der Testbericht](docs/testbericht.md) dokumentiert 33 Tests, eine aufgezeichnete Spielsequenz, zwei SDK-Clients, Koop in zwei Chromium-Prozessen, eine vollständige Solo-Runde und Messwerte. Für den nächsten Spieltest bleiben insbesondere Hardware mit dedizierter GPU, zwei unabhängige Internetanschlüsse und die Beurteilung von Eingabegefühl und Klang durch Menschen offen.
+- [Der Testbericht der vorherigen Fassung](docs/testbericht.md) dokumentiert 33 Tests, eine aufgezeichnete Spielsequenz, zwei SDK-Clients, Koop in zwei Chromium-Prozessen, eine vollständige Solo-Runde und Messwerte. Für den nächsten Spieltest bleiben insbesondere Hardware mit dedizierter GPU, zwei unabhängige Internetanschlüsse und die Beurteilung von Eingabegefühl und Klang durch Menschen offen.
 - Das Spiel umfasst eine Arena, zwei Gegnertypen und bis zu 16 Gegner allein oder 22 zu zweit. Die Kollisionen folgen vereinfachten Grundrissen. Das Wasser ist begehbar. Es gibt keinen Doppelsprung, kein Luftkampfsystem, keine Wiederbelebung und keine rückwirkende Trefferberechnung. Räume leben im Arbeitsspeicher. Alte Clients müssen nach dem Serverwechsel neu laden.
 
 ## Ausgangsmaterial

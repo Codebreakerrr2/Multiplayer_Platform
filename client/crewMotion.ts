@@ -398,7 +398,11 @@ export class CrewMotion {
       const length = p.attackTicks ?? (this.jump ? 17 : builds[p.kind].strike)
       return clamp((tick - this.windup + 1) / length)
     }
-    if (this.windup !== undefined) {
+    // A point-blank hit may start and finish between two snapshots.
+    if (p.impactTick !== undefined && tick >= p.impactTick && tick - p.impactTick < HZ * 0.33) {
+      this.recovery = p.impactTick
+      this.windup = undefined
+    } else if (this.windup !== undefined) {
       this.recovery = tick
       this.windup = undefined
     }
@@ -425,7 +429,12 @@ export class CrewMotion {
     const step = this.lastX === undefined ? 0 : Math.hypot(p.x - this.lastX, p.z - this.lastZ)
     this.lastX = p.x
     this.lastZ = p.z
-    const free = !p.pulled && (!p.attacking || !!p.charge) && !p.stagger && !death && this.reaction > 0.15
+    const free =
+      !p.pulled &&
+      (!p.attacking || !!p.charge || (!p.leaping && p.kind !== 'spitter')) &&
+      !p.stagger &&
+      !death &&
+      this.reaction > 0.15
     const distance = free && step < 1.6 ? step : 0
     const style = this.style,
       tracks = this.tracks,
@@ -495,7 +504,8 @@ export class CrewMotion {
     const attack = death ? 0 : this.attack(p, tick, longJump)
     const exposed =
       boss && p.exposedUntil
-        ? ease((p.exposedUntil - tick) / 6) * ease((tick - p.exposedUntil + builds.hammerBoss.missRecovery) / 8)
+        ? ease((p.exposedUntil - tick) / 6) *
+          ease((tick - p.exposedUntil + builds.hammerBoss.missRecovery) / 8)
         : 0
     if (attack) {
       sample(

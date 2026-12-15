@@ -91,5 +91,5 @@ export function updateHud(state: Snapshot, me: Player, ally?: Player) {
 export function feedback(kind: 'hit' | 'kill' | 'hurt') {
   const item = el(kind === 'hurt' ? 'hurt' : 'hit')
   item.style.color = kind === 'kill' ? '#ff6530' : '#abfff0'
-  item.animate([{ opacity: 1 }, { opacity: 0 }], kind === 'hurt' ? 480 : 240)
+  item.animate([{ opacity: 1 }, { opacity: 0 }], kind === 'hurt' ? 210 : 240)
 }

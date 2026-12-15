@@ -277,6 +277,50 @@ test('Treiber umgehen die Hallenwand, holen aus und treffen erst in Reichweite',
   assert.ok(clear(e, p) && distance(e, p) < 1.6)
 })
 
+test('Ground attackers wind up on the move and hit on the first contact tick', () => {
+  for (const kind of ['driver', 'heavy', 'runner'] as const) {
+    const {
+      sim,
+      p,
+      targets: [e],
+    } = arena([2, -7])
+    e.kind = kind
+    sim.step()
+    assert.ok(e.attacking && distance(e, p) > 1.26)
+    for (let i = 0; i < 30 && p.hp === 100; i++) {
+      const before = e.x
+      sim.step()
+      assert.ok(e.x > before)
+      assert.equal(p.hp < 100, distance(e, p) <= 1.26001)
+    }
+    assert.equal(p.hp, kind === 'runner' ? 86 : 89)
+  }
+})
+
+test('A crowd can hit again after seven ticks but never stacks simultaneous hits', () => {
+  const { sim, p, s, targets } = arena([3, -7], [5, -7], [0, -7], [4, -6])
+  const third = targets[3] // The third spawn slot is a ranged spitter.
+  s.enemies = targets.slice(0, 2)
+  assert.equal(sim.step().filter((event) => event.type === 'hurt').length, 1)
+  assert.equal(p.hp, 89)
+  advance(sim, 6)
+  s.enemies.push(third)
+  assert.equal(sim.step().filter((event) => event.type === 'hurt').length, 1)
+  assert.equal(p.hp, 78)
+})
+
+test('Closing into a ready giant triggers a single immediate impact', () => {
+  const sim = duel(),
+    e = sim.state.enemies[0],
+    p = sim.state.players[0]
+  e.x = p.x - 2
+  const events = sim.step()
+  assert.equal(p.hp, 68)
+  assert.equal(events.filter((event) => event.type === 'hurt').length, 1)
+  assert.equal(e.impactTick, sim.state.tick)
+  assert.ok(!advance(sim, 8).some((event) => event.type === 'hurt'))
+})
+
 test('Der Läufer schlägt im Nahbereich zu, ohne über sein Ziel hinwegzuspringen', () => {
   const {
     sim,
@@ -284,11 +328,15 @@ test('Der Läufer schlägt im Nahbereich zu, ohne über sein Ziel hinwegzuspring
     targets: [e],
   } = arena([3, -7])
   e.kind = 'runner'
-  assert.equal(sim.step()[0]?.type, 'attack')
-  advance(sim, 9)
-  assert.ok(e.attacking && !e.leaping && !e.height && p.hp === 100)
-  assert.equal(sim.step()[0]?.type, 'hurt')
+  const events = sim.step()
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ['attack', 'hurt'],
+  )
+  assert.ok(!e.attacking && !e.leaping && !e.height)
+  assert.equal(e.x, 3)
   assert.equal(p.hp, 86)
+  assert.ok(!advance(sim, 14).some((event) => event.type === 'hurt'))
 })
 
 test('Der angekündigte Sprung trifft ein stehendes Ziel. Ein seitlicher Dash weicht ihm aus.', () => {
@@ -649,6 +697,8 @@ function duel() {
 test('Both special roles appear in a standard round without room flags', () => {
   const sim = game()
   assert.ok(sim.state.enemies.some((e) => e.kind === 'spitter'))
+  // Keep the idle target alive until the scheduled reinforcement.
+  sim.state.players[0].hp = 200
   advance(sim, 7 * HZ + 1)
   assert.equal(sim.state.enemies.filter((e) => e.kind === 'hammerBoss').length, 1)
 })
@@ -677,15 +727,15 @@ test('Eisenrichter chains fast strikes while preserving the windup before damage
   const p = sim.state.players[0]
   for (let i = 0; i < 90 && !e.attacking; i++) sim.step()
   assert.equal(e.verdict, 'slam')
-  advance(sim, 23)
+  advance(sim, 17)
   assert.equal(p.hp, 100)
   sim.step()
   assert.equal(p.hp, 68)
-  advance(sim, 11)
+  advance(sim, 8)
   assert.equal(e.attacking, false)
   for (let i = 0; i < 10 && !e.attacking; i++) sim.step()
   assert.equal(e.verdict, 'sweep')
-  advance(sim, 16)
+  advance(sim, 11)
   assert.equal(p.hp, 68)
   sim.step()
   assert.equal(p.hp, 44)
@@ -713,7 +763,7 @@ test('Eisenrichter telegraphs three attacks, locks charge heading and recovers a
 test('Early push breaks the windup, late push and pull preserve the strike; no launch', () => {
   for (const [power, delay, interrupt] of [
     ['push', 6, true],
-    ['push', 13, false],
+    ['push', 9, false],
     ['pull', 5, false],
   ] as const) {
     const sim = duel(),
@@ -725,9 +775,12 @@ test('Early push breaks the windup, late push and pull preserve the strike; no l
     assert.equal(e.verdict, 'slam')
     const start = { ...e }
     sim.input('west', input(1, { power }))
-    advance(sim, 10)
+    advance(sim, 8)
     assert.equal(e.attacking, !interrupt)
-    assert.ok(distance(e, start) > 0.12 && distance(e, start) < 0.52)
+    // Isolate the impulse from the forward stride during the windup.
+    const impulse = e.x - start.x - (e.travel! - start.travel!)
+    assert.ok(power === 'push' ? impulse < -0.12 : impulse > 0.12)
+    assert.ok(Math.abs(impulse) < 0.52)
     assert.equal(e.height, 0)
   }
 })
@@ -735,7 +788,7 @@ test('Gravity can drag a judge without taking away his attack or lifting him', (
   const sim = duel(),
     s = sim.state,
     e = s.enemies[0]
-  sim.input('west', input(1, { power: 'core' }))
+  sim.input('west', input(1, { power: 'core', pitch: 0.35 }))
   const events = advance(sim, POWERS.core.windup + DURATION + 1)
   assert.ok(!e.pulled && !e.height && !e.capturedBy)
   assert.ok(events.some((e) => e.type === 'hit' && e.source === 'collapse'))

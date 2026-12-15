@@ -176,6 +176,33 @@ function approach(e: Enemy, target: Point, speed: number) {
   if (walkable(next) && traverse(e, next)) Object.assign(e, next)
 }
 
+// Commit to the approach direction at windup. A sidestep must not steer
+// the attacker, and a blocked step must never reach through terrain.
+function strikeStep(e: Enemy, amount: number) {
+  const next = { x: e.x + Math.sin(e.yaw) * amount, z: e.z + Math.cos(e.yaw) * amount }
+  if (!walkable(next, e.kind === 'hammerBoss' ? 0.73 : BODY) || !traverse(e, next)) return
+  Object.assign(e, next)
+  e.travel = (e.travel ?? 0) + amount
+  e.y = groundAt(e.x, e.z)
+}
+
+const meleeGrace = 7
+const strideSpeed = (e: Enemy) => builds[e.kind].speed * (e.kind === 'hammerBoss' ? 1 : 1.45)
+
+function closeGap(e: Enemy, b: Brain) {
+  if (!b.advanceLeft) return
+  const step = Math.min(b.advanceLeft, strideSpeed(e) / HZ)
+  strikeStep(e, step)
+  b.advanceLeft -= step
+}
+
+function inContact(e: Enemy, players: Player[], reach: number) {
+  return players.some(
+    (p) =>
+      p.hp > 0 && distance(p, e) <= reach && Math.abs(p.y - groundAt(e.x, e.z)) <= 1.18 && traverse(e, p),
+  )
+}
+
 // Small local repulsion keeps the group readable while allowing it to funnel through doors.
 function separate(enemies: Enemy[]) {
   for (let i = 0; i < enemies.length; i++)
@@ -214,6 +241,7 @@ interface Brain {
   vy: number
   recovery: number
   strike: number
+  advanceLeft?: number
   jump: boolean
   owner: string
   orbit?: number
@@ -821,6 +849,41 @@ export class Simulation {
     b.strike = 0
   }
 
+  private resolveJudgeStrike(e: Enemy, b: Brain, players: Player[]) {
+    const s = this.state
+    const mode = e.verdict!,
+      spec = verdicts[mode]
+    if (mode === 'rush') {
+      e.charge = Math.ceil(distance(e, e.aim!) / 0.4)
+      b.contacts = new Set()
+      this.events.push({ type: 'attack', enemy: e.id, cue: 'stampede', ...at(e) })
+      return
+    }
+    const slam = mode === 'slam'
+    // The hammer lands relative to the actual feet, including any knockback.
+    if (slam) {
+      const reach = Math.min(2.4, distance(e, e.aim!))
+      const x = e.x + Math.sin(e.yaw) * reach,
+        z = e.z + Math.cos(e.yaw) * reach
+      e.aim = { x, z, y: groundAt(x, z) }
+    }
+    const centre = slam ? e.aim! : e
+    let landed = false
+    for (const p of players) {
+      if (
+        !clear(e, p) ||
+        distance(centre, p) > spec.radius ||
+        Math.abs(p.y - centre.y) > (slam ? 0.53 : 1.65)
+      )
+        continue
+      if (!slam && Math.cos(towards(e, p) - e.yaw) < -0.15) continue
+      if (this.hurt(p, spec.damage, meleeGrace)) landed = true
+    }
+    e.impactTick = s.tick
+    this.events.push({ type: 'attack', cue: slam ? 'quake' : 'swoop', enemy: e.id, ...at(centre) })
+    this.endVerdict(e, b, !landed)
+  }
+
   private judge(e: Enemy, b: Brain, players: Player[]) {
     const s = this.state
     if (b.nudge) {
@@ -842,38 +905,16 @@ export class Simulation {
           distance(p, e) < verdicts.rush.radius &&
           Math.abs(p.y - e.y) < 1.6 &&
           clear(e, p) &&
-          this.hurt(p, verdicts.rush.damage)
+          this.hurt(p, verdicts.rush.damage, meleeGrace)
         )
           b.contacts!.add(p.id)
       if (--e.charge <= 0) this.endVerdict(e, b, !b.contacts!.size)
       return
     }
     if (e.attacking) {
-      if (--b.strike > 0) return
-      const mode = e.verdict!,
-        spec = verdicts[mode]
-      if (mode === 'rush') {
-        e.charge = Math.ceil(distance(e, e.aim!) / 0.4)
-        b.contacts = new Set()
-        this.events.push({ type: 'attack', enemy: e.id, cue: 'stampede', ...at(e) })
-        return
-      }
-      const slam = mode === 'slam',
-        centre = slam ? e.aim! : e
-      let landed = false
-      for (const p of players) {
-        if (
-          !clear(e, p) ||
-          distance(centre, p) > spec.radius ||
-          Math.abs(p.y - centre.y) > (slam ? 0.53 : 1.65)
-        )
-          continue
-        if (!slam && Math.cos(towards(e, p) - e.yaw) < -0.15) continue
-        if (this.hurt(p, spec.damage)) landed = true
-      }
-      e.impactTick = s.tick
-      this.events.push({ type: 'attack', cue: slam ? 'quake' : 'swoop', enemy: e.id, ...at(centre) })
-      this.endVerdict(e, b, !landed)
+      closeGap(e, b)
+      if (--b.strike > 0 && (e.verdict === 'rush' || !inContact(e, players, 2.2))) return
+      this.resolveJudgeStrike(e, b, players)
       return
     }
     if (b.recovery) {
@@ -886,7 +927,8 @@ export class Simulation {
       pattern = ['slam', 'sweep', 'rush'] as const
     const mode = pattern[(b.pattern ?? 0) % 3],
       spec = verdicts[mode]
-    if ('id' in target && d <= spec.reach) {
+    const lead = mode === 'rush' ? 0 : (builds.hammerBoss.speed * spec.windup) / HZ
+    if ('id' in target && d <= spec.reach + lead) {
       b.sprintStart = undefined
       e.yaw = towards(e, target)
       b.pattern = (b.pattern ?? 0) + 1
@@ -894,10 +936,13 @@ export class Simulation {
       e.attacking = true
       e.attackStart = s.tick
       b.strike = e.attackTicks = spec.windup
-      const length = mode === 'rush' ? Math.min(13, d + 2.4) : mode === 'slam' ? Math.min(d, 2.4) : 0
+      b.advanceLeft = mode === 'rush' ? 0 : Math.max(0, d - spec.reach)
+      const length =
+        mode === 'rush' ? Math.min(13, d + 2.4) : mode === 'slam' ? Math.min(d, 2.4 + b.advanceLeft) : 0
       const dest = { x: e.x + Math.sin(e.yaw) * length, z: e.z + Math.cos(e.yaw) * length }
       e.aim = { ...dest, y: groundAt(dest.x, dest.z) }
       this.events.push({ type: 'attack', enemy: e.id, cue: 'bell', ...at(e) })
+      if (mode !== 'rush' && d <= 2.2) this.resolveJudgeStrike(e, b, players)
     } else {
       const x = e.x,
         z = e.z
@@ -984,53 +1029,52 @@ export class Simulation {
 
   private pursue(e: Enemy, b: Brain, alive: Player[], via: Float64Array) {
     const fast = e.kind === 'runner'
-    if (b.strike) {
-      // The lunge follows the telegraphed direction, so a sidestep really evades it.
+    const contact = 1.26
+    const spec = builds[e.kind]
+    if (!b.strike) {
+      if (b.recovery) b.recovery--
+      const target = waypoint(e, alive, via)
+      if (!target) return
+      const d = distance(e, target)
+      const start = fast ? 4 : contact + (spec.speed * spec.strike) / HZ
+      if ('id' in target && d <= start && !b.recovery) {
+        e.yaw = towards(e, target)
+        b.jump = fast && d > 2.1
+        b.advanceLeft = Math.max(0, d - contact)
+        b.strike = b.jump ? 17 : Math.ceil((b.advanceLeft * HZ) / strideSpeed(e))
+        e.attackStart = this.state.tick
+        e.attackTicks = Math.max(1, b.strike)
+        e.attacking = true
+        this.events.push({ type: 'attack', enemy: e.id, ...at(e) })
+        if (b.strike) return
+      } else {
+        if (d > 1.05 || !('id' in target)) {
+          const x = e.x,
+            z = e.z
+          approach(e, target, spec.speed)
+          e.travel = (e.travel ?? 0) + Math.hypot(e.x - x, e.z - z)
+        }
+        return
+      }
+    } else {
       if (b.jump && b.strike <= 8) {
         e.leaping = true
-        const to = { x: e.x + Math.sin(e.yaw) * 0.34, z: e.z + Math.cos(e.yaw) * 0.34 }
-        if (walkable(to) && traverse(e, to)) Object.assign(e, to)
+        strikeStep(e, Math.min(0.34, b.advanceLeft!))
+        b.advanceLeft = Math.max(0, b.advanceLeft! - 0.34)
         e.height = 0.7 * Math.sin((Math.PI * b.strike) / 8)
-      }
-      if (--b.strike) return
-      for (const p of alive) {
-        const c = this.controls.get(p.id)!
-        if (
-          !p.hp ||
-          c.invulnerable > this.state.tick ||
-          distance(p, e) > 1.7 ||
-          Math.abs(p.y - groundAt(e.x, e.z)) > 1.18 ||
-          !traverse(p, e)
-        )
-          continue
-        p.hp = Math.max(0, p.hp - (fast ? 14 : 11))
-        c.invulnerable = this.state.tick + 16
-        this.events.push({ type: 'hurt', player: p.id, ...at(p) })
-      }
-      e.attacking = e.leaping = false
-      e.height = 0
-      e.attackStart = e.attackTicks = undefined
-      b.recovery = builds[e.kind].recovery
-      return
+      } else if (!b.jump) closeGap(e, b)
+      if (--b.strike && !inContact(e, alive, contact)) return
     }
-    if (b.recovery) b.recovery--
-    const target = waypoint(e, alive, via)
-    if (!target) return
-    const d = distance(e, target)
-    if ('id' in target && d < (fast ? 4 : 1.26) && !b.recovery) {
-      e.yaw = towards(e, target)
-      b.jump = fast && d > 2.1
-      b.strike = b.jump ? 17 : builds[e.kind].strike
-      e.attackStart = this.state.tick
-      e.attackTicks = b.strike
-      e.attacking = true
-      this.events.push({ type: 'attack', enemy: e.id, ...at(e) })
-    } else if (d > 1.05 || !('id' in target)) {
-      const x = e.x,
-        z = e.z
-      approach(e, target, builds[e.kind].speed)
-      e.travel = (e.travel ?? 0) + Math.hypot(e.x - x, e.z - z)
+    b.strike = 0
+    e.impactTick = this.state.tick
+    for (const p of alive) {
+      if (distance(p, e) <= 1.7 && Math.abs(p.y - groundAt(e.x, e.z)) <= 1.18 && traverse(p, e))
+        this.hurt(p, fast ? 14 : 11, meleeGrace)
     }
+    e.attacking = e.leaping = false
+    e.height = 0
+    e.attackStart = e.attackTicks = undefined
+    b.recovery = spec.recovery
   }
 
   step(): GameEvent[] {

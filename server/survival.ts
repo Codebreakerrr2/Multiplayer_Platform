@@ -1,3 +1,5 @@
+import { freshProgress } from '../shared/progression'
+import { xpFor, waveXP, expireProgress } from './progression'
 import { passages, doors, platform } from '../shared/valley'
 import {
   HZ,
@@ -47,9 +49,18 @@ export function buy(s: Snapshot, p: Player, id: Offer) {
   }
 }
 
-export function payKill(s: Snapshot, e: Enemy, owner: string, helpers: Set<string>, head: boolean) {
+export function payKill(
+  s: Snapshot,
+  e: Enemy,
+  owner: string,
+  helpers: Set<string>,
+  head: boolean,
+  captor?: string,
+) {
   const value = rewards[e.kind]
   for (const p of s.players) {
+    if (p.id === owner || helpers.has(p.id) || p.id === captor)
+      p.progress!.xp += Math.round(xpFor[e.kind] * (p.id === owner ? 1 : 0.75))
     if (p.id === owner) credit(p, value + (head ? 35 : 0))
     else if (helpers.has(p.id)) credit(p, Math.round(value * 0.6))
   }
@@ -66,6 +77,7 @@ export function beginRun(s: Snapshot, spawn: Spawn) {
       pitch: 0.043,
       gateLocked: true,
       passages: 0,
+      progress: freshProgress(),
       wallet: { marks: 0, earned: 0, gun: 'pistol', heart: false },
     })
   })
@@ -143,6 +155,7 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
     if (t && s.tick - t >= openingTicks) mask |= g.bit
   }
   for (const p of s.players) {
+    expireProgress(p.progress!, s.tick)
     p.passages = mask
     p.gateLocked = !(mask & passages.gate.bit)
   }
@@ -159,6 +172,7 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
   s.acid = []
   s.cores = []
   for (const p of s.players) {
+    waveXP(p, run.wave, s.tick, s.solo)
     credit(p, 350 + 50 * run.wave)
     if (p.hp) p.hp = Math.min(p.wallet!.heart ? 150 : 100, p.hp + 25)
   }

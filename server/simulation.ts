@@ -1,3 +1,5 @@
+import { applyProgress } from './progression'
+import { has, equipped, powerRange } from '../shared/progression'
 import { ValleyRoutes } from './valleyRoutes'
 import { beginRun, updateRun, buy, payKill } from './survival'
 import { gateX, offers } from '../shared/survival'
@@ -257,6 +259,7 @@ interface Brain {
   sprintStart?: number
   contacts?: Set<string>
   helpers?: Set<string>
+  captor?: string
   touchHits?: Map<string, number>
   nudge?: { ticks: number; dx: number; dz: number }
 }
@@ -371,6 +374,7 @@ export class Simulation {
     const queue = this.controls.get(id)?.queue
     if (!p || p.hp <= 0 || !queue || i.seq <= (queue.at(-1)?.seq ?? p.ack)) return
     if (queue.length === 6) queue.shift()
+    if (i.power && !equipped(p, i.power)) i = { ...i, power: null }
     queue.push(i)
   }
 
@@ -448,9 +452,19 @@ export class Simulation {
     if (p.hp <= 0) return
     const s = this.state
     const c = this.controls.get(p.id)!
-    const i = c.queue.shift()
+    let i = c.queue.shift()
+    if (p.progress && (p.progress.draft || i?.progress)) {
+      if (i?.progress) applyProgress(p.progress, i.progress, s.tick)
+      // No attack, held input or follow-through can leak out of a card confirmation.
+      c.taps.length = 0
+      c.buffer = undefined
+      if (i) {
+        p.ack = i.seq
+        i = undefined
+      }
+    }
     for (const key of powers) if (p.cooldowns[key]) p.cooldowns[key]--
-    if (s.tick % 3 === 0) p.energy = Math.min(100, p.energy + 1)
+    if (s.tick % (has(p, 'flow') ? 2 : 3) === 0) p.energy = Math.min(100, p.energy + 1)
     if (s.tick > c.comboUntil) p.combo = 0
     if (i) {
       if (i.buy && !c.swing && !c.cast) buy(s, p, i.buy)
@@ -470,7 +484,11 @@ export class Simulation {
       p.ack = i.seq
       p.yaw = i.yaw
       p.pitch = i.pitch
-      if (i.power && (i.power !== 'push' || (!c.buffer && !c.taps.length && !c.swing)))
+      if (
+        i.power &&
+        equipped(p, i.power) &&
+        (i.power !== 'push' || (!c.buffer && !c.taps.length && !c.swing))
+      )
         c.buffer = { power: i.power, until: s.tick + 7 }
     }
     if (p.delay) p.delay--
@@ -490,7 +508,7 @@ export class Simulation {
       c.swing = undefined
     }
     if (c.cast && c.cast.due <= s.tick) {
-      this.resolve(p, c.cast.power, c.cast.yaw, c.cast.pitch)
+      if (equipped(p, c.cast.power)) this.resolve(p, c.cast.power, c.cast.yaw, c.cast.pitch)
       c.cast = undefined
     }
     if (c.cast || c.swing) return
@@ -513,15 +531,26 @@ export class Simulation {
     }
     if (!c.buffer) return
     const key = c.buffer.power
+    if (!equipped(p, key)) {
+      c.buffer = undefined
+      return
+    }
     const spec = POWERS[key]
     if (p.cooldowns[key] || p.energy < spec.cost) return
     c.buffer = undefined
     c.comboUntil = c.recover = p.combo = 0
     p.reload = 0
-    p.cooldowns[key] = spec.cooldown
+    p.cooldowns[key] = has(p, 'haste') ? Math.round(spec.cooldown * 0.8) : spec.cooldown
     p.energy -= spec.cost
     c.cast = { power: key, due: s.tick + spec.windup, yaw: p.yaw, pitch: p.pitch }
-    this.events.push({ type: 'windup', player: p.id, power: key, yaw: p.yaw, range: spec.range, ...at(p) })
+    this.events.push({
+      type: 'windup',
+      player: p.id,
+      power: key,
+      yaw: p.yaw,
+      range: powerRange(p, key, spec.range),
+      ...at(p),
+    })
   }
 
   // One authoritative overlap pass at the contact tick, using the current
@@ -544,7 +573,7 @@ export class Simulation {
       this.damage(e, p.id, 'katana', spec.damage, angle, step)
       hits++
     }
-    p.energy = Math.min(100, p.energy + Math.min(10, hits * 3))
+    p.energy = Math.min(100, p.energy + Math.min(10, hits * 3) * (has(p, 'blade') ? 2 : 1))
   }
 
   private firearm(p: Player, gun: Gun, i?: Input) {
@@ -608,14 +637,15 @@ export class Simulation {
         const step = source === 'push' ? 0.078 : 0.048
         b.nudge = { ticks: 6, dx: Math.sin(yaw) * step, dz: Math.cos(yaw) * step }
       }
-      if (source === 'cut') damage = 125
+      if (source === 'cut') damage = Math.round(damage * 1.25)
       if ((e.exposedUntil ?? 0) > this.state.tick) damage = Math.round(damage * 1.35)
     }
     e.hp = Math.max(0, e.hp - damage)
     if (this.state.run) {
-      const helpers = (this.brains.get(e.id)!.helpers ??= new Set<string>())
+      const brain = this.brains.get(e.id)!
+      const helpers = (brain.helpers ??= new Set<string>())
       helpers.add(owner)
-      if (!e.hp) payKill(this.state, e, owner, helpers, hit?.zone === 'head')
+      if (!e.hp) payKill(this.state, e, owner, helpers, hit?.zone === 'head', brain.captor)
     }
     if (!e.hp) this.state.kills++
     this.events.push({
@@ -657,7 +687,7 @@ export class Simulation {
   }
 
   private airCut(p: Player, yaw: number, pitch: number) {
-    const origin = { x: p.x, y: p.y + EYE_HEIGHT, z: p.z }
+    const origin = { x: p.x, y: p.y + EYE_HEIGHT, z: p.z, passages: p.passages }
     const flat = Math.cos(pitch)
     const dir = { x: Math.sin(yaw) * flat, y: -Math.sin(pitch), z: Math.cos(yaw) * flat }
     // A diagonal through the apex needs more travel than the ground lane.
@@ -702,18 +732,19 @@ export class Simulation {
       }
       if (wallDistance(origin, toward, length) < length) continue
       this.launch(e, p.id, yaw, 5, 3, 14)
-      this.damage(e, p.id, 'cut', 100, yaw + 1.19, 'cut')
+      this.damage(e, p.id, 'cut', has(p, 'rift') ? 135 : 100, yaw + 1.19, 'cut')
     }
   }
 
   private resolve(p: Player, key: Power, yaw: number, pitch: number) {
     if (key === 'cut' && pitch < -0.035) return this.airCut(p, yaw, pitch)
     const s = this.state
-    const range = POWERS[key].range
+    const range = powerRange(p, key, POWERS[key].range)
     const end = key === 'core' ? coreTarget({ ...p, yaw, pitch }) : aimPoint(p, yaw, range, 0)
     this.events.push({ type: 'cast', player: p.id, power: key, yaw, range: distance(p, end), ...at(p) })
     if (key === 'core') {
       const origin = { ...aimPoint(p, yaw, 0.5), y: p.y + 2.06 }
+      const duration = DURATION + (has(p, 'orbit') ? HZ : 0)
       s.cores.push({
         ...origin,
         origin,
@@ -722,7 +753,8 @@ export class Simulation {
         vy: 0,
         vz: 0,
         owner: p.id,
-        life: DURATION,
+        life: duration,
+        duration,
       })
       return
     }
@@ -738,7 +770,7 @@ export class Simulation {
       if (key === 'cut') {
         if (forward < -0.65 || forward > distance(p, end) + 0.2 || Math.abs(side) > 1.85) continue
         this.launch(e, p.id, yaw, 5, 3, 14)
-        this.damage(e, p.id, key, 100, yaw + 1.19, 'cut')
+        this.damage(e, p.id, key, has(p, 'rift') ? 135 : 100, yaw + 1.19, 'cut')
       } else {
         if (d > range || (forward < d * 0.48 && d > (key === 'push' ? 2.4 : 1.6))) continue
         if (key === 'pull') {
@@ -751,7 +783,14 @@ export class Simulation {
         } else {
           const angle = towards(p, e)
           const build = builds[e.kind]
-          this.launch(e, p.id, angle, 24 * build.push, 6.1 * build.lift, e.kind === 'runner' ? 25 : 22)
+          this.launch(
+            e,
+            p.id,
+            angle,
+            (has(p, 'force') ? 36 : 24) * build.push,
+            6.1 * build.lift,
+            e.kind === 'runner' ? 25 : 22,
+          )
           this.damage(e, p.id, key, 44, angle)
         }
       }
@@ -764,7 +803,7 @@ export class Simulation {
     const s = this.state
     for (const core of s.cores) {
       const old = at(core),
-        age = DURATION - core.life
+        age = (core.duration ?? DURATION) - core.life
       const u = Math.min(1, Math.max(0, age - LIFT_DELAY) / ASCENT),
         v = Math.min(1, age / 30)
       const travel = v * v * (3 - 2 * v)
@@ -798,6 +837,8 @@ export class Simulation {
           e.falling = false
           if (!e.stagger) b.vx = b.vy = b.vz = 0
           e.aim = undefined
+          // Control assists earn power XP even if the partner kills before collapse.
+          b.captor = core.owner
           e.capturedBy = core.owner
           e.pulled = true
           e.attackStart = e.attackTicks = undefined

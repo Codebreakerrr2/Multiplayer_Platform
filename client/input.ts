@@ -1,3 +1,4 @@
+import type { Progress, ProgressAction } from '../shared/progression'
 import type { Input, Power, Weapon } from '../shared/game'
 import { MIN_PITCH, MAX_PITCH } from '../shared/camera'
 import { mouseScale } from './sound'
@@ -6,6 +7,20 @@ export class Controls {
   yaw = 0
   pitch = 0.23
   active = false
+  modal = false
+  layout?: Progress
+  decision?: ProgressAction
+  private slot(index: number) {
+    const power = this.layout ? this.layout.slots[index] : (['pull', 'core', 'cut'] as const)[index]
+    if (power) this.queued.push(power)
+  }
+  guardClick() {
+    this.quietUntil = performance.now() + 240
+  }
+  resumeDrag() {
+    if (!this.active) this.freeLook()
+  }
+  private quietUntil = 0
   private keys = new Set<string>()
   private equip?: Weapon
   private buy?: 'shotgun' | 'rifle'
@@ -31,7 +46,7 @@ export class Controls {
       if (document.hidden) this.release()
     })
     window.addEventListener('keydown', (e) => {
-      if (!this.active || e.repeat) return
+      if (this.modal || !this.active || e.repeat) return
       if (e.code === 'Escape') return this.release()
       if (e.code === 'Space') {
         this.jump = true
@@ -53,24 +68,24 @@ export class Controls {
       if (e.code === 'KeyB') this.buy = 'rifle'
       if (e.code === 'KeyR') this.reload = true
       if (e.code === 'KeyF') this.queued.push('push')
-      if (e.code === 'KeyE') this.queued.push('cut')
-      if (e.code === 'KeyQ') this.queued.push('core')
+      if (e.code === 'KeyE') this.slot(2)
+      if (e.code === 'KeyQ') this.slot(1)
       this.keys.add(e.code)
     })
     window.addEventListener('keyup', (e) => this.keys.delete(e.code))
     window.addEventListener('mousemove', (e) => {
-      if (!this.active || (this.fallback && !(e.buttons & 4))) return
+      if (this.modal || !this.active || (this.fallback && !(e.buttons & 4))) return
       this.yaw += e.movementX * mouseScale()
       this.pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, this.pitch + e.movementY * mouseScale()))
     })
     canvas.addEventListener('mousedown', (e) => {
-      if (!this.active) return
+      if (this.modal || !this.active || performance.now() < this.quietUntil) return
       e.preventDefault()
       if (e.button === 0) {
         this.held = true
         this.taps = Math.min(this.taps + 1, 3)
       }
-      if (e.button === 2) this.queued.push('pull')
+      if (e.button === 2) this.slot(0)
     })
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.held = false
@@ -113,6 +128,7 @@ export class Controls {
     // Walking uses the existing analog axes on both server and prediction.
     const amount = key('KeyV') && !sprint ? 0.32 / Math.max(1, Math.hypot(right, forward)) : 1
     const input: Input = {
+      progress: this.decision,
       seq,
       round,
       yaw: this.yaw,
@@ -130,6 +146,7 @@ export class Controls {
       melee: this.taps > 0,
     }
     if (consume) {
+      this.decision = undefined
       this.buy = undefined
       this.equip = undefined
       this.reload = false

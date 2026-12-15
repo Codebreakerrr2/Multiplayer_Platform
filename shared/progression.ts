@@ -1,0 +1,134 @@
+import type { Power, Player } from './game'
+
+export type Active = Exclude<Power, 'push'>
+export const bindings = ['RMT', 'Q', 'E'] as const
+export const preferred: Record<Active, number> = { pull: 0, core: 1, cut: 2 }
+const soloLevels = [0, 100, 245, 430, 675]
+const duoLevels = [0, 100, 215, 375, 575]
+export const thresholds = (solo: boolean) => (solo ? soloLevels : duoLevels)
+export const choiceSeconds = 8
+// Each card is unique for this run. Multiple requirements express an evolution
+// without changing the offer or confirmation protocol.
+type Card = {
+  name: string
+  effect: string
+  icon: Power | 'blade' | 'bolt' | 'dash'
+  kind: 'unlock' | 'upgrade' | 'passive'
+  power?: Active
+  requires: readonly string[]
+}
+export const cards = {
+  pull: {
+    name: 'Universal Pull',
+    icon: 'pull',
+    kind: 'unlock',
+    power: 'pull',
+    requires: [],
+    effect: 'Zieh Gegner aus bis zu 13 m vor deine Klinge.',
+  },
+  core: {
+    name: 'Schwarzes Loch',
+    icon: 'core',
+    kind: 'unlock',
+    power: 'core',
+    requires: [],
+    effect: 'Der Tiefpunkt hebt die Horde an und kollabiert nach 3 s.',
+  },
+  cut: {
+    name: 'Dimensionsschnitt',
+    icon: 'cut',
+    kind: 'unlock',
+    power: 'cut',
+    requires: [],
+    effect: 'Schneide durch mehrere Gegner am Boden oder in der Luft.',
+  },
+  force: {
+    name: 'Druckwelle',
+    icon: 'push',
+    kind: 'upgrade',
+    requires: [],
+    effect: 'Almighty Push schleudert Gegner mit 50 % mehr Wucht zurück.',
+  },
+  reach: {
+    name: 'Weitsog',
+    icon: 'pull',
+    kind: 'upgrade',
+    requires: ['pull'],
+    effect: 'Universal Pull erfasst Gegner bis 17 m statt 13 m.',
+  },
+  orbit: {
+    name: 'Ereignishorizont',
+    icon: 'core',
+    kind: 'upgrade',
+    requires: ['core'],
+    effect: 'Das Schwarze Loch hält Gegner 1 s länger in der Luft.',
+  },
+  rift: {
+    name: 'Tiefer Riss',
+    icon: 'cut',
+    kind: 'upgrade',
+    requires: ['cut'],
+    effect: 'Dimensionsschnitt verursacht 35 % mehr Schaden.',
+  },
+  flow: {
+    name: 'Energiefluss',
+    icon: 'bolt',
+    kind: 'passive',
+    requires: [],
+    effect: 'Regeneriere 15 statt 10 Energie pro Sekunde.',
+  },
+  blade: {
+    name: 'Klingenrausch',
+    icon: 'blade',
+    kind: 'passive',
+    requires: [],
+    effect: 'Jeder Katana-Treffer gibt 6 statt 3 Energie. Bis zu 20 pro Schwung.',
+  },
+  haste: {
+    name: 'Nachhall',
+    icon: 'dash',
+    kind: 'passive',
+    requires: [],
+    effect: 'Alle vier Kräfte sind 20 % schneller wieder bereit.',
+  },
+} as const satisfies Record<string, Card>
+export type CardId = keyof typeof cards
+export type Draft = { level: number; ends: number; choices: CardId[] }
+export type Progress = {
+  xp: number
+  level: number
+  owned: CardId[]
+  slots: (Active | null)[]
+  draft?: Draft
+}
+export type ProgressAction =
+  | { kind: 'pick'; level: number; card: CardId; slot?: number }
+  | { kind: 'bind'; power: Active; slot: number }
+export function freshProgress(): Progress {
+  return { xp: 0, level: 1, owned: [], slots: [null, null, null] }
+}
+export const has = (p: Player, id: CardId) => !!p.progress?.owned.includes(id)
+export function equipped(p: Player, power: Power) {
+  return (
+    power === 'push' ||
+    (!p.wallet && !p.progress) ||
+    !!(
+      p.progress?.slots.includes(power) &&
+      p.progress.owned.some((id) => {
+        const c = cards[id]
+        return c.kind === 'unlock' && c.power === power
+      })
+    )
+  )
+}
+export function eligible(p: Progress, id: CardId) {
+  const card = cards[id]
+  return !p.owned.includes(id) && card.requires.every((key: CardId) => p.owned.includes(key))
+}
+export function defaultSlot(p: Progress, power: Active) {
+  const i = preferred[power]
+  return p.slots[i] === null ? i : p.slots.indexOf(null)
+}
+export function powerRange(p: Player, power: Power, base: number) {
+  return power === 'pull' && has(p, 'reach') ? base + 4 : base
+}

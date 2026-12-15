@@ -1,3 +1,4 @@
+import { ProgressMenu } from './progressMenu'
 import { closeMap } from './valleyMap'
 import { atGate, nearby, available, offers } from '../shared/survival'
 import { crewStyle } from './crewStyle'
@@ -189,6 +190,7 @@ export async function makeGame(send: (input: Input) => void) {
   const danger = hazards(scene)
   const enemies = crowd(scene, (p) => sound('bodyDrop', p))
   const controls = new Controls(canvas)
+  const progressMenu = new ProgressMenu(controls)
   const label = el('partnerTag'),
     notice = el('notice'),
     arrow = el('incoming')
@@ -240,6 +242,7 @@ export async function makeGame(send: (input: Input) => void) {
   el('focus').onclick = () => void controls.capture()
 
   function stop() {
+    progressMenu.reset()
     closeMap()
     running = false
     window.clearInterval(timer)
@@ -316,6 +319,7 @@ export async function makeGame(send: (input: Input) => void) {
     if (profile) canvas.dispatchEvent(new CustomEvent('game-frame', { detail: s }))
     timeline.push(state)
     prediction.reconcile(me)
+    progressMenu.update(state, me)
     updateHud(state, me, ally)
   }
 
@@ -607,7 +611,7 @@ export async function makeGame(send: (input: Input) => void) {
       sound(`slash${clip.step}`, clip.where)
       bladeAudio.delete(id)
     }
-    el('resume').hidden = controls.active
+    el('resume').hidden = controls.modal || controls.active
     const { a, b, alpha } = timeline.sample(dt)
     const input = controls.read(state.round, seq + 1, false)
     const hero = me.hp ? prediction.sample(input, debt) : me
@@ -650,13 +654,13 @@ export async function makeGame(send: (input: Input) => void) {
       const actor = id === me.id ? local : other,
         age = (now - start) / 1000
       const core = cores.find((c) => c.owner === id)
-      if (age > 1.3 || (core && DURATION - core.life >= 5)) {
+      if (age > 1.3 || (core && (core.duration ?? DURATION) - core.life >= 5)) {
         chargeHands.delete(id)
         continue
       }
       const palm = actor.palm()
       if (core) {
-        const blend = Math.min(1, (DURATION - core.life) / 5)
+        const blend = Math.min(1, ((core.duration ?? DURATION) - core.life) / 5)
         core.x = palm.x + (core.x - palm.x) * blend
         core.y = palm.y + (core.y - palm.y) * blend
         core.z = palm.z + (core.z - palm.z) * blend

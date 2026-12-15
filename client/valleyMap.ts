@@ -10,7 +10,13 @@ canvas.height = 826
 canvas.setAttribute('aria-label', 'Aschental – Straßen, Gruppenposition und Tore')
 canvas.hidden = true
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyM' && !e.repeat && !document.getElementById('hud')?.hidden) shown = !shown
+  if (
+    !document.querySelector('#powers:not([hidden])') &&
+    e.code === 'KeyM' &&
+    !e.repeat &&
+    !document.getElementById('hud')?.hidden
+  )
+    shown = !shown
 })
 window.addEventListener('blur', () => (shown = false))
 export function closeMap() {

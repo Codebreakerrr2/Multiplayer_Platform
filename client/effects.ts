@@ -456,7 +456,9 @@ export function createEffects(scene: Scene) {
         return {
           ...c,
           compression,
-          radius: (0.23 + 1.21 * Math.min(1, (DURATION - c.life) / 46)) * (1 - 0.62 * compression ** 3),
+          radius:
+            (0.23 + 1.21 * Math.min(1, ((c.duration ?? DURATION) - c.life) / 46)) *
+            (1 - 0.62 * compression ** 3),
         }
       })
       live.push(...hands)

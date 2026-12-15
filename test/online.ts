@@ -460,6 +460,15 @@ async function checkSurvivalDuo() {
     }
     peers[index].room.send('input', input)
   }
+  for (const i of [0, 1]) {
+    assert.deepEqual(latest().players[i].progress?.slots, [null, null, null])
+    for (const power of ['core', 'cut', 'pull'] as const) send(i, { power })
+  }
+  await until('Gesperrte Kräfte verworfen', () => latest().players.every((p) => p.ack >= 3))
+  assert.ok(
+    latest().players.every((p) => p.energy === 100 && Object.values(p.cooldowns).every((n) => n === 0)),
+  )
+  assert.equal(latest().cores.length, 0)
   // Both players contribute to the first wave using live snapshots only.
   const stop = Date.now() + 8500
   while (!latest().run!.nextWave && Date.now() < stop) {
@@ -487,6 +496,17 @@ async function checkSurvivalDuo() {
   assert.ok(clear.players.every((p) => p.wallet!.marks > 400))
   const payer = clear.players[0].wallet!.marks >= clear.players[1].wallet!.marks ? 0 : 1
   assert.ok(clear.players[payer].wallet!.marks >= 950)
+  for (const [i, p] of clear.players.entries()) {
+    const draft = p.progress!.draft!
+    assert.equal(draft.choices.length, 3)
+    const card = i === 0 ? 'pull' : draft.choices.find((id) => id !== 'pull')!
+    send(i, { progress: { kind: 'pick', card, level: draft.level } })
+  }
+  await until('Zwei unabhängige Kraftwahlen', () =>
+    latest().players.every((p) => p.progress?.owned.length === 1),
+  )
+  assert.equal(latest().players[0].progress!.owned[0], 'pull')
+  assert.notEqual(latest().players[1].progress!.owned[0], 'pull')
   const limit = Date.now() + 6400
   while (latest().players.some((p) => p.x < 54) && Date.now() < limit) {
     const s = latest()

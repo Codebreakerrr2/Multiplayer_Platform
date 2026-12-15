@@ -112,6 +112,11 @@ function lobby(s: Snapshot) {
       Math.floor((s.tick - s.run.started) / HZ) +
       ' s'
     el('record').textContent =
+      'Kraftlevel ' +
+      me.progress?.level +
+      '  ·  ' +
+      me.progress?.xp +
+      ' XP  ·  ' +
       (me.wallet?.earned ?? 0) +
       ' Flutmarken verdient   ·   ' +
       Object.keys(s.run.unlocked ?? {}).length +
@@ -150,7 +155,7 @@ function lobby(s: Snapshot) {
   const info = s.solo
     ? s.phase === 'won'
       ? 'Aschenstadt ist sicher. Starte eine neue Partie mit der Revanche.'
-      : 'Weiche mit C aus. Zieh die Gruppe mit dem Sog zusammen und drücke E.'
+      : 'Weiche mit C aus. Halte dir mit F den Rücken frei und wähle nach der ersten Welle eine Kraft.'
     : !other
       ? s.disconnected
         ? 'Dein Partner hat die Verbindung getrennt. Der Raum bleibt für einen neuen Beitritt offen.'

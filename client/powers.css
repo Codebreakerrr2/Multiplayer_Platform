@@ -1,0 +1,272 @@
+#powerXp {
+  position: absolute;
+  left: var(--edge);
+  top: calc(var(--edge) + 71px);
+  width: clamp(182px, 18vw, 290px);
+  padding: 7px 12px 8px;
+  background: linear-gradient(100deg, #11141cf5, #17161dcc 85%, transparent);
+  font: 600 clamp(13px, 1.08vw, 17px) var(--condensed);
+  color: #e6d3ff;
+}
+#powerXp > div:first-child,
+.powerFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#powerXp b {
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+}
+#powerXp span {
+  font-variant-numeric: tabular-nums;
+  color: #f6eadf;
+}
+#powerXp small {
+  color: #d8d1cc;
+  font-size: 0.92em;
+  letter-spacing: 0.025em;
+}
+.xpTrack,
+.pickClock {
+  height: 4px;
+  background: #ffffff28;
+  margin: 5px 0;
+}
+.xpTrack i,
+.pickClock i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #846cdd, #d9bcff);
+  transform-origin: left;
+  transition: transform 0.15s;
+}
+#hud:has(#powerXp:not([hidden])) #ally {
+  top: calc(var(--edge) + 147px);
+}
+.skill.locked {
+  --tone: #b5aea9 !important;
+  color: #aaa5a4;
+  background: #19191ee8;
+  border-color: #554e4e;
+}
+.skill.locked .glyph {
+  opacity: 0.42;
+}
+.skill.locked kbd {
+  opacity: 0.56;
+}
+.skill.enhanced b:after {
+  content: ' +';
+  color: var(--tone);
+}
+#powers {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  z-index: 18;
+  background:
+    radial-gradient(ellipse at 50% 40%, #11111e73, #0b0c14e0), linear-gradient(#0b101988, #15111a87);
+  backdrop-filter: blur(4px);
+  overflow: auto;
+  padding: 14px;
+}
+.powerSheet {
+  width: min(94vw, 1060px);
+  text-align: center;
+  animation: powerRise 0.24s ease-out;
+}
+@keyframes powerRise {
+  from {
+    transform: translateY(12px);
+    opacity: 0.2;
+  }
+}
+.powerKicker,
+.powerCard .kind,
+.powerCard .bind {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font: 700 clamp(13px, 1.21vw, 17px) var(--condensed);
+  color: var(--shine, #ffb977);
+}
+.powerKicker {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: center;
+  letter-spacing: 0.22em;
+}
+.powerKicker:before,
+.powerKicker:after {
+  content: '';
+  width: 6em;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e6a970);
+}
+.powerKicker:after {
+  transform: scaleX(-1);
+}
+#powerTitle {
+  font: italic 900 clamp(32px, 5.6vh, 60px) / 1.08 var(--heavy);
+  margin: 7px 0 clamp(12px, 3vh, 28px);
+  color: #fff3df;
+  text-transform: uppercase;
+  text-shadow: 0 3px 20px #0008;
+}
+.powerCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(9px, 1.4vw, 20px);
+}
+.powerCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 1.15vh, 13px);
+  padding: clamp(12px, 2.4vh, 24px) clamp(10px, 1.6vw, 24px);
+  background:
+    radial-gradient(ellipse at 50% 33%, color-mix(in srgb, var(--shine) 15%, transparent), transparent 60%),
+    linear-gradient(150deg, #222431, #10111afb 84%);
+  border: 1px solid color-mix(in srgb, var(--shine) 49%, #171823);
+  border-top: 3px solid var(--shine);
+  box-shadow: 0 12px 34px #06061166;
+  color: #fff4e5;
+  transition:
+    transform 0.16s,
+    border-color 0.16s;
+  cursor: pointer;
+}
+.powerCard:after {
+  position: absolute;
+  inset: 5px;
+  content: '';
+  border: 1px solid #fff1;
+  pointer-events: none;
+}
+.powerCard:is(:hover, :focus-visible, [aria-pressed='true']):enabled {
+  transform: translateY(-5px);
+  border-color: var(--shine);
+  box-shadow:
+    0 0 30px color-mix(in srgb, var(--shine) 17%, transparent),
+    inset 0 0 34px color-mix(in srgb, var(--shine) 9%, transparent);
+}
+.powerCard:disabled {
+  opacity: 0.59;
+  cursor: default;
+}
+.powerCard .kind {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.powerCard kbd {
+  background: color-mix(in srgb, var(--shine) 10%, #101019);
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 2px 8px;
+  color: inherit;
+  font: 700 17px var(--condensed);
+}
+.sigil {
+  position: relative;
+  height: clamp(72px, 19vh, 196px);
+  width: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--shine);
+}
+.sigil svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--shine) 26%, transparent));
+}
+.sigil svg + svg {
+  height: 35%;
+  width: 35%;
+  stroke-width: 1.55;
+  filter: drop-shadow(0 0 7px currentColor);
+}
+.powerCard strong {
+  font: italic 900 clamp(19px, 2.36vw, 34px) / 1.06 var(--heavy);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.powerCard .effect {
+  font: 500 clamp(15px, 1.54vw, 21px) / 1.26 var(--condensed);
+  max-width: 26ch;
+  min-height: 3.85em;
+  color: #e3dee1;
+}
+.powerCard .bind {
+  border-top: 1px solid #fff2;
+  padding-top: clamp(8px, 1.6vh, 17px);
+  width: 100%;
+  margin-top: auto;
+  letter-spacing: 0.09em;
+}
+.pickClock {
+  margin: clamp(14px, 3vh, 28px) 0 11px;
+  height: 3px;
+}
+.pickClock i {
+  background: #ffbb77;
+  transition: transform 0.08s linear;
+}
+.powerFoot,
+.powerSheet p {
+  font: 500 clamp(14px, 1.5vw, 20px) var(--condensed);
+  color: #e5dfdc;
+  margin: 10px 0 0;
+}
+.powerFoot b {
+  color: #ffd69c;
+}
+.powerFoot button {
+  font-weight: bold;
+  padding: 10px 15px;
+  border: 1px solid #fff4;
+}
+#powers.pending .powerCard {
+  pointer-events: none;
+}
+@media (max-height: 570px) {
+  .sigil {
+    height: 15vh;
+  }
+  .powerCard .effect {
+    min-height: 3.1em;
+  }
+  .powerSheet {
+    width: min(93vw, 900px);
+  }
+}
+@media (max-width: 600px) {
+  .powerCard .kind {
+    letter-spacing: 0.02em;
+    gap: 4px;
+    flex-direction: column;
+  }
+  .powerCard strong {
+    font-size: 15px;
+  }
+  .powerCard .effect,
+  .powerCard .bind {
+    font-size: 13px;
+  }
+  .powerCard {
+    padding: 9px 5px;
+  }
+  .powerFoot {
+    text-align: left;
+  }
+  .powerFoot span + span {
+    text-align: right;
+  }
+}

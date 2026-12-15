@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { chromium, type Browser, type Page } from 'playwright-core'
+import type { Snapshot } from '../shared/game'
 import { WALKWAY } from '../shared/level'
 
 // No shared browser profile, injected game state or test-only server commands.
@@ -143,6 +144,79 @@ async function jumpAndFight(page: Page) {
   await page.waitForFunction(() => Number(document.getElementById('kills')?.textContent) > 0)
 }
 
+// Observe public stats frames only. Both clients use the regular mouse and keyboard.
+async function draftInDuo(a: Page, b: Page) {
+  const pages = [a, b]
+  await Promise.all(
+    pages.map(async (page, index) => {
+      await page.waitForFunction(() => document.getElementById('xp')?.textContent === '0 / 100 XP')
+      await page.keyboard.press('2')
+      await page.waitForTimeout(200)
+      for (let turn = 0; turn < 24; turn++) {
+        const attacking = await page.evaluate(async (i) => {
+          const s = await new Promise<Snapshot>((resolve) => {
+            const canvas = document.getElementById('game')!
+            const controller = new AbortController()
+            canvas.addEventListener(
+              'game-frame',
+              (event: Event) => {
+                const state = (event as CustomEvent<Snapshot>).detail
+                if (!state.players) return
+                controller.abort()
+                resolve(state)
+              },
+              { signal: controller.signal },
+            )
+          })
+          if (s.run?.nextWave || !s.enemies.length) return false
+          const p = s.players[i]
+          const sorted = s.enemies
+            .slice()
+            .sort((x, y) => Math.hypot(x.x - p.x, x.z - p.z) - Math.hypot(y.x - p.x, y.z - p.z))
+          const e = sorted[i] ?? sorted[0]
+          const yaw = Math.atan2(e.x - p.x, e.z - p.z),
+            pitch = Math.atan2(2.112 - 1.805 - e.height, Math.hypot(e.x - p.x, e.z - p.z))
+          window.dispatchEvent(
+            new MouseEvent('mousemove', {
+              buttons: 4,
+              movementX: Math.round((yaw - p.yaw) / 0.0023),
+              movementY: Math.round((pitch - p.pitch) / 0.0023),
+            }),
+          )
+          return true
+        }, index)
+        if (!attacking) break
+        await page.waitForTimeout(105)
+        await page.mouse.down()
+        await page.mouse.up()
+        await page.waitForTimeout(170)
+      }
+      await page.waitForSelector('#powers .powerCard', { timeout: 3500 })
+      assert.equal(await page.locator('#powers .powerCard').count(), 3)
+      assert.equal(await page.evaluate(() => !!document.pointerLockElement), false)
+    }),
+  )
+  await a.waitForTimeout(550)
+  const loaded = await a.innerText('#combo')
+  await a.click('[data-card=pull]')
+  await a.waitForSelector('#powers', { state: 'hidden', timeout: 2500 })
+  assert.equal(await a.innerText('#combo'), loaded)
+  assert.ok(await b.isVisible('#powers'))
+  await a.keyboard.press('k')
+  await a.waitForSelector('#powers .slotCard', { timeout: 2000 })
+  await a.keyboard.press('1')
+  await a.keyboard.press('2')
+  await a.waitForSelector('#powers', { state: 'hidden', timeout: 2000 })
+  assert.equal(await a.innerText('#skill-pull kbd'), 'Q')
+  assert.equal(await a.textContent('#weapon'), 'Pistole')
+  await a.keyboard.press('q')
+  await cooldown(a, 'pull')
+  await b.waitForSelector('#powers', { state: 'hidden', timeout: 9500 })
+  assert.match(await b.innerText('#level'), /2/)
+  await b.waitForFunction(() => document.getElementById('clock')!.textContent!.includes('2 / 5'))
+  console.log('✓ Drei Karten, Klick ohne Schuss, Pull auf Q, automatische Wahl und zweite Welle im Koop')
+}
+
 try {
   const a = await openClient()
   await start(a, '#solo')
@@ -201,22 +275,31 @@ try {
   await a.waitForSelector('#valleyMap', { state: 'visible', timeout: 3000 })
   await a.keyboard.press('m')
   await a.waitForSelector('#valleyMap', { state: 'hidden', timeout: 3000 })
+  for (const page of [a, b]) {
+    for (const name of ['pull', 'core', 'cut'])
+      assert.equal(await page.innerText('#cooldown-' + name), 'Gesperrt')
+  }
   await a.keyboard.press('e')
-  await cooldown(a, 'cut')
   await b.keyboard.press('q')
-  await cooldown(b, 'core')
+  await a.waitForTimeout(150)
+  assert.equal(await a.innerText('#cooldown-cut'), 'Gesperrt')
+  assert.equal(await b.innerText('#cooldown-core'), 'Gesperrt')
   await Promise.all(
-    [a, b].map((p) => p.waitForFunction(() => Number(document.getElementById('kills')?.textContent) > 0)),
+    [a, b].map(async (page) => {
+      await page.keyboard.press('f')
+      await cooldown(page, 'push')
+    }),
   )
   await Promise.all([defeat(a), defeat(b)])
   assert.equal(await a.innerText('#result'), await b.innerText('#result'))
   await Promise.all([start(a), start(b)])
+  await draftInDuo(a, b)
   await b.close()
   await a.waitForFunction(() => document.getElementById('hint')?.textContent?.includes('getrennt'))
   await a.click('#leave')
   await a.waitForSelector('#home')
   assert.deepEqual(errors, [])
-  console.log('✓ Duo, Tiefpunkt, gemeinsamer Abschuss, Revanche und Partnerverlust')
+  console.log('✓ Duo, Startkräfte, Stoß, Revanche und Partnerverlust')
 } finally {
   await Promise.allSettled(browsers.map((b) => b.close()))
 }

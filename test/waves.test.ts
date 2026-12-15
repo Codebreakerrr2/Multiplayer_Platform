@@ -117,6 +117,11 @@ test('Duo pays once, collision lasts through opening, Titanherz is personal', ()
   advance(sim, 8)
   assert.ok(a.x < 48)
   advance(sim, 22)
+  for (const [index, p] of s.players.entries()) {
+    const draft = p.progress!.draft!
+    send(sim, { progress: { kind: 'pick', level: draft.level, card: draft.choices[0] } }, index)
+  }
+  sim.step()
   const total = a.wallet!.marks + b.wallet!.marks
   send(sim, { buy: 'gate' }, 1)
   send(sim, { buy: 'gate' })

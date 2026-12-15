@@ -1,3 +1,4 @@
+import type { Progress, ProgressAction } from './progression'
 import { inValley, valleyWalls, allOpen, bounds, platform } from './valley'
 import { gateX, type Wallet, type Run, type Offer } from './survival'
 // Fixed server steps. Distances are in metres, all timers are in ticks.
@@ -75,6 +76,7 @@ export type Gun = keyof typeof guns
 export type Weapon = Gun | 'katana'
 export interface Player extends Motion {
   wallet?: Wallet
+  progress?: Progress
   id: string
   yaw: number
   pitch: number
@@ -123,6 +125,7 @@ export interface Core extends Position {
   vz: number
   owner: string
   life: number
+  duration?: number
 }
 // The rising core continues to pull along the full path it swept over the ground.
 export function inCorePath(e: Point, core: Core) {
@@ -170,6 +173,7 @@ export interface Input {
   dash: boolean
   jump: boolean
   buy?: Offer
+  progress?: ProgressAction
   equip?: Weapon
   reload?: boolean
   held?: boolean

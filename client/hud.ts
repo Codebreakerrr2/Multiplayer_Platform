@@ -1,3 +1,4 @@
+import { bindings, thresholds, type Active, preferred } from '../shared/progression'
 import { runHud } from './runHud'
 import { HZ, POWERS, type Snapshot, type Player, type Power } from '../shared/game'
 import { icon } from './icons'
@@ -81,11 +82,39 @@ export function updateHud(state: Snapshot, me: Player, ally?: Player) {
     el<HTMLMeterElement>('allyHealth').value = ally.hp
     el('ally').children[1].textContent = ally.hp > 0 ? 'Partner' : 'Ausgeschieden'
   }
+  const p = me.progress
+  el('powerXp').hidden = !p || !me.hp
+  if (p) {
+    const levels = thresholds(state.solo),
+      next = levels[p.level],
+      start = levels[p.level - 1]
+    display('level', 'Kraftlevel ' + p.level)
+    display('xp', next ? p.xp + ' / ' + next + ' XP' : p.xp + ' XP')
+    el('powerXp').querySelector('i')!.style.transform =
+      'scaleX(' + (next ? Math.min(1, (p.xp - start) / (next - start)) : 1) + ')'
+    display('buildHint', next && p.xp >= next ? 'Aufstieg nach der Welle' : '[K] Kräfte belegen')
+  }
+  const empty = [0, 1, 2].filter((i) => !p?.slots[i])
   for (const key of slots) {
+    const active = key !== 'dash' && key !== 'push'
+    const slot = active && p ? p.slots.indexOf(key) : -1
+    const locked = !!(p && active && slot < 0)
+    const position = active ? (p ? (locked ? empty.shift()! : slot) : preferred[key as Active]) : 0
     const ticks = key === 'dash' ? me.dashCooldown : me.cooldowns[key]
     const cost = key === 'dash' ? 0 : POWERS[key].cost
     const box = el('skill-' + key)
+    box.style.order = String(key === 'push' ? 1 : key === 'dash' ? 5 : position + 2)
+    box.classList.toggle('locked', locked)
+    box.querySelector('kbd')!.textContent = active ? bindings[position] : keys[key]
     box.classList.toggle('spent', !!ticks || me.energy < cost)
+    const upgraded = p?.owned.some(
+      (id) => ({ push: 'force', core: 'orbit', cut: 'rift', pull: 'reach', dash: '' })[key] === id,
+    )
+    box.classList.toggle('enhanced', !!upgraded)
+    if (locked) {
+      display('cooldown-' + key, 'Gesperrt')
+      continue
+    }
     display(
       'cooldown-' + key,
       ticks

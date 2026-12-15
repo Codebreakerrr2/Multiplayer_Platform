@@ -2,7 +2,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { distance, groundAt, stride, type Enemy, type Snapshot, type Point } from '../shared/game'
 import { createActor } from './actors'
 import { fallTime, thrown, type CrewHit } from './crewMotion'
-import { sliceTime, type Landing } from './katanaFall'
+import { sliceLifetime, type Landing } from './katanaFall'
 import { blend } from './timeline'
 import { visibility } from './camera'
 
@@ -70,7 +70,7 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
           body.pieces ??= body.split(body.death, land)
           body.pieces(body.age, visibility(body.pose, hero, camera))
           body.age += dt
-          if (body.age >= sliceTime) {
+          if (body.age >= sliceLifetime(body.death)) {
             body.dispose()
             bodies.delete(id)
           }
@@ -85,7 +85,7 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
           body.head(body.age, visibility(body.pose, hero, camera))
         } else if (a.enemies.some((e) => e.id === id)) continue
         const descent = hit?.source === 'collapse' && body.pose.height > 1 ? 0.57 : 0
-        if (!hit || body.age >= (body.head ? sliceTime : fallTime + descent)) {
+        if (!hit || body.age >= (body.head ? sliceLifetime(hit) : fallTime + descent)) {
           body.dispose()
           bodies.delete(id)
           continue

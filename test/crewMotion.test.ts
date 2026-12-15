@@ -385,3 +385,36 @@ test('Only lethal gun headshots detach the complete head and release its rig aft
   }
   engine.dispose()
 })
+
+test('A high dimension cut keeps both pieces alive through landing and then releases them', () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine)
+  let landed = 0
+  const actors = crowd(scene, () => landed++)
+  const empty = new Simulation(true).state
+  const flying = { ...enemy, x: 3, z: -4, height: 14, pulled: true }
+  const eye = { x: 8, z: -4 }
+  const frame = { ...empty, enemies: [flying] }
+  actors.update(0, 1 / 60, frame, frame, 0, eye, eye)
+  actors.hit({
+    ...hit,
+    x: 3,
+    y: 14,
+    z: -4,
+    source: 'cut',
+    kill: true,
+    blade: { step: 'cut', reaction: 'diagonal' },
+  })
+  const draw = (n: number) => {
+    for (let i = 0; i < n; i++) actors.update(0, 1 / 60, empty, empty, 0, eye, eye)
+  }
+  draw(92)
+  assert.equal(landed, 2)
+  const parts = scene.meshes.filter((m) => m.name === 'katana-upper' || m.name === 'katana-lower')
+  assert.equal(parts.length, 2)
+  for (const part of parts) assert.ok(part.visibility > 0.5)
+  draw(40)
+  assert.ok(parts.every((m) => m.isDisposed()))
+  assert.equal(scene.skeletons.length, 0)
+  engine.dispose()
+})

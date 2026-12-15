@@ -564,3 +564,36 @@ test('Shots remain centered with the player backed against the eastern ruin', ()
   targets[0].x = 20
   assert.equal(trace(p, 'pistol', targets).size, 0)
 })
+
+test('An aimed rift crosses the apex, severs captured enemies once and leaves the core alive', () => {
+  const sim = game()
+  const p = sim.state.players[0]
+  sim.input(p.id, input(1, { power: 'core', pitch: 0.23 }))
+  advance(sim, 1 + POWERS.core.windup + 73)
+  const core = sim.state.cores[0]
+  const pitch = -Math.atan2(14 - 1.92, distance(p, core))
+  sim.input(p.id, input(2, { power: 'cut', pitch }))
+  sim.input(p.id, input(3, { yaw: 0, pitch: 0.5 }))
+  const events = advance(sim, 1 + POWERS.cut.windup)
+  const cast = events.find((e) => e.type === 'cast' && e.power === 'cut')
+  assert.ok(cast?.type === 'cast' && cast.airCut?.pitch === pitch && cast.airCut.coreDistance)
+  const hits = events.filter((e) => e.type === 'hit' && e.source === 'cut')
+  assert.ok(hits.length >= 3)
+  assert.ok(hits.every((e) => e.type === 'hit' && e.kill && e.y > 8 && e.blade?.reaction === 'diagonal'))
+  assert.equal(sim.state.cores.length, 1)
+  const ids = new Set(hits.map((e) => e.type === 'hit' && e.enemy))
+  assert.equal(ids.size, hits.length)
+  assert.ok(!advance(sim, 15).some((e) => e.type === 'hit' && ids.has(e.enemy)))
+})
+
+test('Upward rifts miss the ground lane and stop at solid cover', () => {
+  const { sim, p } = arena([0, -7], [-4, -7])
+  sim.input(p.id, input(1, { power: 'cut', pitch: -0.96 }))
+  assert.ok(!advance(sim, 1 + POWERS.cut.windup).some((e) => e.type === 'hit'))
+  const blocked = arena([0, 5])
+  Object.assign(blocked.p, { x: 0, z: 1 })
+  blocked.sim.input(blocked.p.id, input(1, { power: 'cut', pitch: -0.12, yaw: 0 }))
+  const events = advance(blocked.sim, 1 + POWERS.cut.windup)
+  assert.ok(events.some((e) => e.type === 'cast' && e.range < 2.1))
+  assert.ok(!events.some((e) => e.type === 'hit'))
+})

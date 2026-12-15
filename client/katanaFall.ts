@@ -5,6 +5,10 @@ import { groundAt, stride, type Point } from '../shared/game'
 import type { CrewHit } from './crewMotion'
 
 export const sliceTime = 1.48
+export function sliceLifetime(hit: CrewHit) {
+  const height = Math.max(0, hit.y - groundAt(hit.x, hit.z))
+  return Math.max(sliceTime, 0.66 + Math.sqrt(height / 10.5))
+}
 export type Landing = (where: Point) => void
 
 // The two panels keep the skeleton frozen at contact. Sample it once, so
@@ -12,6 +16,7 @@ export type Landing = (where: Point) => void
 export function fallingPiece(mesh: Mesh, shadow: Mesh, hit: CrewHit, upper: boolean | 'head', land: Landing) {
   const root = mesh.parent as TransformNode
   const points = mesh.getPositionData(true)!
+  const lifetime = sliceLifetime(hit)
   const head = upper === 'head'
   const shadowSize = head ? 0.45 : upper ? 1.12 : 0.88
   const pivot = new Vector3(0, (upper ? 1.39 : 0.56) * mesh.scaling.y, 0)
@@ -48,7 +53,7 @@ export function fallingPiece(mesh: Mesh, shadow: Mesh, hit: CrewHit, upper: bool
   })
   return (age: number, opacity: number) => {
     const t = head ? age : Math.max(0, age - 0.037)
-    const fade = Math.min(1, Math.max(0, (sliceTime - age) / 0.28))
+    const fade = Math.min(1, Math.max(0, (lifetime - age) / 0.28))
     flash = Math.max(0, 1 - age / 0.115)
     mesh.visibility = opacity * fade
     if (rest) {

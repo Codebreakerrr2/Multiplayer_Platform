@@ -32,7 +32,8 @@ import {
 } from '../shared/game'
 
 import { guns, type Gun } from '../shared/game'
-import { trace, type Impact } from './shots'
+import { EYE_HEIGHT } from '../shared/camera'
+import { trace, wallDistance, type Impact } from './shots'
 const powers = Object.keys(POWERS) as Power[]
 const towards = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
 const at = (p: Position) => ({ x: p.x, y: p.y, z: p.z })
@@ -512,7 +513,58 @@ export class Simulation {
     Object.assign(b, { owner, vx: Math.sin(yaw) * speed, vz: Math.cos(yaw) * speed, vy: lift, strike: 0 })
   }
 
+  private airCut(p: Player, yaw: number, pitch: number) {
+    const origin = { x: p.x, y: p.y + EYE_HEIGHT, z: p.z }
+    const flat = Math.cos(pitch)
+    const dir = { x: Math.sin(yaw) * flat, y: -Math.sin(pitch), z: Math.cos(yaw) * flat }
+    // A diagonal through the apex needs more travel than the ground lane.
+    const range = wallDistance(origin, dir, 22)
+    const project = (q: Position) => {
+      const x = q.x - origin.x,
+        y = q.y - origin.y,
+        z = q.z - origin.z
+      const along = x * dir.x + y * dir.y + z * dir.z
+      return { along, offset: Math.hypot(x - along * dir.x, y - along * dir.y, z - along * dir.z) }
+    }
+    // Widen the seam locally when it actually intersects a gravity core.
+    // Looking past a core never selects its victims automatically.
+    let coreDistance: number | undefined
+    for (const core of this.state.cores) {
+      const { along, offset } = project(core)
+      if (along > 0 && along < range && offset <= 1.85 && along < (coreDistance ?? Infinity))
+        coreDistance = along
+    }
+    this.events.push({
+      type: 'cast',
+      power: 'cut',
+      player: p.id,
+      yaw,
+      range,
+      ...at(p),
+      airCut: { pitch, coreDistance },
+    })
+    for (const e of this.state.enemies) {
+      if (!e.hp) continue
+      const q = { x: e.x, y: e.y + e.height + 1.05, z: e.z }
+      const { along, offset } = project(q)
+      if (along < 0 || along > range) continue
+      const widened = coreDistance !== undefined && Math.abs(along - coreDistance) < 4
+      if (offset > (widened ? 3.9 : 1.85)) continue
+      const length = Math.hypot(q.x - origin.x, q.y - origin.y, q.z - origin.z)
+      if (length < 0.001) continue
+      const toward = {
+        x: (q.x - origin.x) / length,
+        y: (q.y - origin.y) / length,
+        z: (q.z - origin.z) / length,
+      }
+      if (wallDistance(origin, toward, length) < length) continue
+      this.launch(e, p.id, yaw, 5, 3, 14)
+      this.damage(e, p.id, 'cut', 100, yaw + 1.19, 'cut')
+    }
+  }
+
   private resolve(p: Player, key: Power, yaw: number, pitch: number) {
+    if (key === 'cut' && pitch < -0.035) return this.airCut(p, yaw, pitch)
     const s = this.state
     const range = POWERS[key].range
     const end = key === 'core' ? coreTarget({ ...p, yaw, pitch }) : aimPoint(p, yaw, range, 0)

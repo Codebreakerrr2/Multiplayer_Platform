@@ -1,7 +1,8 @@
 import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
-import { HZ, POWERS, RADIUS, type Core, type Point, type Power } from '../shared/game'
+import { EYE_HEIGHT } from '../shared/camera'
+import { type AirCut, HZ, POWERS, RADIUS, type Core, type Point, type Power } from '../shared/game'
 import { groundAt } from '../shared/level'
 import { Blood } from './blood'
 import { Trails } from './ribbons'
@@ -39,7 +40,7 @@ const duration = {
   slash3: 0.27,
 }
 type Burst = keyof typeof duration
-type Contact = Point & { y?: number }
+type Contact = Point & { y?: number; airCut?: AirCut }
 type Cue =
   | { kind: 'edge'; tip: Vector3; step: number }
   | { kind: Burst }
@@ -51,6 +52,7 @@ type Pulse = Point &
     range: number
     age: number
     duration: number
+    airCut?: AirCut
   }
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x))
@@ -174,6 +176,64 @@ function wave(lines: Trails, u: number, range: number, pull: boolean) {
     }
   } else {
     orbit(lines, 0.13, 0.4 + front * 2, 0, -0.54, tau, 0.15 * fade, amber, fade, true)
+  }
+}
+
+// Draw in the plane normal to the aimed ray. Both the painted edge and
+// the post-process distortion use the same tilted world-space endpoints.
+function skyRift(lines: Trails, u: number, p: Pulse, cut: AirCut, seams: Rift[]) {
+  const up = -Math.sin(cut.pitch),
+    flat = Math.cos(cut.pitch)
+  const sin = Math.sin(p.yaw),
+    cos = Math.cos(p.yaw)
+  const focus = cut.coreDistance ?? p.range * 0.73
+  const fade = (1 - u) ** 1.4
+  const edge = (x: number, y: number, d: number) => {
+    const z = d * flat - y * up
+    return new Vector3(p.x + x * cos + z * sin, p.y + EYE_HEIGHT + d * up + y * flat, p.z + z * cos - x * sin)
+  }
+  for (let j = 0; j < 3; j++) {
+    const t = clamp((u - 0.075 * j) * 1.25)
+    if (!t || t >= 1) continue
+    const center = j === 0 ? focus : Math.min(p.range, focus * (j === 1 ? 0.35 : 0.68) + t * p.range * 0.34)
+    const width = (j === 0 && cut.coreDistance !== undefined ? 4.3 : 2.55) * Math.min(1, t * 8)
+    const slope = j === 1 ? -0.42 : 0.48
+    const depth = (x: number) => Math.max(0, center - 0.072 * x * x)
+    const start = edge(-width, -width * slope, depth(width)),
+      end = edge(width, width * slope, depth(width))
+    seams.push({ start, end, force: fade * (j ? 0.72 : 1.32) })
+    for (let i = 0; i <= 40; i++) {
+      const v = i / 40,
+        x = (2 * v - 1) * width,
+        d = depth(x)
+      const y = x * slope + Math.sin(v * 28 + j) * 0.046 * bell(v)
+      lines.point(
+        x,
+        EYE_HEIGHT + d * up + y * flat,
+        d * flat - y * up,
+        (j ? 0.32 : 0.56) * bell(v) * fade,
+        j === 1 ? ice : cyan,
+        -fade,
+      )
+    }
+  }
+  for (let i = 0; i < 38; i++) {
+    const t = clamp(u * 1.6 - (i % 8) * 0.055)
+    if (!t || t >= 1) continue
+    const x = Math.sin(i * 47) * t * 3.7,
+      y = Math.cos(i * 13.4) * t * 2.7
+    const d = Math.min(p.range, focus * (0.78 + 0.22 * Math.sin(i) + t * 0.29))
+    lines.spark(
+      x,
+      EYE_HEIGHT + d * up + y * flat,
+      d * flat - y * up,
+      x * 0.18,
+      up * 0.55 + y * 0.16 * flat,
+      flat * 0.55 - y * 0.16 * up,
+      0.11 * bell(t),
+      i % 2 ? cyan : violet,
+      bell(t),
+    )
   }
 }
 
@@ -330,10 +390,16 @@ export function createEffects(scene: Scene) {
     const intensity = (kind === 'cut' ? 1.1 : 0.92) * fade * fade
     if (intensity <= impulse.intensity) return
     const reach = kind === 'pull' ? 2.7 + 1.9 * fade : 1.2 + (kind === 'cut' ? 7 : 4) * (1 - fade)
-    const distance = Math.min(p.range, reach)
+    const distance = Math.min(p.range, reach) * Math.cos(p.airCut?.pitch ?? 0)
     const x = p.x + Math.sin(p.yaw) * distance
     const z = p.z + Math.cos(p.yaw) * distance
-    impulse.position.set(x, groundAt(x, z) + 1.1, z)
+    impulse.position.set(
+      x,
+      p.airCut
+        ? p.y + EYE_HEIGHT - Math.sin(p.airCut.pitch) * Math.min(p.range, reach)
+        : groundAt(x, z) + 1.1,
+      z,
+    )
     const tint = tones[kind]
     impulse.diffuse.set((tint >> 16) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255)
     impulse.intensity = intensity
@@ -354,7 +420,7 @@ export function createEffects(scene: Scene) {
     }
     const contact = cue.kind === 'hit' || cue.kind === 'wall' || cue.kind === 'kill'
     const y = point.y ?? groundAt(point.x, point.z) + (contact ? 1.04 : 0)
-    pulses.push({ ...cue, x: point.x, y, z: point.z, yaw, range, age: 0, duration })
+    pulses.push({ ...cue, airCut: point.airCut, x: point.x, y, z: point.z, yaw, range, age: 0, duration })
   }
 
   return {
@@ -446,7 +512,8 @@ export function createEffects(scene: Scene) {
           case 'cut':
             illuminate(p.kind, p)
             bladeTrail(lines, p.kind, u * p.duration, p.range)
-            rupture(lines, u, p, seams)
+            if (p.airCut) skyRift(lines, u, p, p.airCut, seams)
+            else rupture(lines, u, p, seams)
             break
           case 'dash':
             dodge(lines, u, p.range)

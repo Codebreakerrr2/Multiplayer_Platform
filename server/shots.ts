@@ -21,6 +21,13 @@ function box(o: Position, d: Position, x: number, y: number, z: number, w: numbe
   slab(z - o.z, d.z, l)
   return near <= far ? near : Infinity
 }
+export function wallDistance(o: Position, d: Position, range: number) {
+  let limit = range
+  for (const b of BLOCKS)
+    if (b.height) limit = Math.min(limit, box(o, d, b.x, b.height / 2, b.z, b.hx, b.height / 2, b.hz))
+  return limit
+}
+
 export type Impact = { damage: number; zone: 'head' | 'body'; pellets: number; impact: Position }
 export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
   // Start at the player plane. Geometry behind the character cannot block a shot.
@@ -42,9 +49,7 @@ export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
       y: (up + flat * v) / len,
       z: ((flat - up * v) * sz - u * sx) / len,
     }
-    let limit = spec.range as number
-    for (const b of BLOCKS)
-      if (b.height) limit = Math.min(limit, box(o, d, b.x, b.height / 2, b.z, b.hx, b.height / 2, b.hz))
+    let limit = wallDistance(o, d, spec.range)
     let target: Enemy | undefined,
       head = false
     for (const e of enemies) {

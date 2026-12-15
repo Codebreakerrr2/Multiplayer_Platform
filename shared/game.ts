@@ -139,11 +139,12 @@ export interface Input {
   power: Power | null
 }
 export type DamageSource = Exclude<Power, 'core'> | 'collapse' | 'wall' | 'katana' | Gun
+export type AirCut = { pitch: number; coreDistance?: number }
 export type GameEvent = Position &
   (
     | { type: 'shot' | 'reload'; player: string; gun: Gun }
     | { type: 'swing' | 'slash'; player: string; step: Strike; yaw: number; range: number }
-    | { type: 'windup' | 'cast'; player: string; power: Power; yaw: number; range: number }
+    | { type: 'windup' | 'cast'; player: string; power: Power; yaw: number; range: number; airCut?: AirCut }
     | {
         type: 'hit'
         player: string

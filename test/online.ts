@@ -304,7 +304,57 @@ async function checkGuns() {
   await Promise.all(pair.map((peer) => peer.room.leave()))
 }
 
+async function checkAirCut() {
+  const a = observe(await new Client(endpoint).create('kai'))
+  const b = observe(await new Client(endpoint).joinById(a.room.roomId))
+  const pair = [a, b]
+  for (const peer of pair) peer.room.send('ready')
+  await until('Koop-Start für den Luftschnitt', () =>
+    pair.every((peer) => Array.from(peer.frames.values()).some((s) => s.phase === 'playing')),
+  )
+  const input: Input = {
+    seq: 1,
+    round: 1,
+    yaw: -Math.PI / 2,
+    pitch: 0.23,
+    forward: 0,
+    right: 0,
+    jump: false,
+    sprint: false,
+    dash: false,
+    melee: false,
+    power: 'core',
+  }
+  a.room.send('input', input)
+  await until('Schwarzes Loch erreicht den oberen Bereich', () =>
+    Array.from(b.frames.values()).some((s) => s.cores.some((c) => c.life <= 21)),
+  )
+  const state = Array.from(b.frames.values()).at(-1)!
+  const partner = state.players.find((p) => p.id === b.room.sessionId)!
+  const core = state.cores[0]
+  b.room.send('input', {
+    ...input,
+    power: 'cut',
+    yaw: Math.atan2(core.x - partner.x, core.z - partner.z),
+    pitch: -Math.atan2(14 - 1.92, distance(partner, core)),
+  })
+  const cuts = (peer: typeof a) =>
+    peer.events.filter(
+      (e) => (e.type === 'cast' && e.power === 'cut') || (e.type === 'hit' && e.source === 'cut'),
+    )
+  await until('Beide Clients sehen den Luftschnitt des Partners', () =>
+    pair.every((peer) => peer.events.some((e) => e.type === 'collapse')),
+  )
+  assert.deepEqual(cuts(a), cuts(b))
+  assert.ok(cuts(a).some((e) => e.type === 'cast' && e.airCut?.coreDistance))
+  assert.ok(
+    cuts(a).filter((e) => e.type === 'hit' && e.y > 8 && e.kill && e.player === b.room.sessionId).length >= 3,
+  )
+  await Promise.all(pair.map((peer) => peer.room.leave()))
+}
+
 try {
+  await checkAirCut()
   await checkGuns()
   await checkSolo()
   await checkDuo()

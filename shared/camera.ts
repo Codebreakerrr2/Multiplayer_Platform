@@ -1,3 +1,5 @@
+import { gateX } from './survival'
+import { WEST } from './level'
 import { HALF_X, HALF_Z, groundAt, BLOCKS, type Point } from './game'
 
 // The camera and the server ray share a fixed pivot. Collision may
@@ -6,7 +8,7 @@ export const HERO_SCALE = 1.1
 export const EYE_HEIGHT = 1.92 * HERO_SCALE
 export const MIN_PITCH = -1.42
 export const MAX_PITCH = 0.94
-export type Focus = Point & { y?: number }
+export type Focus = Point & { y?: number; gateLocked?: boolean }
 export function armLength(p: Focus, yaw: number, pitch: number, length: number) {
   const height = (p.y ?? 0) + EYE_HEIGHT
   const slope = Math.tan(pitch)
@@ -38,7 +40,9 @@ export function armLength(p: Focus, yaw: number, pitch: number, length: number) 
     const d = (length * i) / steps
     const floor = groundAt(p.x + d * x, p.z + d * z)
     if (
-      Math.abs(p.x + d * x) > HALF_X - 0.15 ||
+      (p.gateLocked && p.x + d * x > gateX - 0.5) ||
+      p.x + d * x < WEST + 0.15 ||
+      p.x + d * x > HALF_X - 0.15 ||
       Math.abs(p.z + d * z) > HALF_Z - 0.15 ||
       floor + 0.27 > height + d * slope
     ) {

@@ -1,3 +1,5 @@
+import { marketWard } from './market'
+import { WEST } from '../shared/level'
 import { Halos } from './halos'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -239,7 +241,10 @@ export function buildCity(scene: Scene, paint: ShaderMaterial) {
     if (!chunks.has(key)) chunks.set(key, new Scenery())
     return chunks.get(key)!
   }
-  BLOCKS.forEach((b, i) => prop(sector(b.x, b.z), b, i, halos))
+  BLOCKS.forEach((b, i) => {
+    if (b.kind !== 'market') prop(sector(b.x, b.z), b, i, halos)
+  })
+  const gateMotion = marketWard(scene, paint, sector, halos)
   for (const w of TERRACES) {
     const g = sector(w.left, w.near)
     // Shallow steps over a continuous collision slope, for smooth dash travel.
@@ -396,12 +401,15 @@ export function buildCity(scene: Scene, paint: ShaderMaterial) {
   for (const side of [-1, 1])
     for (const across of [true, false]) {
       const end = across ? HALF_Z : HALF_X
-      for (let i = 0, u = -end + 3; u < end; u += 7, i++) {
+      for (let i = 0, u = (across ? -end : WEST) + 3; u < end; u += 7, i++) {
         const n = (i * 17 + (across ? 3 : 6) + side * 2 + 19) % 13
-        const d = (across ? HALF_X : HALF_Z) + 8 + (n % 4) * 2
+        const d = (across ? (side < 0 ? -WEST : HALF_X) : HALF_Z) + 8 + (n % 4) * 2
         const x = across ? side * d : u,
           z = across ? u : side * d
-        const g = sector(across ? side * (HALF_X + 1) : u, across ? u : side * (HALF_Z + 1))
+        const g = sector(
+          across ? side * ((side < 0 ? -WEST : HALF_X) + 1) : u,
+          across ? u : side * (HALF_Z + 1),
+        )
         const h = 7.8 + n * 0.56,
           r = 2.7 + (n % 3) * 0.42
         const facade = n % 2 ? 0x38333a : 0x443f42
@@ -450,8 +458,8 @@ export function buildCity(scene: Scene, paint: ShaderMaterial) {
   for (const side of [-1, 1])
     for (const across of [true, false]) {
       const end = across ? HALF_Z : HALF_X
-      for (let u = -end + 4; u < end; u += 8) {
-        const x = across ? side * (HALF_X + 1) : u,
+      for (let u = (across ? -end : WEST) + 4; u < end; u += 8) {
+        const x = across ? side * ((side < 0 ? -WEST : HALF_X) + 1) : u,
           z = across ? u : side * (HALF_Z + 1),
           g = sector(x, z)
         const part = (a: number, y: number, d: number, w: number, h: number, t: number, c: number) =>
@@ -473,9 +481,9 @@ export function buildCity(scene: Scene, paint: ShaderMaterial) {
         }
       }
     }
-  for (const x of [-HALF_X, HALF_X])
+  for (const x of [WEST, HALF_X])
     for (const z of [-HALF_Z, HALF_Z])
       tower(sector(x, z), x + Math.sign(x) * 2, z + Math.sign(z) * 2, 3.3, 12)
   for (const [key, g] of chunks) g.finish(scene, paint, 'Aschenstadt ' + key).freezeWorldMatrix()
-  return halos.finish(scene)
+  return { halos: halos.finish(scene), gateMotion }
 }

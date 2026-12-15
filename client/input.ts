@@ -8,6 +8,7 @@ export class Controls {
   active = false
   private keys = new Set<string>()
   private equip?: Weapon
+  private buy?: 'shotgun' | 'rifle'
   private reload = false
   private jump = false
   private held = false
@@ -48,6 +49,8 @@ export class Controls {
       if (e.code === 'Digit3') this.equip = 'shotgun'
       if (e.code === 'Digit4') this.equip = 'rifle'
       if (/^Digit[1-4]$/.test(e.code)) this.held = false
+      if (e.code === 'KeyG') this.buy = 'shotgun'
+      if (e.code === 'KeyB') this.buy = 'rifle'
       if (e.code === 'KeyR') this.reload = true
       if (e.code === 'KeyF') this.queued.push('push')
       if (e.code === 'KeyE') this.queued.push('cut')
@@ -91,6 +94,7 @@ export class Controls {
   }
 
   release() {
+    this.buy = undefined
     this.equip = undefined
     this.reload = false
     this.held = false
@@ -119,12 +123,14 @@ export class Controls {
       power: this.queued[0] ?? (this.keys.has('KeyF') ? 'push' : null),
       dash: this.dash,
       jump: this.jump,
+      buy: this.buy,
       equip: this.equip,
       reload: this.reload,
       held: this.held,
       melee: this.taps > 0,
     }
     if (consume) {
+      this.buy = undefined
       this.equip = undefined
       this.reload = false
       this.queued.shift()

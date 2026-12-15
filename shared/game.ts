@@ -1,3 +1,4 @@
+import { gateX, type Wallet, type Run, type Offer } from './survival'
 // Fixed server steps. Distances are in metres, all timers are in ticks.
 export const HZ = 30
 export const MATCH = HZ * 60
@@ -15,7 +16,7 @@ export const DASH_TICKS = dashSteps.length
 export const DASH_RANGE = dashSteps.reduce((sum, d) => sum + d, 0)
 export const COYOTE = 3
 const JUMP_BUFFER = 5
-import { HALF_X, HALF_Z, BLOCKS, BODY, groundAt } from './level'
+import { WEST, HALF_X, HALF_Z, BLOCKS, BODY, groundAt } from './level'
 export { HALF_X, HALF_Z, BLOCKS, BODY, groundAt }
 
 export const POWERS = {
@@ -42,6 +43,7 @@ export interface Motion extends Position {
   grounded: boolean
   coyote: number
   jumpBuffer: number
+  gateLocked?: boolean
   dashLeft: number
   dashYaw: number
   dashCooldown: number
@@ -71,6 +73,7 @@ export const guns = {
 export type Gun = keyof typeof guns
 export type Weapon = Gun | 'katana'
 export interface Player extends Motion {
+  wallet?: Wallet
   id: string
   yaw: number
   pitch: number
@@ -131,6 +134,7 @@ export function inCorePath(e: Point, core: Core) {
 }
 
 export interface Snapshot {
+  run?: Run
   tick: number
   round: number
   phase: 'lobby' | 'playing' | 'won' | 'lost'
@@ -164,6 +168,7 @@ export interface Input {
   sprint: boolean
   dash: boolean
   jump: boolean
+  buy?: Offer
   equip?: Weapon
   reload?: boolean
   held?: boolean
@@ -203,7 +208,8 @@ export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 
 export function walkable(p: Point, padding = BODY) {
   return (
-    Math.abs(p.x) <= HALF_X - padding &&
+    p.x >= WEST + padding &&
+    p.x <= HALF_X - padding &&
     Math.abs(p.z) <= HALF_Z - padding &&
     !BLOCKS.some((b) => Math.abs(p.x - b.x) < b.hx + padding && Math.abs(p.z - b.z) < b.hz + padding)
   )
@@ -242,6 +248,7 @@ export function stride(p: Point, yaw: number, length: number) {
 // Walking up the short ends is continuous. The long sides are vertical
 // ledges: a jump must clear them, even if a dash crosses an edge mid-step.
 function canStep(p: Motion, x: number, z: number) {
+  if (p.gateLocked && x > gateX - BODY - 0.18) return false
   if (!walkable({ x, z })) return false
   const support = groundAt(x, z)
   if (support <= p.y + 0.001) return true
@@ -317,13 +324,18 @@ export function move(p: Motion, i?: Input) {
   return start
 }
 
-export function aimPoint(p: Point, yaw: number, range: number, padding = BODY) {
+export function aimPoint(p: Point & { gateLocked?: boolean }, yaw: number, range: number, padding = BODY) {
   const target = { x: p.x, z: p.z }
   const dx = Math.sin(yaw),
     dz = Math.cos(yaw)
   for (let i = 1; i <= Math.round(range * 10); i++) {
     const next = { x: p.x + (dx * i) / 10, z: p.z + (dz * i) / 10 }
-    if (!walkable(next, padding) || !clear(p, next, padding - 0.001)) break
+    if (
+      (p.gateLocked && next.x > gateX - padding - 0.18) ||
+      !walkable(next, padding) ||
+      !clear(p, next, padding - 0.001)
+    )
+      break
     target.x = next.x
     target.z = next.z
   }

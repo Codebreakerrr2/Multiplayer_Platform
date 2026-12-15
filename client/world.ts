@@ -105,7 +105,7 @@ export function buildWorld(scene: Scene) {
   sunlight.intensity = 0.95
 
   const paint = enamel(scene)
-  const halos = buildCity(scene, paint)
+  const { halos, gateMotion } = buildCity(scene, paint)
   const deck = surroundings(scene, 'pier')
   deck.setTexture('actors', castShadows(scene))
   const sky = surroundings(scene, 'sky')
@@ -142,7 +142,8 @@ export function buildWorld(scene: Scene) {
         .setColor3('impulseTint', tint)
     }
   })
-  return (timeSeconds: number) => {
+  return (timeSeconds: number, run?: import('../shared/survival').Run, tick = 0) => {
+    gateMotion(run, tick)
     halos.setFloat('t', timeSeconds)
     sky.setFloat('t', timeSeconds)
     deck.setFloat('t', timeSeconds)

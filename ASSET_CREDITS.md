@@ -74,6 +74,9 @@ Jede Zeile ordnet eine lokale Mischung in [public/audio](public/audio) ihren Que
 | `steelSprint-1.mp3` | Ausrüstung `boots-leather-step-04.wav`<br>Metall `dull_metal_collision_01_44k_32bit_stereo.wav`<br>Schwung `swish-7.wav` |
 | `steelSprint-2.mp3` | Ausrüstung `boots-leather-step-02.wav`<br>Metall `dull_metal_collision_06_44k_32bit_stereo.wav`<br>Schwung `swish-9.wav` |
 | `steelSprint-3.mp3` | Ausrüstung `boots-leather-step-03.wav`<br>Metall `dull_metal_collision_13_44k_32bit_stereo.wav`<br>Schwung `swish-7.wav` |
+| `unlockGate.mp3` | Fallgitter aus `clang.mp3`, vier zeitversetzten Stahltritten aus `steelStep-1/2/3.mp3` und dem tiefen Anschlag aus `land.mp3` |
+| `weaponBuy.mp3` | Waffenstand aus `click.mp3`, `draw.mp3` und `steelStep-3.mp3` |
+| `titanHeart.mp3` | Doppelter Puls aus `land.mp3`, gefolgt von `charge.mp3` und der Glocke aus `start.mp3` |
 | `click.mp3` | Foley `sfx100v2_switch_01.ogg` |
 | `start.mp3` | Glocke `bell_ding4.wav`<br>Luft `qubodup-megaswosh1.wav` |
 | `won.mp3` | Glocke `bell_ding4.wav`, `bell_ding1.wav`, `bell_ding2.wav`<br>Luft `qubodup-megaswosh1.wav` |

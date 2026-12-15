@@ -36,7 +36,21 @@ export class Prediction {
   reconcile(player: Player) {
     this.pending = player.hp ? this.pending.filter((i) => i.seq > player.ack) : []
     const { x, y, z, vx, vy, vz, dashLeft, dashCooldown, dashYaw, jumpBuffer, coyote, grounded } = player
-    this.position = { x, y, z, vx, vy, vz, dashLeft, dashCooldown, dashYaw, jumpBuffer, coyote, grounded }
+    this.position = {
+      gateLocked: player.gateLocked,
+      x,
+      y,
+      z,
+      vx,
+      vy,
+      vz,
+      dashLeft,
+      dashCooldown,
+      dashYaw,
+      jumpBuffer,
+      coyote,
+      grounded,
+    }
     for (const i of this.pending) move(this.position, i)
   }
 }

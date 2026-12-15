@@ -84,7 +84,7 @@ function disconnect(message?: string) {
   // Leaving a room clears the invite, but keeps the selected test group and diagnostics.
   const home = new URL(location.pathname, location.origin)
   const current = new URLSearchParams(location.search)
-  for (const key of ['stats', 'horde', 'boss']) {
+  for (const key of ['stats', 'horde', 'boss', 'classic']) {
     if (current.has(key)) home.searchParams.set(key, current.get(key)!)
   }
   history.replaceState(null, '', home)
@@ -102,7 +102,20 @@ function lobby(s: Snapshot) {
   if (s.solo && s.phase === 'lobby') return
   if (!s.solo && !other && document.pointerLockElement) document.exitPointerLock()
   const ended = s.phase === 'won' || s.phase === 'lost'
-  if (playing && ended) {
+  if (playing && ended && s.run) {
+    el('result').textContent =
+      'Welle ' +
+      s.run.wave +
+      ' / 5   ·   ' +
+      s.kills +
+      ' besiegt   ·   ' +
+      Math.floor((s.tick - s.run.started) / HZ) +
+      ' s'
+    el('record').textContent =
+      (me.wallet?.earned ?? 0) +
+      ' Flutmarken verdient   ·   ' +
+      (s.run.opened ? 'Altstadt offen' : 'Aschenhof')
+  } else if (playing && ended) {
     // A win outranks any defeat, then compare eliminations at equal survival time.
     const seconds = Math.floor((60 * HZ - s.left) / HZ)
     const key = s.solo ? 'bestSolo' : 'bestDuo'
@@ -135,7 +148,7 @@ function lobby(s: Snapshot) {
   ready.disabled = !game || (!other && !s.solo) || me.ready
   const info = s.solo
     ? s.phase === 'won'
-      ? 'Der Terminal ist sicher. Besiegst du beim nächsten Mal mehr Gegner?'
+      ? 'Aschenstadt ist sicher. Starte eine neue Partie mit der Revanche.'
       : 'Weiche mit C aus. Zieh die Gruppe mit dem Sog zusammen und drücke E.'
     : !other
       ? s.disconnected
@@ -197,6 +210,7 @@ async function connect(id?: string, single = false) {
       ? client.joinById(id)
       : client.create('kai', {
           solo: single,
+          classic: new URLSearchParams(location.search).get('classic') === '1',
           boss: new URLSearchParams(location.search).get('boss') === '1',
           horde: new URLSearchParams(location.search).get('horde') === '1',
         }))

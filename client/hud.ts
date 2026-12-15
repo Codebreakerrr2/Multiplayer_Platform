@@ -1,3 +1,4 @@
+import { runHud } from './runHud'
 import { HZ, POWERS, type Snapshot, type Player, type Power } from '../shared/game'
 import { icon } from './icons'
 import './hud.css'
@@ -30,10 +31,13 @@ function display(id: string, text: string) {
 export function updateHud(state: Snapshot, me: Player, ally?: Player) {
   el('hud').classList.toggle('spectate', me.hp <= 0)
   el('watch').hidden = me.hp > 0
-  const secs = Math.ceil(state.left / HZ)
-  display('clock', secs === 60 ? '01:00' : '00:' + String(secs).padStart(2, '0'))
-  el('clock').classList.toggle('last', secs <= 10)
-  display('wave', 'Flut 0' + (1 + Math.floor((60 - secs) / 20)))
+  runHud(state, me)
+  if (!state.run) {
+    const secs = Math.ceil(state.left / HZ)
+    display('clock', secs === 60 ? '01:00' : '00:' + String(secs).padStart(2, '0'))
+    el('clock').classList.toggle('last', secs <= 10)
+    display('wave', 'Flut 0' + (1 + Math.floor((60 - secs) / 20)))
+  }
   display('kills', String(state.kills))
   const w = me.weapon,
     gun = w !== 'katana' ? me.ammo[w] : null
@@ -57,18 +61,23 @@ export function updateHud(state: Snapshot, me: Player, ally?: Player) {
       ? me.reload
         ? 'NACHLADEN  ' + gun.loaded
         : gun.loaded + ' / ' + gun.reserve + (gun.reserve ? '   [R]' : '')
-      : '1  Katana    2  Pistole    3  Schrotflinte    4  Gewehr',
+      : me.wallet
+        ? '1  Katana    2  ' +
+          { pistol: 'Pistole', shotgun: 'Schrotflinte', rifle: 'Sturmgewehr' }[me.wallet.gun]
+        : '1  Katana    2  Pistole    3  Schrotflinte    4  Gewehr',
   )
   el('hud').dataset.weapon = w
 
   el('skill-blade').classList.toggle('chain', me.combo > 0)
   display('hp', String(me.hp))
   display('ep', String(me.energy))
+  el<HTMLMeterElement>('health').max = me.wallet?.heart ? 150 : 100
   el<HTMLMeterElement>('health').value = me.hp
   el<HTMLMeterElement>('health').style.setProperty('--bar', me.hp <= 33 ? '#ff7042' : '#fff6e3')
   el<HTMLMeterElement>('energy').value = me.energy
   el('ally').hidden = !ally
   if (ally) {
+    el<HTMLMeterElement>('allyHealth').max = ally.wallet?.heart ? 150 : 100
     el<HTMLMeterElement>('allyHealth').value = ally.hp
     el('ally').children[1].textContent = ally.hp > 0 ? 'Partner' : 'Ausgeschieden'
   }

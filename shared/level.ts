@@ -1,10 +1,12 @@
 // Aschenstadt · fortress cemetery, western gate and eastern burial ground.
-export const HALF_X = 48
+export const HALF_X = 88
+export const WEST = -48
 export const HALF_Z = 28
 export const BODY = 0.4
 export const WALKWAY = { left: -10, right: 9, ramp: 4.5, near: -11, far: -7.5, height: 1.35 }
 export const HALL = { west: -7, east: 6, front: 3, rear: 13, height: 6.8 }
 export type Shell =
+  | 'market'
   | 'cage'
   | 'tower'
   | 'tree'
@@ -76,7 +78,25 @@ export const BLOCKS: Obstacle[] = [
   block('tree', 20, 23, 5, 8, 8),
   block('tomb', 39, 41, -5, -1, 1.6),
 ]
+// The eastern curtain has a single eight-metre arch. The moving grille is per room.
+export const market = [
+  block('market', 47.4, 48.6, -28, -4, 8),
+  block('market', 47.4, 48.6, 4, 28, 8),
+  block('market', 53, 62, -18, -8, 8),
+  block('market', 54, 62, 9, 17, 10),
+  block('market', 67, 77, -23, -14, 11),
+  block('market', 68, 76, 11, 20, 8),
+  block('market', 80, 85, -9, -3, 9),
+  block('market', 80, 85, 4, 15, 12),
+  block('market', 68, 72, -2, 2, 2.4),
+  block('market', 61, 64, -5, -3, 2.6),
+  block('market', 73, 76, 5, 7, 2.6),
+  block('market', 35.5, 36.5, 2, 2.7, 2.6),
+  block('market', 56.5, 57.5, 2, 2.7, 2.6),
+]
+BLOCKS.push(...market)
 export const TERRACES = [
+  { left: 56, right: 69, ramp: 5, near: 21, far: 25, height: 2.4 },
   WALKWAY,
   { left: -17, right: 16, ramp: 6, near: -HALF_Z, far: -HALF_Z + 3.4, height: 2.8 },
   { left: -35.5, right: -30.5, ramp: 6, near: -2, far: 3, height: 2.9 },

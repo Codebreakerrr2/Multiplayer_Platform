@@ -1,3 +1,4 @@
+import { nearby, available, offers } from '../shared/survival'
 import { crewStyle } from './crewStyle'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { Scene } from '@babylonjs/core/scene'
@@ -253,8 +254,28 @@ export async function makeGame(send: (input: Input) => void) {
   }
 
   function snapshot(s: Snapshot, id: string) {
+    const previous = running ? state : undefined
     state = s
     me = state.players.find((p) => p.id === id)!
+    if (previous?.run && s.run) {
+      const prior = previous.players.find((p) => p.id === id)?.wallet
+      if (!previous.run.opened && s.run.opened) {
+        sound('unlockGate')
+      }
+      if (s.run.nextWave && !previous.run.nextWave) sound('won')
+      if (prior && prior.gun !== me.wallet?.gun) sound('weaponBuy')
+      if (prior && !prior.heart && me.wallet?.heart) {
+        sound('titanHeart')
+        el('vitals').animate(
+          [
+            { transform: 'scale(1)', boxShadow: '0 0 0 transparent' },
+            { transform: 'scale(1.09)', boxShadow: '0 0 42px #73ffba' },
+            { transform: 'scale(1)' },
+          ],
+          850,
+        )
+      }
+    }
     ally = state.players.find((p) => p.id !== id)
     if (!running) {
       prediction = new Prediction()
@@ -280,7 +301,7 @@ export async function makeGame(send: (input: Input) => void) {
       timer = window.setInterval(pump, 1000 / HZ)
       engine.runRenderLoop(render)
     }
-    const current = 1 + Math.floor((MATCH - state.left) / (20 * HZ))
+    const current = state.run?.wave ?? 1 + Math.floor((MATCH - state.left) / (20 * HZ))
     if (wave !== current) {
       wave = current
       sound('start')
@@ -482,6 +503,28 @@ export async function makeGame(send: (input: Input) => void) {
 
   function advance() {
     const input = controls.read(state.round, ++seq)
+    if (me.wallet && input.equip === 'pistol') input.equip = me.wallet.gun
+    if (input.buy === 'shotgun' && state.run) {
+      if (nearby(me, 'gate')) input.buy = 'gate'
+      else if (nearby(me, 'heart')) input.buy = 'heart'
+    }
+    if (
+      input.buy &&
+      state.run &&
+      me.wallet &&
+      available(state.run, me, input.buy) &&
+      nearby(me, input.buy) &&
+      me.wallet.marks < offers[input.buy].price
+    ) {
+      const offer = el('offer')
+      offer.animate(
+        [
+          { color: '#ff8766', borderColor: '#ff8766' },
+          { color: '#ffdfad', borderColor: '#d5975666' },
+        ],
+        650,
+      )
+    }
     send(input)
     prediction.push(input)
     if (
@@ -660,13 +703,13 @@ export async function makeGame(send: (input: Input) => void) {
     }
     contacts.clear()
     effects.update(t, dt, cores, hands)
-    environment(t)
+    environment(t, a.run, a.tick + (b.tick - a.tick) * alpha)
     const message =
       now < reminder
         ? 'Zu wenig Energie'
         : controls.dragMode
           ? 'Kamera mit gedrücktem Mausrad drehen'
-          : state.left > MATCH - 4 * HZ && showHint
+          : !state.run && state.left > MATCH - 4 * HZ && showHint
             ? me.weapon !== 'katana'
               ? 'LMT  Schuss   /   R  Nachladen   /   1  Katana'
               : 'Sog mit RMT  ·  Dann 3 × Linksklick'

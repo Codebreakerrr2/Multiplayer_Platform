@@ -1,3 +1,5 @@
+import { beginRun, updateRun, buy, payKill } from './survival'
+import { gateX, offers } from '../shared/survival'
 import { verdicts, builds, catchStride, type CrewRole } from '../shared/crew'
 import { TERRACES, GATES as gates } from '../shared/level'
 import {
@@ -78,6 +80,7 @@ function valid(i: Input) {
     typeof i.sprint === 'boolean' &&
     typeof i.dash === 'boolean' &&
     typeof i.jump === 'boolean' &&
+    (i.buy === undefined || (typeof i.buy === 'string' && Object.hasOwn(offers, i.buy))) &&
     (i.equip === undefined ||
       i.equip === 'katana' ||
       i.equip === 'pistol' ||
@@ -135,9 +138,11 @@ function routes(players: Player[], direct: Float64Array, via: Float64Array) {
   via.fill(Infinity)
   for (let i = 0; i < corners.length; i++) {
     const a = corners[i]
+    if (players[0]?.gateLocked && a.x > gateX) continue
     for (const p of players) if (traverse(a, p)) direct[i] = Math.min(direct[i], distance(a, p))
   }
   for (let i = 0; i < costs.length; i++) {
+    if (players[0]?.gateLocked && corners[i].x > gateX) continue
     const row = costs[i]
     let best = Infinity
     for (let j = 0; j < row.length; j++) best = Math.min(best, row[j] + direct[j])
@@ -249,6 +254,7 @@ interface Brain {
   sprintReady?: number
   sprintStart?: number
   contacts?: Set<string>
+  helpers?: Set<string>
   touchHits?: Map<string, number>
   nudge?: { ticks: number; dx: number; dz: number }
 }
@@ -280,6 +286,7 @@ export class Simulation {
     solo = false,
     private readonly horde = false,
     private readonly duel = false,
+    private readonly survival = false,
   ) {
     this.state.solo = solo
   }
@@ -292,6 +299,7 @@ export class Simulation {
 
   private clearWave() {
     Object.assign(this.state, { enemies: [], cores: [], acid: [], left: MATCH, kills: 0 })
+    delete this.state.run
     this.brains.clear()
     this.controls.clear()
     this.victoryAt = this.serial = this.gate = 0
@@ -319,6 +327,10 @@ export class Simulation {
     s.phase = 'playing'
     s.disconnected = false
     s.round++
+    if (this.survival) {
+      beginRun(s, this.spawn.bind(this))
+      return
+    }
     // A fan of targets in front of the camera lets the very first pull connect.
     if (this.duel) this.spawn(-2, -4, 'hammerBoss')
     else if (this.horde) {
@@ -437,7 +449,12 @@ export class Simulation {
     if (s.tick % 3 === 0) p.energy = Math.min(100, p.energy + 1)
     if (s.tick > c.comboUntil) p.combo = 0
     if (i) {
-      if (i.equip && i.equip !== p.weapon) {
+      if (i.buy && !c.swing && !c.cast) buy(s, p, i.buy)
+      if (
+        i.equip &&
+        i.equip !== p.weapon &&
+        (!p.wallet || i.equip === 'katana' || i.equip === p.wallet.gun)
+      ) {
         p.weapon = i.equip
         p.reload = p.combo = c.taps.length = 0
       }
@@ -591,6 +608,11 @@ export class Simulation {
       if ((e.exposedUntil ?? 0) > this.state.tick) damage = Math.round(damage * 1.35)
     }
     e.hp = Math.max(0, e.hp - damage)
+    if (this.state.run) {
+      const helpers = (this.brains.get(e.id)!.helpers ??= new Set<string>())
+      helpers.add(owner)
+      if (!e.hp) payKill(this.state, e, owner, helpers, hit?.zone === 'head')
+    }
     if (!e.hp) this.state.kills++
     this.events.push({
       type: 'hit',
@@ -1114,7 +1136,7 @@ export class Simulation {
     this.events = []
     if (s.phase !== 'playing') return this.events
     for (const core of s.cores) core.life--
-    this.reinforce()
+    if (!s.run) this.reinforce()
     for (const p of s.players) this.updatePlayer(p)
     this.gravity()
     this.tickAcid()
@@ -1138,7 +1160,15 @@ export class Simulation {
       return false
     })
     separate(s.enemies)
-    for (const e of s.enemies) e.y = groundAt(e.x, e.z)
+    for (const e of s.enemies) {
+      if (s.players[0]?.gateLocked) e.x = Math.min(e.x, gateX - BODY - 0.18)
+      e.y = groundAt(e.x, e.z)
+    }
+    if (s.run) {
+      if (!s.players.some((p) => p.hp)) s.phase = 'lost'
+      else updateRun(s, this.spawn.bind(this))
+      return this.events
+    }
     s.left--
     if (!s.players.some((p) => p.hp)) s.phase = 'lost'
     else if (this.duel && !s.enemies.length) {

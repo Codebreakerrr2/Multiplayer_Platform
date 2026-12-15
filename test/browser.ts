@@ -5,6 +5,7 @@ import { WALKWAY } from '../shared/level'
 // No shared browser profile, injected game state or test-only server commands.
 const url = new URL(process.argv[2] ?? 'http://127.0.0.1:3000/')
 url.searchParams.set('stats', '1')
+url.searchParams.set('classic', '1')
 const browsers: Browser[] = []
 const errors: string[] = []
 
@@ -154,6 +155,10 @@ try {
   console.log('✓ Solo, Pull, Push, Dimensionsschnitt, Dash, Niederlage und Neustart')
   console.log('✓ Sprint, Sprung auf den Laufweg, Landung und dreistufige Katana-Kombo')
 
+  // The legacy traversal scenario relies on the original spawn next to the ramp.
+  // Use the normal five-wave room for all two-browser scenarios.
+  url.searchParams.delete('classic')
+  await a.goto(url.href)
   const b = await openClient()
   // The host and the guest can see different lighting in the same room.
   const hostLook = await a.getAttribute('html', 'data-look')
@@ -187,10 +192,16 @@ try {
   console.log('✓ Code, Abbruch vor dem Start und Einladung im selben Tab')
 
   await Promise.all([start(a), start(b)])
-  await a.keyboard.press('q')
-  await cooldown(a, 'core')
-  await b.keyboard.press('e')
-  await cooldown(b, 'cut')
+  for (const page of [a, b]) {
+    assert.match(await page.innerText('#clock'), /Welle 1 \/ 5/i)
+    assert.match(await page.innerText('#balance'), /^0 FLUTMARKEN/)
+    assert.match(await page.innerText('#route'), /950/)
+  }
+  // The host looks along the gate road. The guest starts behind a tomb.
+  await a.keyboard.press('e')
+  await cooldown(a, 'cut')
+  await b.keyboard.press('q')
+  await cooldown(b, 'core')
   await Promise.all(
     [a, b].map((p) => p.waitForFunction(() => Number(document.getElementById('kills')?.textContent) > 0)),
   )

@@ -29,7 +29,7 @@ async function until(label: string, matches: () => boolean, timeout = 5000) {
 }
 
 async function checkSolo() {
-  const a = observe(await new Client(endpoint).create('kai', { solo: true }))
+  const a = observe(await new Client(endpoint).create('kai', { solo: true, classic: true }))
   a.room.send('ready')
   await until('Solostart ohne zweiten Spieler', () =>
     Array.from(a.frames.values()).some(
@@ -48,7 +48,7 @@ async function checkSolo() {
 }
 
 async function checkDuo() {
-  const a = observe(await new Client(endpoint).create('kai'))
+  const a = observe(await new Client(endpoint).create('kai', { classic: true }))
   const id = a.room.roomId
   await assert.rejects(new Client(endpoint).join('kai').then(observe), {
     code: ErrorCode.MATCHMAKE_INVALID_CRITERIA,
@@ -180,7 +180,8 @@ async function checkDuo() {
   const run = control(a, fresh)
   for (let i = 0; i < 16; i++) {
     run({ right: -1, sprint: true, jump: i === 3 })
-    await sleep(1000 / HZ)
+    // Keep a small input buffer across OS timer jitter during takeoff.
+    await sleep(1000 / HZ - 4)
   }
   await both('Absprung', (s) => !me(s).grounded && me(s).vy > 0 && me(s).y > 0)
   await both('Sinkflug', (s) => me(s).vy < 0 && me(s).y > WALKWAY.height)
@@ -244,7 +245,7 @@ async function checkDuo() {
 }
 
 async function checkGuns() {
-  const a = observe(await new Client(endpoint).create('kai'))
+  const a = observe(await new Client(endpoint).create('kai', { classic: true }))
   const b = observe(await new Client(endpoint).joinById(a.room.roomId))
   a.room.send('ready')
   b.room.send('ready')
@@ -306,7 +307,7 @@ async function checkGuns() {
 }
 
 async function checkAirCut() {
-  const a = observe(await new Client(endpoint).create('kai'))
+  const a = observe(await new Client(endpoint).create('kai', { classic: true }))
   const b = observe(await new Client(endpoint).joinById(a.room.roomId))
   const pair = [a, b]
   for (const peer of pair) peer.room.send('ready')
@@ -373,7 +374,7 @@ async function checkJudge() {
   await Promise.all([a, b].map((peer) => peer.room.leave()))
 }
 async function checkAcid() {
-  const a = observe(await new Client(endpoint).create('kai'))
+  const a = observe(await new Client(endpoint).create('kai', { classic: true }))
   const b = observe(await new Client(endpoint).joinById(a.room.roomId))
   for (const peer of [a, b]) peer.room.send('ready')
   await until('Identischer Saeureflug und Einschlag', () =>
@@ -430,7 +431,93 @@ async function checkHorde() {
   }
   await Promise.all([a, b].map((peer) => peer.room.leave()))
 }
+async function checkSurvivalDuo() {
+  const a = observe(await new Client(endpoint).create('kai', {}))
+  const b = observe(await new Client(endpoint).joinById(a.room.roomId))
+  const peers = [a, b]
+  const latest = () => Array.from(a.frames.values()).at(-1)!
+  for (const peer of peers) peer.room.send('ready')
+  await until(
+    'Gemeinsamer Start in Welle 1',
+    () => latest()?.run?.wave === 1 && latest().enemies.length === 9,
+  )
+  const sequences = [0, 0]
+  function send(index: number, fields: Partial<Input>) {
+    const input: Input = {
+      seq: ++sequences[index],
+      round: 1,
+      yaw: Math.PI / 2,
+      pitch: 0.16,
+      forward: 0,
+      right: 0,
+      jump: false,
+      sprint: false,
+      dash: false,
+      melee: false,
+      power: null,
+      ...fields,
+    }
+    peers[index].room.send('input', input)
+  }
+  // Both players contribute to the first wave using live snapshots only.
+  const stop = Date.now() + 8500
+  while (!latest().run!.nextWave && Date.now() < stop) {
+    const s = latest()
+    for (const [i, p] of s.players.entries()) {
+      const targets = s.enemies.slice().sort((x, y) => distance(p, x) - distance(p, y))
+      const e = targets[i] ?? targets[0]
+      if (!e) continue
+      send(i, {
+        equip: 'pistol',
+        yaw: Math.atan2(e.x - p.x, e.z - p.z),
+        pitch: Math.atan2(EYE_HEIGHT - e.y - e.height - 1.84, distance(p, e)),
+        melee: true,
+      })
+    }
+    await sleep(54)
+  }
+  assert.ok(latest().run!.nextWave)
+  const clear = latest()
+  await until('Beide Clients sehen dieselben Abschüsse und individuellen Guthaben', () =>
+    b.frames.has(clear.tick),
+  )
+  assert.deepEqual(clear, b.frames.get(clear.tick))
+  assert.equal(clear.kills, 9)
+  assert.ok(clear.players.every((p) => p.wallet!.marks > 400))
+  const payer = clear.players[0].wallet!.marks >= clear.players[1].wallet!.marks ? 0 : 1
+  assert.ok(clear.players[payer].wallet!.marks >= 950)
+  const limit = Date.now() + 6400
+  while (latest().players.some((p) => p.x < 54) && Date.now() < limit) {
+    const s = latest()
+    for (const [i, p] of s.players.entries()) {
+      if (p.x < 54)
+        send(i, {
+          forward: 1,
+          right: p.z < -0.45 ? -0.45 : 0,
+          sprint: true,
+          buy: i === payer && p.x > 44 && !s.run!.opened ? 'gate' : undefined,
+        })
+    }
+    await sleep(34)
+  }
+  const crossed = latest()
+  await until('Gemeinsamer Torzustand im Altmarkt', () => b.frames.has(crossed.tick))
+  assert.deepEqual(crossed, b.frames.get(crossed.tick))
+  assert.ok(crossed.run!.opened)
+  for (const [i, p] of crossed.players.entries()) {
+    assert.ok(p.x > 48 && !p.gateLocked)
+    assert.equal(p.wallet!.marks, clear.players[i].wallet!.marks - (i === payer ? 950 : 0))
+  }
+  await until(
+    'Gemeinsame zweite Welle im neuen Viertel',
+    () => latest().run?.wave === 2 && latest().enemies.length === 11,
+    10000,
+  )
+  await Promise.all(peers.map((peer) => peer.room.leave()))
+}
+
 try {
+  await checkSurvivalDuo()
   await checkJudge()
   await checkAcid()
   await checkHorde()

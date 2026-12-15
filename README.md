@@ -1,8 +1,21 @@
 # Himmelsflut · Aschenstadt
 
-**Aschenhof** ist ein befestigter Friedhof. Vom Start blickst du auf das Tor zwischen den Rundtürmen. Hinter der ersten Gruppe teilen sich die Wege an der grünen Grube. Rechts geht es am Laternenbaum zur Krypta, links über den erhöhten Weg zum Gräberfeld. Hinter dem Tor liegt die westliche Bastion.
+**Überlebe fünf Wellen im Aschenhof und am Altmarkt.** Solo und Koop starten auf der Ostseite des Friedhofs. Am Ende jeder Welle bleiben zehn Sekunden für Käufe und einen Positionswechsel. Wer noch steht, erhält bis zu 25 Lebenspunkte zurück. In Welle fünf kommt der Eisenrichter.
 
-[Übersicht und Spielbilder](docs/aschenhof.md) · [Abendrot](http://localhost:3000/?look=a) · [Mondlicht](http://localhost:3000/?look=b)
+Du startest mit Katana und Pistole. **1** zieht das Katana, **2** die aktuelle Schusswaffe. Der Waffenstand liegt vor dem Tor auf der linken Seite. Ein Kauf ersetzt deine bisherige Schusswaffe. Der Munitionsvorrat gilt pro Waffe für die ganze Partie.
+
+| Ort | Taste | Flutmarken | Wirkung |
+| --- | --- | ---: | --- |
+| Waffenstand | G | 700 | Schrotflinte |
+| Waffenstand | B | 1.100 | Sturmgewehr |
+| Altstadttor | G | 950 | Öffnet den Weg zum Altmarkt für beide Spieler |
+| Titanherz am Altmarkt | G | 1.200 | Heilt dich und erhöht dein maximales Leben auf 150 |
+
+Jeder Abschuss bringt je nach Gegner 100 bis 1.500 Flutmarken. Ein tödlicher Kopftreffer bringt weitere 35. Wer beim Ausschalten geholfen hat, bekommt 60 % des Grundwerts. Dazu kommen für beide pro Welle 350 plus 50 mal die Wellennummer. Die Revanche setzt Guthaben, Ausrüstung, Tor und Titanherz zurück.
+
+Im Altmarkt führen Gassen zwischen sechs Häusern zu Marktständen, einem Brunnen und einem erhöhten Weg. Die Häuser sind Kulissen. Die Außenwege sind begehbar.
+
+[Abnahme der fünf Wellen](docs/ashen-survival-m1.md) · [Übersicht und Spielbilder](docs/aschenhof.md) · [Abendrot](http://localhost:3000/?look=a) · [Mondlicht](http://localhost:3000/?look=b)
 
 ![Aschenhof](docs/aschenhof/Mauer.jpg)
 
@@ -11,7 +24,7 @@
 Du brauchst Node.js ab 22.12, npm und einen aktuellen Desktop-Browser mit WebGL 2, Maus und Tastatur. Für einen frischen Checkout im Terminal ausführen.
 
 ```sh
-git clone --branch integration/flutbruch-art-motion https://github.com/Codebreakerrr2/Multiplayer_Platform.git
+git clone --branch feature/ashen-survival-m1 https://github.com/Codebreakerrr2/Multiplayer_Platform.git
 cd Multiplayer_Platform
 npm ci
 npm run dev
@@ -35,7 +48,7 @@ Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustas
 | F | **Stoß** bis 8 m, zum Wiederholen halten | 0 | 0,87 s |
 | Q | **Tiefpunkt** bis 12 m entfernt, mit Blick zum Boden näher platzieren | 38 | 8 s |
 | E | **Raumriss** führt den Dimensionsschnitt durch eine 3,7 m breite Bahn bis 16 m weit | 22 | 3,1 s |
-| Esc | Maus lösen, weiterspielen oder verlassen. Der Timer läuft weiter. | – | – |
+| Esc | Maus lösen, weiterspielen oder verlassen. Die Welle läuft weiter. | – | – |
 
 **C** ist bei Vorwärtsbewegung die verlässlichere Wahl, weil manche Browser Strg+W zum Schließen des Tabs reservieren. Ein Dash kann einen laufenden Katanaschwung vor dem Treffer abbrechen. Die Anzeige am unteren Rand zeigt Kombostufe und Abklingzeiten. Ein roter Pfeil warnt vor Gegnern außerhalb des Blickfelds.
 
@@ -45,7 +58,7 @@ Jede Figur startet mit 100 Leben und 100 Energie. Pro Sekunde kommen zehn Energi
 
 [Route mit Bildern und Testablauf](docs/aschenhof.md)
 
-Unter **Optionen** stellst du Lautstärke, Mausempfindlichkeit und 3D-Auflösung ein. Die Automatik begrenzt auf erkannten Software-Renderern die Pixelzahl stärker. Wenn die Mausfreigabe des Browsers blockiert ist, klicke **Weiterspielen** und drehe die Kamera mit gedrücktem Mausrad. Der Browser speichert den besten Solo- und Koop-Versuch getrennt. Zuerst zählt Überlebenszeit, bei Gleichstand die Zahl besiegter Gegner.
+Unter **Optionen** stellst du Lautstärke, Mausempfindlichkeit und 3D-Auflösung ein. Die Automatik begrenzt auf erkannten Software-Renderern die Pixelzahl stärker. Wenn die Mausfreigabe des Browsers blockiert ist, klicke **Weiterspielen** und drehe die Kamera mit gedrücktem Mausrad.
 
 ## Zu zweit spielen
 

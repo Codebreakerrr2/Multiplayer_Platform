@@ -67,7 +67,7 @@ const ink = 0x141219,
   charcoal = 0x28262c,
   salt = 0xbfb099
 
-function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 = 0) {
+function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 | 'head' | 'body' = 0) {
   const positions: number[] = [],
     indices: number[] = [],
     colors: number[] = []
@@ -94,7 +94,9 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 = 0)
   ) {
     // Two reusable patterns, built once per outfit. Arms stay attached to
     // the shoulders. The coat, straps and packs share one sloping seam.
-    if (part && joint && (joint < 6 ? 1 : -1) !== part) return
+    if (part === 'head' || part === 'body') {
+      if ((joint === 1) !== (part === 'head')) return
+    } else if (part && joint && (joint < 6 ? 1 : -1) !== part) return
     const base = positions.length / 3
     const firstIndex = indices.length
     for (let row = 0; row < sections.length; row++) {
@@ -121,7 +123,7 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 = 0)
         if (sections[row - 1][1]) indices.push(i - sides, next, next - sides)
       }
     }
-    if (!part || joint) return
+    if (!part || joint || typeof part === 'string') return
     const end = positions.length / 3
     const height = (i: number) => positions[3 * i + 1] - 1.14 + 0.39 * positions[3 * i]
     // Small fittings that don't span the seam belong to one panel.
@@ -998,6 +1000,37 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 = 0)
       12,
     )
   }
+  // The head joint includes every face, hat, crest and diving helmet.
+  // Close the two exposed rings without altering the intact outfit.
+  if (part === 'head') {
+    const radius = diver ? 0.263 : 0.083
+    loft(
+      1,
+      0x560e18,
+      [
+        [1.418, 0, 0],
+        [1.435, radius, radius * 0.83],
+        [1.49, 0.072, 0.071],
+      ],
+      0,
+      diver ? 0 : 0.057,
+      16,
+    )
+  } else if (part === 'body') {
+    loft(
+      0,
+      0x751422,
+      [
+        [1.37, 0.109, 0.096],
+        [1.467, 0.104, 0.09],
+        [1.48, 0.071, 0.062],
+        [1.466, 0, 0],
+      ],
+      0,
+      0.018,
+      16,
+    )
+  }
   const data = new VertexData()
   const normals: number[] = []
   VertexData.ComputeNormals(positions, indices, normals)
@@ -1144,7 +1177,21 @@ function wardrobe(scene: Scene) {
     }
     return pair
   }
-  return { paint, patterns, shadow, pieces }
+  const detached = new Map<Outfit, Mesh[]>()
+  function headParts(style: Outfit) {
+    let pair = detached.get(style)
+    if (!pair) {
+      pair = (['body', 'head'] as const).map((part) => {
+        const panel = new Mesh(style.job + '-' + part + '-template', scene)
+        tailor(style, part).applyToMesh(panel)
+        panel.setEnabled(false)
+        return panel
+      })
+      detached.set(style, pair)
+    }
+    return pair
+  }
+  return { paint, patterns, shadow, pieces, headParts }
 }
 
 // Templates share vertex data. Only the pose and short hit response belong
@@ -1177,6 +1224,7 @@ export function createActor(scene: Scene, type: Role, id = 1) {
   const driver = type === 'driver'
 
   if (!driver) mesh.scaling.set(0.83, 0.94, 0.88)
+  let detached: TransformNode | undefined
   const motion = new CrewMotion(id)
   let flash = 0,
     hover = 0
@@ -1185,6 +1233,28 @@ export function createActor(scene: Scene, type: Role, id = 1) {
   })
   return {
     root,
+    detachHead(hit: CrewHit, land: Landing) {
+      const [body, head] = asset.headParts(style)
+      body.geometry!.applyToMesh(mesh)
+      // A separate anchor keeps the head independent of the collapsing torso.
+      detached = new TransformNode('head-flight', scene)
+      detached.position.copyFrom(root.position)
+      detached.rotation.copyFrom(root.rotation)
+      const piece = head.clone('detached-head', detached)
+      const shade = asset.shadow.clone('head-shadow', detached)
+      piece.setEnabled(true)
+      shade.setEnabled(true)
+      piece.isPickable = shade.isPickable = false
+      piece.material = mesh.material
+      piece.position.copyFrom(mesh.position)
+      piece.scaling.copyFrom(mesh.scaling)
+      const frozen = rig(scene)
+      for (const i of [0, 1]) frozen.bones[i].setRotationQuaternion(skeleton.bones[i].rotationQuaternion)
+      frozen.prepare(true)
+      piece.skeleton = frozen
+      detached.onDisposeObservable.add(() => frozen.dispose())
+      return fallingPiece(piece, shade, hit, 'head', land)
+    },
     split(hit: CrewHit, land: Landing) {
       mesh.setEnabled(false)
       shadow.setEnabled(false)
@@ -1219,6 +1289,7 @@ export function createActor(scene: Scene, type: Role, id = 1) {
       shadow.scaling.setAll(Math.max(0.05, 1 - p.height * 0.36) * fade)
     },
     dispose() {
+      detached?.dispose()
       root.dispose()
       skeleton.dispose()
     },

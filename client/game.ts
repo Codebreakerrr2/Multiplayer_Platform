@@ -406,7 +406,7 @@ export async function makeGame(send: (input: Input) => void) {
         const kind = e.source === 'wall' ? 'wall' : e.kill ? 'kill' : 'hit'
         effects.blood(e)
         effects.burst(kind, e.impact ?? { ...e, y: e.y + 1 }, e.yaw, 1)
-        if (e.blade?.reaction === 'diagonal' && e.kill) {
+        if ((e.blade?.reaction === 'diagonal' || e.zone === 'head') && e.kill) {
           if (now - lastSever > 42) sound('sever', e)
           lastSever = lastImpact = now
         } else if (e.source !== 'collapse' && now - lastImpact > 42) {

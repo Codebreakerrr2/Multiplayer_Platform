@@ -305,3 +305,83 @@ test('Push and pull never create Katana panels', () => {
   }
   engine.dispose()
 })
+
+test('Only lethal gun headshots detach the complete head and release its rig after landing', () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine)
+  let landed = 0
+  const actors = crowd(scene, () => landed++)
+  const empty = new Simulation(true).state
+  const eye = { x: 9, z: -4 }
+  const heads = () => scene.meshes.filter((m) => m.name === 'detached-head')
+  const enemies = Array.from(
+    { length: 6 },
+    (_, i): Enemy => ({
+      ...enemy,
+      id: i + 1,
+      kind: i < 4 ? 'driver' : 'runner',
+      x: 3,
+      z: -4,
+      yaw: 1.55,
+    }),
+  )
+  const frame = { ...empty, enemies }
+  const draw = (state: Snapshot, dt = 1 / 60) => actors.update(0, dt, state, state, 0, eye, eye)
+  draw(frame)
+  actors.hit({ ...hit, source: 'pistol', zone: 'head', kill: false })
+  actors.hit({ ...hit, enemy: 2, source: 'shotgun', zone: 'body', kill: true })
+  draw(frame)
+  assert.equal(heads().length, 0)
+  actors.reset()
+  let baseline = 0
+  for (const fps of [30, 90, 60]) {
+    draw(frame)
+    for (const e of enemies)
+      actors.hit({
+        ...hit,
+        enemy: e.id,
+        source: e.id % 2 ? 'pistol' : 'shotgun',
+        zone: 'head',
+        kill: true,
+        yaw: -Math.PI / 2,
+      })
+    draw(frame, 1 / fps)
+    const parts = heads()
+    assert.equal(parts.length, 6)
+    for (let i = 0; i < fps * 0.25; i++) draw(empty, 1 / fps)
+    for (const part of parts) {
+      assert.equal(part.material?.name, 'Treibgut')
+      const world = part.computeWorldMatrix(true),
+        vertices = part.getPositionData(true)!
+      let peak = -Infinity,
+        side = 0
+      for (let j = 0; j < vertices.length; j += 3) {
+        const v = Vector3.TransformCoordinates(Vector3.FromArray(vertices, j), world)
+        peak = Math.max(peak, v.y)
+        side = Math.max(side, Math.abs(v.z + 4))
+      }
+      assert.ok(peak > 2.05 && side > 0.85, String([peak, side]))
+    }
+    for (let i = 0; i < fps * 0.96; i++) draw(empty, 1 / fps)
+    assert.equal(landed, 6)
+    landed = 0
+    for (const part of parts) {
+      const world = part.computeWorldMatrix(true),
+        vertices = part.getPositionData(true)!
+      let low = Infinity
+      for (let j = 0; j < vertices.length; j += 3) {
+        const v = Vector3.TransformCoordinates(Vector3.FromArray(vertices, j), world)
+        low = Math.min(low, v.y - groundAt(v.x, v.z))
+      }
+      assert.ok(Math.abs(low) < 0.001, 'head at ground level: ' + low)
+    }
+    if (fps === 60) actors.reset()
+    else for (let i = 0; i < fps * 0.45; i++) draw(empty, 1 / fps)
+    assert.ok(parts.every((m) => m.isDisposed()))
+    assert.equal(scene.skeletons.length, 0)
+    assert.equal(scene.transformNodes.length, 0)
+    baseline ||= scene.meshes.length
+    assert.equal(scene.meshes.length, baseline)
+  }
+  engine.dispose()
+})

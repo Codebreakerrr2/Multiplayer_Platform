@@ -7,7 +7,13 @@ import { blend } from './timeline'
 import { visibility } from './camera'
 
 type Actor = ReturnType<typeof createActor>
-type Body = Actor & { pieces?: ReturnType<Actor['split']>; death?: CrewHit; age: number; pose: Enemy }
+type Body = Actor & {
+  head?: ReturnType<Actor['detachHead']>
+  pieces?: ReturnType<Actor['split']>
+  death?: CrewHit
+  age: number
+  pose: Enemy
+}
 
 // The server removes a dead enemy immediately. Finish its last gesture on the
 // delayed render timeline, without letting that body participate in gameplay.
@@ -47,7 +53,7 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
             impacts.delete(enemy.id)
           }
         }
-        if (actor.pieces) continue
+        if (actor.pieces || actor.head) continue
         actor.pose = pose
         actor.root.position.set(pose.x, pose.y, pose.z)
         actor.root.rotation.y = pose.yaw
@@ -70,12 +76,19 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
           }
           continue
         }
-        if (a.enemies.some((e) => e.id === id)) continue
         const hit = body.death
+        if (hit?.zone === 'head' && (hit.source === 'pistol' || hit.source === 'shotgun')) {
+          body.head ??= body.detachHead(hit, land)
+          body.head(body.age, visibility(body.pose, hero, camera))
+        } else if (a.enemies.some((e) => e.id === id)) continue
         const descent = hit?.source === 'collapse' && body.pose.height > 1 ? 0.57 : 0
-        if (!hit || body.age >= fallTime + descent) {
+        if (!hit || body.age >= (body.head ? sliceTime : fallTime + descent)) {
           body.dispose()
           bodies.delete(id)
+          continue
+        }
+        if (body.head && body.age >= fallTime) {
+          body.age += dt
           continue
         }
         // Integral of a decaying launch speed. Frame rate cannot increase the

@@ -283,6 +283,24 @@ async function checkGuns() {
   assert.deepEqual(combat(a), combat(b))
   assert.equal(combat(a).filter((e) => e.type === 'shot').length, 2)
   assert.ok(combat(a).some((e) => e.type === 'hit' && e.source === 'shotgun'))
+  await until('Pistole bereit zum Wechsel', () =>
+    Array.from(a.frames.values()).some((s) =>
+      s.players.some((p) => p.id === a.room.sessionId && p.ack === 1 && !p.delay),
+    ),
+  )
+  for (let seq = 2; seq <= 11; seq++) {
+    a.room.send('input', { ...click, seq, equip: 'rifle', melee: seq === 2, held: seq < 11 })
+    await sleep(1000 / HZ)
+  }
+  await until('Beide Clients sehen dieselbe Gewehrserie und 27 Schuss', () =>
+    pair.every((peer) =>
+      Array.from(peer.frames.values()).some((s) =>
+        s.players.some((p) => p.id === a.room.sessionId && p.ack === 11 && p.ammo.rifle.loaded === 27),
+      ),
+    ),
+  )
+  assert.deepEqual(combat(a), combat(b))
+  assert.equal(combat(a).filter((e) => e.type === 'shot' && e.gun === 'rifle').length, 3)
   await Promise.all(pair.map((peer) => peer.room.leave()))
 }
 

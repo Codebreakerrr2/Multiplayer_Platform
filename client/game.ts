@@ -309,7 +309,7 @@ export async function makeGame(send: (input: Input) => void) {
     const now = performance.now()
     switch (e.type) {
       case 'reload':
-        sound(e.gun === 'pistol' ? 'magazine' : 'shell', where)
+        sound(e.gun === 'rifle' ? 'rifleReload' : e.gun === 'pistol' ? 'magazine' : 'shell', where)
         break
       case 'shot':
         actor.fire(e.gun)
@@ -317,7 +317,7 @@ export async function makeGame(send: (input: Input) => void) {
         if (self) {
           targets = damage = heads = 0
           showHint = false
-          recoil = e.gun === 'shotgun' ? 0.049 : 0.021
+          recoil = e.gun === 'shotgun' ? 0.049 : e.gun === 'rifle' ? 0.012 : 0.021
           kick = recoil * 0.67
         }
         break

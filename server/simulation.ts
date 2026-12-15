@@ -41,7 +41,11 @@ function newPlayer(id: string, index: number): Player {
     id,
     ...atRest(8, -4 + index * 1.8),
     weapon: 'katana',
-    ammo: { pistol: { loaded: 12, reserve: 60 }, shotgun: { loaded: 5, reserve: 15 } },
+    ammo: {
+      rifle: { loaded: 30, reserve: 90 },
+      pistol: { loaded: 12, reserve: 60 },
+      shotgun: { loaded: 5, reserve: 15 },
+    },
     delay: 0,
     reload: 0,
     combo: 0,
@@ -70,7 +74,12 @@ function valid(i: Input) {
     typeof i.sprint === 'boolean' &&
     typeof i.dash === 'boolean' &&
     typeof i.jump === 'boolean' &&
-    (i.equip === undefined || i.equip === 'katana' || i.equip === 'pistol' || i.equip === 'shotgun') &&
+    (i.equip === undefined ||
+      i.equip === 'katana' ||
+      i.equip === 'pistol' ||
+      i.equip === 'shotgun' ||
+      i.equip === 'rifle') &&
+    (i.held === undefined || typeof i.held === 'boolean') &&
     (i.reload === undefined || typeof i.reload === 'boolean') &&
     typeof i.melee === 'boolean' &&
     (i.power === null || powers.includes(i.power))
@@ -439,7 +448,10 @@ export class Simulation {
       if (gun === 'shotgun' && ammo.reserve && ammo.loaded < spec.capacity && !i?.melee) reload()
     }
     if (p.delay && !i?.reload) return
-    if (!p.delay && i?.melee && ammo.loaded && (!p.reload || gun === 'shotgun')) {
+    // Continuous fire requires a fresh input for every tick. A dropped
+    // connection or an empty input queue can never keep shooting.
+    const trigger = i?.melee || (gun === 'rifle' && i?.held && !i.reload)
+    if (!p.delay && trigger && ammo.loaded && (!p.reload || gun === 'shotgun')) {
       p.reload = 0
       p.delay = spec.delay
       ammo.loaded--
@@ -453,7 +465,7 @@ export class Simulation {
       !p.reload &&
       ammo.reserve &&
       ammo.loaded < spec.capacity &&
-      (i?.reload || (i?.melee && !ammo.loaded))
+      (i?.reload || (trigger && !ammo.loaded))
     )
       reload()
   }

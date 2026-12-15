@@ -77,7 +77,10 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
           continue
         }
         const hit = body.death
-        if (hit?.zone === 'head' && (hit.source === 'pistol' || hit.source === 'shotgun')) {
+        if (
+          hit?.zone === 'head' &&
+          (hit.source === 'pistol' || hit.source === 'shotgun' || hit.source === 'rifle')
+        ) {
           body.head ??= body.detachHead(hit, land)
           body.head(body.age, visibility(body.pose, hero, camera))
         } else if (a.enemies.some((e) => e.id === id)) continue

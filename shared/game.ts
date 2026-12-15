@@ -65,6 +65,7 @@ export function atRest(x: number, z: number): Motion {
 
 export const guns = {
   pistol: { capacity: 12, reload: 39, delay: 7, range: 42, pellets: 1 },
+  rifle: { capacity: 30, reload: 47, delay: 4, range: 55, pellets: 1 },
   shotgun: { capacity: 5, reload: 18, delay: 26, range: 18, pellets: 18 },
 }
 export type Gun = keyof typeof guns
@@ -133,6 +134,7 @@ export interface Input {
   jump: boolean
   equip?: Weapon
   reload?: boolean
+  held?: boolean
   melee: boolean
   power: Power | null
 }

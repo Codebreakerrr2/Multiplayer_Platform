@@ -9,6 +9,7 @@ export class Controls {
   private equip?: Weapon
   private reload = false
   private jump = false
+  private held = false
   private taps = 0
   private dash = false
   private queued: Power[] = []
@@ -44,6 +45,8 @@ export class Controls {
       if (e.code === 'Digit1') this.equip = 'katana'
       if (e.code === 'Digit2') this.equip = 'pistol'
       if (e.code === 'Digit3') this.equip = 'shotgun'
+      if (e.code === 'Digit4') this.equip = 'rifle'
+      if (/^Digit[1-4]$/.test(e.code)) this.held = false
       if (e.code === 'KeyR') this.reload = true
       if (e.code === 'KeyF') this.queued.push('push')
       if (e.code === 'KeyE') this.queued.push('cut')
@@ -59,8 +62,14 @@ export class Controls {
     canvas.addEventListener('mousedown', (e) => {
       if (!this.active) return
       e.preventDefault()
-      if (e.button === 0) this.taps = Math.min(this.taps + 1, 3)
+      if (e.button === 0) {
+        this.held = true
+        this.taps = Math.min(this.taps + 1, 3)
+      }
       if (e.button === 2) this.queued.push('pull')
+    })
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.held = false
     })
     canvas.oncontextmenu = (e) => e.preventDefault()
   }
@@ -83,6 +92,7 @@ export class Controls {
   release() {
     this.equip = undefined
     this.reload = false
+    this.held = false
     this.keys.clear()
     this.queued.length = 0
     this.taps = 0
@@ -110,6 +120,7 @@ export class Controls {
       jump: this.jump,
       equip: this.equip,
       reload: this.reload,
+      held: this.held,
       melee: this.taps > 0,
     }
     if (consume) {

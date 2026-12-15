@@ -528,6 +528,28 @@ test('Empty weapons cannot fire or replenish without reserve', () => {
   p.ammo.pistol = { loaded: 0, reserve: 0 }
   sim.input(p.id, input(1, { equip: 'pistol', melee: true }))
   sim.input(p.id, input(2, { reload: true }))
-  assert.ok(advance(sim, 45).every(e => e.type !== 'shot' && e.type !== 'reload'))
+  assert.ok(advance(sim, 45).every((e) => e.type !== 'shot' && e.type !== 'reload'))
   assert.deepEqual(p.ammo.pistol, { loaded: 0, reserve: 0 })
+})
+
+test('Held fire is rifle-only, rate limited and stops on release or absent input', () => {
+  for (const equip of ['pistol', 'shotgun', 'rifle'] as const) {
+    const { sim, p } = arena([0, -7])
+    const events: GameEvent[] = []
+    for (let seq = 1; seq <= 14; seq++) {
+      const packet = input(seq, { equip, melee: seq === 1, held: true, pitch: 0.6 })
+      sim.input(p.id, packet)
+      sim.input(p.id, packet)
+      events.push(...sim.step())
+    }
+    assert.equal(events.filter((e) => e.type === 'shot').length, equip === 'rifle' ? 4 : 1)
+    sim.input(p.id, input(15, { held: false }))
+    assert.equal(advance(sim, 12).filter((e) => e.type === 'shot').length, 0)
+    if (equip === 'rifle') {
+      assert.equal(p.ammo.rifle.loaded, 26)
+      sim.input(p.id, input(16, { reload: true }))
+      advance(sim, 48)
+      assert.deepEqual(p.ammo.rifle, { loaded: 30, reserve: 86 })
+    }
+  }
 })

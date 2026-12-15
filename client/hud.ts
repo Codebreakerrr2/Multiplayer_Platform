@@ -37,7 +37,10 @@ export function updateHud(state: Snapshot, me: Player, ally?: Player) {
   display('kills', String(state.kills))
   const w = me.weapon,
     gun = w !== 'katana' ? me.ammo[w] : null
-  display('weapon', w === 'katana' ? 'Katana' : w === 'pistol' ? 'Pistole' : 'Schrotflinte')
+  display(
+    'weapon',
+    w === 'katana' ? 'Katana' : w === 'pistol' ? 'Pistole' : w === 'rifle' ? 'Gewehr' : 'Schrotflinte',
+  )
   display(
     'combo',
     gun
@@ -54,7 +57,7 @@ export function updateHud(state: Snapshot, me: Player, ally?: Player) {
       ? me.reload
         ? 'NACHLADEN  ' + gun.loaded
         : gun.loaded + ' / ' + gun.reserve + (gun.reserve ? '   [R]' : '')
-      : '1  Katana    2  Pistole    3  Schrotflinte',
+      : '1  Katana    2  Pistole    3  Schrotflinte    4  Gewehr',
   )
   el('hud').dataset.weapon = w
 

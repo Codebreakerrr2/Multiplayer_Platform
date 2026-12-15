@@ -340,7 +340,7 @@ test('Only lethal gun headshots detach the complete head and release its rig aft
       actors.hit({
         ...hit,
         enemy: e.id,
-        source: e.id % 2 ? 'pistol' : 'shotgun',
+        source: e.id % 3 === 0 ? 'rifle' : e.id % 2 ? 'pistol' : 'shotgun',
         zone: 'head',
         kill: true,
         yaw: -Math.PI / 2,

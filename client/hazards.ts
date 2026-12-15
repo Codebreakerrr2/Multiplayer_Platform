@@ -1,4 +1,3 @@
-import { verdicts } from '../shared/crew'
 import { acidSpills } from './acidSpills'
 import type { Scene } from '@babylonjs/core/scene'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
@@ -25,9 +24,6 @@ export function hazards(scene: Scene) {
   title.textContent = 'EISENRICHTER'
   panel.append(title, caption, bar)
   document.getElementById('hud')!.append(panel)
-  const fire = paint('#ff713c', 0.94),
-    warning = paint('#ff502a', 0.19),
-    spark = paint('#ffd585')
   const bile = paint('#d7ff48'),
     rim = paint('#b6ed35', 0.86)
   const seed = CreateSphere('droplet', { segments: 5, diameter: 2 }, scene)
@@ -67,67 +63,12 @@ export function hazards(scene: Scene) {
       const judge = s.enemies.find((e) => e.kind === 'hammerBoss')
       panel.hidden = !judge
       if (judge) {
-        const e = judge,
-          mode = e.verdict,
-          exposed = (e.exposedUntil ?? 0) > tick
-        const msg = exposed
-          ? 'VERWUNDBAR'
-          : e.attacking && mode
-            ? { slam: 'BODENSCHLAG', sweep: 'SCHWUNG', rush: 'STURM' }[mode]
-            : ''
+        const e = judge
+        const exposed = (e.exposedUntil ?? 0) > tick
+        const msg = exposed ? 'VERWUNDBAR' : ''
         if (caption.textContent !== msg) caption.textContent = msg
         bar.style.transform = 'scaleX(' + e.hp / e.maxHp! + ')'
         bar.style.background = exposed ? '#ffd386' : '#ee633b'
-        if (mode && e.aim) {
-          const spec = verdicts[mode],
-            r = spec.radius
-          const u = Math.min(1, Math.max(0, (tick - e.attackStart!) / spec.windup))
-          const age = tick - (e.impactTick ?? -100)
-          if (mode === 'slam' && e.attacking) {
-            const { x, y, z } = e.aim
-            mark(false, x, y + 0.033, z, r, 0.026, warning)
-            mark(true, x, y + 0.07, z, r, 1, fire)
-            mark(true, x, y + 0.071, z, r * u, 1, spark)
-          } else if (mode === 'slam' && age >= 0 && age < 14) {
-            const { x, y, z } = e.aim
-            mark(true, x, y + 0.11, z, r * Math.sqrt(age / 14), 2, fire)
-            for (let j = 0; j < 23; j++) {
-              const d = r * (age / 14) ** 0.64,
-                h = 0.05 + 0.85 * Math.sin((age * Math.PI) / 14)
-              mark(
-                false,
-                x + d * Math.sin(j * 2.4),
-                y + h * (0.37 + (j % 5) / 6),
-                z + d * Math.cos(j * 2.4),
-                0.065,
-                0.16,
-                j % 2 ? spark : fire,
-              )
-            }
-          } else if (mode === 'sweep' && (e.attacking || age < 7)) {
-            for (let i = 0; i < 39; i++) {
-              const a = e.yaw + (i / 38 - 0.5) * 3.44
-              const d = e.attacking ? r : r * 0.86
-              mark(
-                false,
-                e.x + Math.sin(a) * d,
-                e.y + (e.attacking ? 0.09 : 1.04),
-                e.z + Math.cos(a) * d,
-                0.12,
-                0.064,
-                e.attacking && i > 38 * u ? fire : spark,
-              )
-            }
-          } else if (mode === 'rush' && e.attacking) {
-            const length = Math.hypot(e.x - e.aim.x, e.z - e.aim.z)
-            for (const sign of [-1, 1])
-              for (let i = 0; i < length; i += 0.42) {
-                const x = e.x + Math.sin(e.yaw) * i + sign * r * Math.cos(e.yaw)
-                const z = e.z + Math.cos(e.yaw) * i - sign * r * Math.sin(e.yaw)
-                mark(false, x, groundAt(x, z) + 0.07, z, 0.093, 0.055, i < length * u ? spark : fire)
-              }
-          }
-        }
       }
       for (const e of s.enemies) {
         if (e.kind !== 'spitter' || !e.aim) continue

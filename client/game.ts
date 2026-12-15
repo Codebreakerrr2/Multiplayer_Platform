@@ -1,3 +1,4 @@
+import { crewStyle } from './crewStyle'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { Scene } from '@babylonjs/core/scene'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
@@ -178,7 +179,7 @@ export async function makeGame(send: (input: Input) => void) {
   const effects = createEffects(scene)
   const local = avatar(scene, false, effects),
     other = avatar(scene, true, effects)
-  let lastJudgementStep = -1
+  let judgeGait: { id: number; phase: number; stride: number; foot: number; travel: number } | undefined
   const danger = hazards(scene)
   const enemies = crowd(scene, (p) => sound('bodyDrop', p))
   const controls = new Controls(canvas)
@@ -296,8 +297,7 @@ export async function makeGame(send: (input: Input) => void) {
     if (profile) canvas.dispatchEvent(new CustomEvent('game-frame', { detail: e }))
     if (e.type === 'attack') {
       if (e.cue === 'bell') {
-        sound('clang', e)
-        return sound('groan', e)
+        return sound('attack', e, { rate: 0.86, gain: 1.45 })
       }
       if (e.cue === 'quake') {
         sound('wall', e)
@@ -307,7 +307,7 @@ export async function makeGame(send: (input: Input) => void) {
       }
       if (e.cue === 'swoop') return sound('slash3', e)
       if (e.cue === 'break') return sound('clang', e)
-      if (e.cue === 'stampede') return sound('dash', e)
+      if (e.cue === 'stampede') return sound('attack', e, { rate: 0.94, gain: 1.55 })
       if (e.cue === 'gurgle') {
         sound('groan', e)
         return sound('splash', e)
@@ -511,7 +511,7 @@ export async function makeGame(send: (input: Input) => void) {
     let closest = Infinity,
       bearing = 0,
       threat = 5
-    let monster: Point | undefined
+    let monster: (typeof state.enemies)[number] | undefined
     for (const e of state.enemies) {
       const d = distance(eye, e)
       if (d < closest) {
@@ -528,7 +528,8 @@ export async function makeGame(send: (input: Input) => void) {
     arrow.hidden = threat === 5
     if (!arrow.hidden) arrow.style.transform = 'rotate(' + bearing + 'rad)'
     if (monster && t >= nextGroan) {
-      sound('groan', monster)
+      if (monster.kind !== 'hammerBoss') sound('groan', monster)
+      else if (!monster.attacking) sound('groan', monster, { rate: 0.9, gain: 1.24 })
       nextGroan = t + 1.6
     }
   }
@@ -634,13 +635,23 @@ export async function makeGame(send: (input: Input) => void) {
     }
     const giant = a.enemies.find((e) => e.kind === 'hammerBoss')
     if (giant) {
-      const foot = Math.floor((giant.travel ?? 0) / 1.32)
-      if (foot !== lastJudgementStep) {
-        sound('steelSprint', giant)
-        sound('bodyDrop', giant)
-        lastJudgementStep = foot
+      const next = b.enemies.find((e) => e.id === giant.id)
+      const start = giant.travel ?? 0
+      const travel = start + ((next?.travel ?? start) - start) * alpha
+      if (judgeGait?.id !== giant.id) {
+        const { phase, stride } = crewStyle(giant.id, 'hammerBoss')
+        judgeGait = { id: giant.id, phase, stride, foot: -1, travel }
       }
-    } else lastJudgementStep = -1
+      // Match the two foot plants of the interpolated animation cycle.
+      const foot = Math.floor(2 * (judgeGait.phase + travel / judgeGait.stride))
+      if (foot !== judgeGait.foot && travel > judgeGait.travel) {
+        const running = travel - judgeGait.travel > dt * 3.4
+        footstep(giant, running, giant)
+        sound('land', giant, { rate: running ? 0.9 : 0.78, gain: running ? 0.84 : 0.63 })
+      }
+      judgeGait.foot = foot
+      judgeGait.travel = travel
+    } else judgeGait = undefined
     danger.update(a, a.tick + (b.tick - a.tick) * alpha)
     enemies.update(t, dt, a, b, alpha, eye, view)
     for (const [id, hit] of contacts) {

@@ -98,6 +98,7 @@ meter::-moz-meter-bar { background:var(--bar,#fff6e3) }
 #loadout {right:var(--edge);bottom:calc(var(--edge) + 77px);font:italic 900 22px var(--heavy)}
 #hud[data-weapon=katana] #loadout {font:600 15px var(--condensed)}
 #hud:not([data-weapon=katana]) #skill-blade .glyph,#hud.spectate #loadout {display:none}
+#hud[data-weapon=katana] #aim {display:none}
 #hud[data-weapon=shotgun] #aim:after {content:'';position:absolute;inset:-25px;border:1px solid #fff9;border-radius:50%}
 
 #judge {position:absolute;top:calc(var(--edge) + 71px);left:50%;transform:translateX(-50%);width:min(36vw,410px);padding:5px 12px 9px;background:linear-gradient(90deg,#181419c9,#24181be8,#181419c9);box-shadow:0 2px 9px #0e10174d;color:#fce5cc;letter-spacing:.13em;font-size:15px}

@@ -470,15 +470,15 @@ export class CrewMotion {
       pose[2] += 0.012
       // Keep the side carry through idle, marching and pursuit. Let the
       // legs drive the stride without swinging the wrists independently.
-      pose[3] = 0.29 + 0.27 * pose[3] + 0.16 * this.drive * this.run
-      pose[4] *= 0.34
+      pose[3] = 0.23 + 0.65 * pose[3] + 0.16 * this.drive * this.run
+      pose[4] *= 0.68
       pose[6] += 0.26
       pose[7] = -0.62
       pose[8] = -0.89
       pose[9] = -0.68
       pose[10] = -0.85
       pose[11] = -0.185
-      pose[5] *= 0.23
+      pose[5] *= 0.48
     }
     if (acid) {
       pose[3] += 0.09 + 0.11 * pose[6]
@@ -677,7 +677,7 @@ export class CrewMotion {
       pose[11] += 0.6 * snap
     }
     const values = tracks.values
-    const baseWeight = (boss ? 0.09 : 0.32) * (1 - dead) * (1 - attacking)
+    const baseWeight = (boss ? 0.23 : 0.32) * (1 - dead) * (1 - attacking)
     bones[0].setYawPitchRoll(
       pose[5] + baseWeight * values[C.Twist],
       pose[3] + baseWeight * values[C.Lean],

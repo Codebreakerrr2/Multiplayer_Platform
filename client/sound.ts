@@ -187,7 +187,7 @@ export function footstep({ x, z }: Point, sprint: boolean, where?: Point) {
   sound(sprint ? 'sprint' : 'step', where)
 }
 
-export function sound(key: SoundKey, position?: Point, rising = false) {
+export function sound(key: SoundKey, position?: Point, playback: boolean | { rate: number; gain: number } = false) {
   if (!audio || muted || !Number(volume.value)) return
   const [level, rank, limit, count] = mix[key]
   const distance = position ? Math.hypot(position.x - listenerX, position.z - listenerZ) : 0
@@ -227,7 +227,10 @@ export function sound(key: SoundKey, position?: Point, rising = false) {
     voices.delete(voice)
     disconnect(voice)
   }
-  if (rising) {
+  if (typeof playback === 'object') {
+    source.playbackRate.value = playback.rate
+    gain.gain.value *= playback.gain
+  } else if (playback) {
     const now = audio.currentTime
     source.playbackRate.setValueAtTime(0.57, now)
     source.playbackRate.exponentialRampToValueAtTime(1.17, now + 0.68)

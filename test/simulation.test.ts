@@ -639,3 +639,78 @@ test('Both impulses cancel a committed spit before release', () => {
     assert.equal(s.acid!.length, 0)
   }
 })
+
+function duel() {
+  const sim = new Simulation(true, false, true)
+  sim.add('west')
+  sim.ready('west')
+  return sim
+}
+test('Both special roles appear in a standard round without room flags', () => {
+  const sim = game()
+  assert.ok(sim.state.enemies.some((e) => e.kind === 'spitter'))
+  advance(sim, 7 * HZ + 1)
+  assert.equal(sim.state.enemies.filter((e) => e.kind === 'hammerBoss').length, 1)
+})
+test('Eisenrichter telegraphs three attacks, locks charge heading and recovers after a miss', () => {
+  const sim = duel(),
+    s = sim.state,
+    e = s.enemies[0],
+    p = s.players[0]
+  const seen = new Set()
+  for (let i = 0; i < 420; i++) {
+    sim.step()
+    if (e.attacking) seen.add(e.verdict)
+    if (e.verdict === 'rush' && e.attacking) p.z = -1
+    if (e.verdict === 'rush' && !e.attacking && e.exposedUntil) {
+      assert.deepEqual([...seen], ['slam', 'sweep', 'rush'])
+      assert.equal(p.hp, 100 - 32 - 24)
+      assert.ok(e.exposedUntil > s.tick && e.x > p.x && Math.abs(e.z + 4) < 0.01)
+      return
+    }
+  }
+  assert.fail('missing recovery')
+})
+test('Early push breaks the windup, late push and pull preserve the strike; no launch', () => {
+  for (const [power, delay, interrupt] of [
+    ['push', 6, true],
+    ['push', 32, false],
+    ['pull', 5, false],
+  ] as const) {
+    const sim = duel(),
+      s = sim.state,
+      e = s.enemies[0]
+    advance(sim, 65 + delay)
+    assert.equal(e.verdict, 'slam')
+    const start = { ...e }
+    sim.input('west', input(1, { power }))
+    advance(sim, 10)
+    assert.equal(e.attacking, !interrupt)
+    assert.ok(distance(e, start) > 0.12 && distance(e, start) < 0.52)
+    assert.equal(e.height, 0)
+  }
+})
+test('Gravity can drag a judge without taking away his attack or lifting him', () => {
+  const sim = duel(),
+    s = sim.state,
+    e = s.enemies[0]
+  sim.input('west', input(1, { power: 'core' }))
+  const events = advance(sim, POWERS.core.windup + DURATION + 1)
+  assert.ok(!e.pulled && !e.height && !e.capturedBy)
+  assert.ok(events.some((e) => e.type === 'hit' && e.source === 'collapse'))
+  assert.ok(events.some((e) => e.type === 'attack' && e.cue === 'bell'))
+})
+test('The large rig has distinct frontal heart, head and body hits', () => {
+  const sim = duel(),
+    s = sim.state,
+    e = s.enemies[0],
+    p = s.players[0]
+  const hit = (y: number) => trace({ ...p, pitch: Math.atan2(EYE_HEIGHT - y, 10) }, 'pistol', [e]).get(e)!
+  const head = hit(3.54),
+    heart = hit(2.64),
+    body = hit(1.33)
+  assert.equal(heart.zone, 'heart')
+  assert.equal(head.zone, 'head')
+  assert.equal(body.zone, 'body')
+  assert.ok(head.damage > heart.damage && heart.damage > body.damage)
+})

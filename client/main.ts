@@ -84,7 +84,7 @@ function disconnect(message?: string) {
   // Leaving a room clears the invite, but keeps the selected test group and diagnostics.
   const home = new URL(location.pathname, location.origin)
   const current = new URLSearchParams(location.search)
-  for (const key of ['stats', 'horde']) {
+  for (const key of ['stats', 'horde', 'boss']) {
     if (current.has(key)) home.searchParams.set(key, current.get(key)!)
   }
   history.replaceState(null, '', home)
@@ -197,6 +197,7 @@ async function connect(id?: string, single = false) {
       ? client.joinById(id)
       : client.create('kai', {
           solo: single,
+          boss: new URLSearchParams(location.search).get('boss') === '1',
           horde: new URLSearchParams(location.search).get('horde') === '1',
         }))
     if (generation !== attempt) {

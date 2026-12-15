@@ -72,7 +72,8 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
       for (const [id, body] of bodies) {
         // Start on the slash event, even while interpolation still shows
         // a living actor. The first update has now supplied a valid pose.
-        if (body.death?.blade?.reaction === 'diagonal') {
+        const boss = body.pose.kind === 'hammerBoss'
+        if (!boss && body.death?.blade?.reaction === 'diagonal') {
           body.pieces ??= body.split(body.death, land)
           body.pieces(body.age, visibility(body.pose, hero, camera))
           body.age += dt
@@ -84,13 +85,14 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
         }
         const hit = body.death
         if (
+          !boss &&
           hit?.zone === 'head' &&
           (hit.source === 'pistol' || hit.source === 'shotgun' || hit.source === 'rifle')
         ) {
           body.head ??= body.detachHead(hit, land)
           body.head(body.age, visibility(body.pose, hero, camera))
         } else if (a.enemies.some((e) => e.id === id)) continue
-        const descent = hit?.source === 'collapse' && body.pose.height > 1 ? 0.57 : 0
+        const descent = boss ? 1.22 : hit?.source === 'collapse' && body.pose.height > 1 ? 0.57 : 0
         if (!hit || body.age >= (body.head ? sliceLifetime(hit) : fallTime + descent)) {
           body.dispose()
           bodies.delete(id)
@@ -102,13 +104,22 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
         }
         // Integral of a decaying launch speed. Frame rate cannot increase the
         // travel of the body. Probe the walkable area before each short step.
-        const speed = hit.source === 'shotgun' ? 8 : thrown(hit) ? 10 : hit.source === 'wall' ? -1.5 : 2
+        const speed = boss
+          ? 0.8
+          : hit.source === 'shotgun'
+            ? 8
+            : thrown(hit)
+              ? 10
+              : hit.source === 'wall'
+                ? -1.5
+                : 2
         const travel = (time: number) => Math.max(0, 1 - time / 0.58) ** 3
         const d = ((speed * 0.58) / 3) * (travel(body.age) - travel(body.age + dt))
         const steps = Math.max(1, Math.ceil(Math.abs(d) / 0.15))
         const pose = body.pose
         for (let i = 0; i < steps; i++) stride(pose, hit.yaw, d / steps)
         pose.y = groundAt(pose.x, pose.z)
+        if (boss && body.age < 1.38 && body.age + dt >= 1.38) land(pose)
         body.age += dt
         body.root.position.set(pose.x, pose.y, pose.z)
         body.update(

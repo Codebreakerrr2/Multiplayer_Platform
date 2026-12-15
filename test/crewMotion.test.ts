@@ -489,3 +489,34 @@ test('Mass changes actual pull and push displacement, lift and grounded recovery
     assert.ok(heavy.steps! > 0)
   }
 })
+
+test('Special rigs have a complete skin, a dedicated maul joint and bounded death lifetimes', () => {
+  for (const kind of ['spitter', 'hammerBoss'] as const) {
+    const { engine, actor, mesh, bones, p, step } = rig(kind)
+    try {
+      assert.equal(bones.length, kind === 'hammerBoss' ? 13 : 12)
+      if (kind === 'hammerBoss') assert.equal(bones[12].getParent(), bones[5])
+      const indices = mesh.getVerticesData('matricesIndices')!
+      assert.ok(indices.every((j) => j < bones.length))
+      assert.ok(mesh.getVerticesData('position')!.every(Number.isFinite))
+      p.attacking = true
+      p.attackStart = 0
+      p.attackTicks = builds[kind].strike
+      for (const mode of ['slam', 'sweep', 'rush'] as const) {
+        p.verdict = mode
+        for (let tick = 0; tick <= p.attackTicks; tick++) {
+          step(tick, HZ)
+          assert.ok(bones.every((b) => b.rotationQuaternion.asArray().every(Number.isFinite)))
+        }
+      }
+      const death = { ...hit, kill: true }
+      actor.react(death)
+      for (let tick = 0; tick <= 25; tick++) actor.update(p, tick, 1 / HZ, 1, false, death, tick / HZ)
+      assert.ok(mesh.position.asArray().every(Number.isFinite))
+      actor.dispose()
+      assert.ok(mesh.isDisposed())
+    } finally {
+      engine.dispose()
+    }
+  }
+})

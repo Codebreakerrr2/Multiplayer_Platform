@@ -178,6 +178,7 @@ export async function makeGame(send: (input: Input) => void) {
   const effects = createEffects(scene)
   const local = avatar(scene, false, effects),
     other = avatar(scene, true, effects)
+  let lastJudgementStep = -1
   const danger = hazards(scene)
   const enemies = crowd(scene, (p) => sound('bodyDrop', p))
   const controls = new Controls(canvas)
@@ -294,6 +295,19 @@ export async function makeGame(send: (input: Input) => void) {
     if (!running) return
     if (profile) canvas.dispatchEvent(new CustomEvent('game-frame', { detail: e }))
     if (e.type === 'attack') {
+      if (e.cue === 'bell') {
+        sound('clang', e)
+        return sound('groan', e)
+      }
+      if (e.cue === 'quake') {
+        sound('wall', e)
+        sound('bodyDrop', e)
+        boom.impact(0.028)
+        return sound('push', e)
+      }
+      if (e.cue === 'swoop') return sound('slash3', e)
+      if (e.cue === 'break') return sound('clang', e)
+      if (e.cue === 'stampede') return sound('dash', e)
       if (e.cue === 'gurgle') {
         sound('groan', e)
         return sound('splash', e)
@@ -405,6 +419,7 @@ export async function makeGame(send: (input: Input) => void) {
         break
       case 'hit': {
         enemies.hit(e)
+        if (e.zone === 'heart') sound('clang', e)
         if (e.source === 'katana' && e.blade) {
           const prior = contacts.get(e.player)
           if (
@@ -617,6 +632,15 @@ export async function makeGame(send: (input: Input) => void) {
         lastImpact = now
       }
     }
+    const giant = a.enemies.find((e) => e.kind === 'hammerBoss')
+    if (giant) {
+      const foot = Math.floor((giant.travel ?? 0) / 1.32)
+      if (foot !== lastJudgementStep) {
+        sound('steelSprint', giant)
+        sound('bodyDrop', giant)
+        lastJudgementStep = foot
+      }
+    } else lastJudgementStep = -1
     danger.update(a, a.tick + (b.tick - a.tick) * alpha)
     enemies.update(t, dt, a, b, alpha, eye, view)
     for (const [id, hit] of contacts) {

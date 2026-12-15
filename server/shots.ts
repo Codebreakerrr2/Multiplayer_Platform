@@ -29,7 +29,7 @@ export function wallDistance(o: Position, d: Position, range: number) {
   return limit
 }
 
-export type Impact = { damage: number; zone: 'head' | 'body'; pellets: number; impact: Position }
+export type Impact = { damage: number; zone: 'head' | 'body' | 'heart'; pellets: number; impact: Position }
 export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
   // Start at the player plane. Geometry behind the character cannot block a shot.
   const spec = guns[gun],
@@ -63,7 +63,8 @@ export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
         z = e.z - o.z
       const along = x * d.x + y * d.y + z * d.z
       const disc =
-        ((e.kind === 'heavy' ? 0.27 : 0.223) * CREW_SCALE) ** 2 - (x * x + y * y + z * z - along * along)
+        ((e.kind === 'hammerBoss' ? 0.427 : e.kind === 'heavy' ? 0.27 : 0.223) * CREW_SCALE) ** 2 -
+        (x * x + y * y + z * z - along * along)
       const skull = disc >= 0 && along >= 0 ? Math.max(0, along - Math.sqrt(disc)) : Infinity
       if (Math.min(body, skull) >= limit) continue
       limit = Math.min(body, skull)
@@ -88,7 +89,19 @@ export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
           ? Math.max(0.65, 1 - Math.max(0, limit - 18) * 0.015)
           : Math.max(0.18, 1 - Math.max(0, limit - 4) * 0.078)
     const damage = gun === 'rifle' ? (head ? 78 : 25) : gun === 'pistol' ? (head ? 110 : 34) : head ? 36 : 20
-    hit.damage += Math.round(damage * falloff)
+    const heart =
+      target.kind === 'hammerBoss' &&
+      !head &&
+      Math.abs(contact.y - target.y - 1.196 * builds.hammerBoss.scale[1]) < 0.32 &&
+      Math.abs(
+        (contact.x - target.x) * Math.cos(target.yaw) - (contact.z - target.z) * Math.sin(target.yaw),
+      ) < 0.32 &&
+      (contact.x - target.x) * Math.sin(target.yaw) + (contact.z - target.z) * Math.cos(target.yaw) > 0
+    if (heart && hit.zone === 'body') {
+      hit.zone = 'heart'
+      hit.impact = contact
+    }
+    hit.damage += Math.round(damage * falloff * (heart ? 1.65 : 1))
     hit.pellets++
     if (head) {
       hit.zone = 'head'

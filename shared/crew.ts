@@ -1,10 +1,26 @@
 // Extend this table and the client clip palette together when a new role ships.
 // The room only accepts the active roles. Reserved roles never spawn.
-export type FutureRole = 'fireMage' | 'elite' | 'armored' | 'hammerBoss'
+export type FutureRole = 'fireMage' | 'elite' | 'armored'
 export const catchStride = 0.96
 export const CREW_SCALE = 1.14
 const size = (x: number, y: number, z: number) => [x * CREW_SCALE, y * CREW_SCALE, z * CREW_SCALE] as const
+export const verdicts = {
+  slam: { windup: 46, reach: 4.7, radius: 3.25, damage: 32 },
+  sweep: { windup: 34, reach: 4.25, radius: 4.5, damage: 24 },
+  rush: { windup: 33, reach: 13, radius: 1.28, damage: 29 },
+} as const
+export type Verdict = keyof typeof verdicts
 export const builds = {
+  hammerBoss: {
+    scale: size(2.19, 1.92, 1.96),
+    speed: 2.55,
+    hp: 740,
+    strike: 46,
+    recovery: 27,
+    pull: 0.08,
+    push: 0.09,
+    lift: 0,
+  },
   spitter: {
     scale: size(1.09, 1.05, 1.15),
     speed: 1.55,

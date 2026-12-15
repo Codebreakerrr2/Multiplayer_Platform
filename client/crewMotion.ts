@@ -80,6 +80,21 @@ const pounce: Pose[] = [
   [1.62, 0.02, 0.14, 0.372, 0.03, 0.046, 0.013, -0.5, -0.83, -0.76, -0.77, 0.274],
 ]
 
+const cleave: Pose[] = [
+  [0, 0, 0.09, 0.19, 0, 0, 0, -0.55, -0.33, -0.36, -0.84, 0.23],
+  [0.34, 0.067, 0.2, 0.39, -0.18, 0.81, -0.13, -1.34, -0.67, 0.43, -0.54, 0.72],
+  [0.78, 0.09, 0.21, 0.33, -0.21, 1.08, -0.14, -1.48, -0.77, 0.16, -0.37, 1.04],
+  [1, -0.04, 0.16, 0.3, 0.04, -0.35, 0.04, -0.16, -0.52, -1.72, -0.21, 0.36],
+  [1.2, -0.08, 0.22, 0.5, 0.16, -1.07, 0.15, 0.23, -0.33, -1.52, -0.35, 0.31],
+  [1.62, 0, 0.13, 0.29, 0, -0.16, 0.06, -0.44, -0.36, -0.55, -0.63, 0.32],
+]
+const bull: Pose[] = [
+  [0, 0, 0.08, 0.19, 0, 0, 0, -0.65, -0.42, -0.33, -0.71, 0.31],
+  [0.47, 0.05, 0.22, 0.52, -0.12, 0.45, -0.17, -1.38, -1.04, 0.52, -0.71, 0.37],
+  [0.82, 0.08, 0.26, 0.72, -0.13, 0.61, -0.23, -1.67, -1.22, 0.64, -0.91, 0.54],
+  [1, 0, 0.15, 0.63, 0.03, 0.3, -0.25, -1.88, -1.34, 0.54, -0.54, 0.4],
+  [1.62, 0, 0.19, 0.49, 0, 0, 0.16, -0.8, -0.4, -0.14, -0.27, 0.36],
+]
 const spit: Pose[] = [
   [0, 0, 0.1, 0.42, 0.1, 0.1, 0.02, -0.25, -0.68, -0.46, -0.42, 0.51],
   [0.34, -0.03, 0.22, 0.61, -0.06, -0.12, 0.15, -0.94, -1.23, -0.83, -1.21, 0.2],
@@ -328,6 +343,8 @@ export class CrewMotion {
   private offset = new Vector3()
   private readonly style
   private tracks = new Tracks()
+  private wrist = Quaternion.Identity()
+  private maul = Quaternion.Identity()
   private shoulder = Quaternion.Identity()
   private source?: CrewHit['source']
   private run = 0
@@ -355,7 +372,7 @@ export class CrewMotion {
   // independent of refresh rate. Contact is defined by the falling edge of
   // attacking. Interruptions cancel the swing instead of finishing it.
   private attack(p: Enemy, tick: number, longJump: boolean) {
-    if (p.pulled || p.stagger || this.reaction < 0.18) {
+    if (p.pulled || p.stagger || (p.kind !== 'hammerBoss' && this.reaction < 0.18)) {
       this.windup = this.recovery = undefined
       return 0
     }
@@ -397,7 +414,7 @@ export class CrewMotion {
     const step = this.lastX === undefined ? 0 : Math.hypot(p.x - this.lastX, p.z - this.lastZ)
     this.lastX = p.x
     this.lastZ = p.z
-    const free = !p.pulled && !p.attacking && !p.stagger && !death && this.reaction > 0.15
+    const free = !p.pulled && (!p.attacking || !!p.charge) && !p.stagger && !death && this.reaction > 0.15
     const distance = free && step < 1.6 ? step : 0
     const style = this.style,
       tracks = this.tracks,
@@ -439,7 +456,16 @@ export class CrewMotion {
       pose[2] += 0.047
       pose[11] += 0.23
     }
+    const boss = p.kind === 'hammerBoss'
     const acid = p.kind === 'spitter'
+    if (boss) {
+      pose[2] += 0.041
+      pose[3] += 0.054
+      pose[9] = -0.38 + pose[4] * 0.7
+      pose[10] = -0.85
+      pose[11] = 0.31
+      pose[5] *= 0.61
+    }
     if (acid) {
       pose[3] += 0.09 + 0.11 * pose[6]
       pose[11] += 0.38
@@ -447,22 +473,46 @@ export class CrewMotion {
       pose[9] += 0.37
       pose[5] += pose[4] * 0.78
     }
-    let armWeight = big ? 0.34 : 0.46
+    let armWeight = boss ? 0.12 : big ? 0.34 : 0.46
     let attacking = 0
     const attack = death ? 0 : this.attack(p, tick, longJump)
+    const exposed =
+      boss && p.exposedUntil ? ease((p.exposedUntil - tick) / 9) * ease((tick - p.exposedUntil + 50) / 12) : 0
     if (attack) {
-      sample(acid ? spit : big ? heave : fast ? pounce : swipe, attack, clip)
+      sample(
+        boss
+          ? p.verdict === 'rush'
+            ? bull
+            : p.verdict === 'sweep'
+              ? cleave
+              : heave
+          : acid
+            ? spit
+            : big
+              ? heave
+              : fast
+                ? pounce
+                : swipe,
+        attack,
+        clip,
+      )
       const weight = ease(attack / 0.29) * (1 - ease((attack - 1.18) / 0.44))
       attacking = weight
       const contact = style.attack === 'jab' ? 0.3 : 10 / 24
       const frame = attack <= 1 ? contact * attack : contact + ((1 - contact) * (attack - 1)) / 0.62
       tracks.sample(style.attack, frame, weight)
-      clip[5] *= style.attack === 'jab' ? 0.56 : 1.16
+      if (!boss) clip[5] *= style.attack === 'jab' ? 0.56 : 1.16
       clip[7] += (style.attack === 'jab' ? 0.36 : -0.18) * weight
       layer(pose, clip, weight)
-      armWeight = mix(armWeight, acid ? 0.09 : big ? 0.16 : fast ? 0.25 : 0.52, weight)
+      armWeight = mix(armWeight, boss ? 0.04 : acid ? 0.09 : big ? 0.16 : fast ? 0.25 : 0.52, weight)
     }
 
+    if (boss) {
+      pose[3] += exposed * 0.47
+      pose[2] += exposed * 0.17
+      pose[6] += exposed * 0.31
+      pose[9] += exposed * 0.38
+    }
     if (this.interrupted) {
       layer(pose, this.interrupted, 1 - ease(this.reaction / 0.127))
       if (this.reaction >= 0.127) this.interrupted = undefined
@@ -513,6 +563,12 @@ export class CrewMotion {
       pose[4] += style.lead * 0.32 * recoil
       pose[6] -= 0.4 * recoil
     }
+    if (boss) {
+      const breakGuard = this.source === 'cut' ? 1.1 : this.source === 'shotgun' ? 0.68 : 0.33
+      pose[5] += follow * breakGuard
+      pose[3] -= hurt * breakGuard * 0.43
+      pose[6] -= follow * 0.48
+    }
     if (this.heavy) {
       // The shoulders turn first. Weight follows onto the catching leg.
       const catchStep = ease(this.reaction / 0.16) * (1 - ease((this.reaction - 0.18) / 0.27))
@@ -527,13 +583,24 @@ export class CrewMotion {
 
     const drop = this.drop
     const collapse = clamp(age / fallTime)
-    const fallAge = age + (big ? -0.1 : fast ? 0.065 : 0) * 4 * collapse * (1 - collapse)
+    const fallAge = boss
+      ? age * 0.44 + 0.56 * fallTime * ease((age - 0.19) / 0.58)
+      : age + (big ? -0.1 : fast ? 0.065 : 0) * 4 * collapse * (1 - collapse)
     sample(fall, fallAge, drop)
     if (death) {
       const folding = ease(fallAge / 0.26) * (1 - ease((fallAge - 0.35) / 0.42))
       tracks.sample('collapse', collapse, ease(age / 0.19))
       armWeight = mix(armWeight, style.crumple ? 0.78 : 0.38, ease(age / 0.24))
-      if (style.crumple || acid) {
+      if (boss) {
+        const kneel = ease(age / 0.23) * (1 - ease((age - 0.33) / 0.31))
+        pose[2] += 0.35 * kneel
+        pose[3] += 0.58 * kneel
+        pose[5] -= 0.37 * kneel
+        pose[6] += 0.43 * kneel
+        pose[9] = mix(pose[9], -0.34, kneel)
+        pose[10] = mix(pose[10], -0.29, kneel)
+        armWeight *= 0.24
+      } else if (style.crumple || acid) {
         pose[2] += 0.24 * folding
         pose[3] += 0.54 * folding
         pose[5] += style.lead * 0.56 * folding
@@ -552,6 +619,16 @@ export class CrewMotion {
     pose[10] = mix(pose[10], -0.165, dead)
     pose[11] = mix(pose[11], drop[4], dead)
 
+    if (boss && death) {
+      // Knees buckle first. Both arms then settle out to the sides with the haft parallel to the street.
+      pose[3] *= 1 - dead
+      pose[4] *= 1 - dead
+      pose[5] *= 1 - dead
+      pose[9] *= 1 - dead
+      pose[10] *= 1 - dead
+      pose[11] = mix(pose[11], 1.22, dead)
+      armWeight *= 1 - dead
+    }
     const footing = catching ? (shove ? -catchStride : catchStride) : stride
     const maxLeft = this.left.aim(p, mesh, this.phase, footing, this.drive, pose[1], this.air, launch, dead)
     const maxRight = this.right.aim(p, mesh, this.phase, footing, this.drive, pose[1], this.air, launch, dead)
@@ -561,12 +638,12 @@ export class CrewMotion {
     mesh.position.set(pose[1] * mesh.scaling.x, p.height + (pelvis - 0.84) * mesh.scaling.y, 0)
     if (death) {
       const angle = death.zone === 'head' ? drop[2] + 0.42 * Math.sin(Math.PI * clamp(age / 0.48)) : drop[2]
-      this.axis.set(forward, 0, -side)
+      this.axis.set(boss ? -1 : forward, 0, boss ? 0 : -side)
       Quaternion.RotationAxisToRef(this.axis, angle, this.rotation)
       mesh.rotationQuaternion = this.rotation
       this.pivot.set(0, 0.84 * mesh.scaling.y, 0)
       this.pivot.rotateByQuaternionToRef(this.rotation, this.offset)
-      const flight = thrown(death) ? Math.max(0, age * (4.83 - 9.2 * age)) : 0
+      const flight = !boss && thrown(death) ? Math.max(0, age * (4.83 - 9.2 * age)) : 0
       mesh.position.x -= this.offset.x
       mesh.position.z = -this.offset.z
       const descent = death.source === 'collapse' && p.height > 1 ? clamp((age / 0.77) ** 2) : drop[1]
@@ -604,6 +681,26 @@ export class CrewMotion {
         mix(pose[8 + i * 2], values[i ? C.RightElbow : C.LeftElbow], armWeight),
         -sign * 0.093,
       )
+    }
+    if (boss) {
+      // Wrist is parented to the forearm. Counter-rotate the animated chain so
+      // the maul follows the authored arc even while its owner is leaning.
+      const sweep = p.verdict === 'sweep',
+        rush = p.verdict === 'rush'
+      const swing = ease((attack - 0.76) / 0.26)
+      const pitch = rush ? -1.27 : sweep ? 1.54 : -0.54 + 2.94 * swing
+      const roll = sweep ? -1.37 + 2.71 * swing : -0.24
+      const lower = Math.max(exposed, death ? ease(age / 0.26) : dead)
+      Quaternion.RotationYawPitchRollToRef(
+        sweep ? (1.5 - 3 * swing) * attacking : 0,
+        mix(mix(0.32, pitch, attacking), death ? 0 : 1.85, lower),
+        mix(mix(-0.58, roll, attacking), death ? -Math.PI / 2 : -0.93, lower),
+        this.maul,
+      )
+      bones[0].rotationQuaternion.multiplyToRef(bones[4].rotationQuaternion, this.wrist)
+      this.wrist.multiplyToRef(bones[5].rotationQuaternion, this.shoulder)
+      this.shoulder.conjugateInPlace().multiplyToRef(this.maul, this.wrist)
+      bones[12].setRotationQuaternion(this.wrist)
     }
     const flash = this.reaction < 0.055
     this.reaction += dt

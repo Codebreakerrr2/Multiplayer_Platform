@@ -34,12 +34,13 @@ const joints: [name: string, parent: number, x: number, y: number][] = [
   ['ankleR', 9, 0.135, 0.1],
 ]
 
-function rig(scene: Scene) {
+function rig(scene: Scene, judge = false) {
   const skeleton = new Skeleton('crew', 'crew', scene)
   for (const [name, parent, x, y] of joints) {
     const [, , px, py] = joints[parent] ?? ['', -1, 0, 0]
     new Bone(name, skeleton, skeleton.bones[parent] ?? null, Matrix.Translation(x - px, y - py, 0))
   }
+  if (judge) new Bone('maul', skeleton, skeleton.bones[5], Matrix.Translation(0.13, -0.39, 0.015))
   return skeleton
 }
 
@@ -55,8 +56,13 @@ const shoal = [
   { job: 'coral', coat: 0x702d32, trim: 0xc1664f, lining: 0x392937, skin: 0x9a857c },
   { job: 'reef', coat: 0x463745, trim: 0xb74a36, lining: 0x622932, skin: 0xa49a89 },
 ] as const
+const judges = [{ job: 'judge', coat: 0x68252b, trim: 0xbc8847, lining: 0x312534, skin: 0x887477 }] as const
 const plague = [{ job: 'plague', coat: 0x413047, trim: 0xc2a468, lining: 0x241d35, skin: 0x857894 }] as const
-type Outfit = (typeof plague)[number] | (typeof dock)[number] | (typeof shoal)[number]
+type Outfit =
+  | (typeof judges)[number]
+  | (typeof plague)[number]
+  | (typeof dock)[number]
+  | (typeof shoal)[number]
 
 // Vertex alpha stores a material id. This keeps cloth, skin, iron and the
 // unlit eyes in one skinned draw. Transparency is a separate uniform.
@@ -205,7 +211,207 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 | 'h
     )
   }
 
-  if (job === 'plague') {
+  if (job === 'judge') {
+    // Blackened plate over a torn crimson tabard. The open sternum holds a furnace lens.
+    const plate = iron + 0x353541,
+      brass = iron + trim,
+      hot = ember + 0xff6327
+    loft(
+      0,
+      coat,
+      [
+        [0.38, 0.29, 0.21, -0.06],
+        [0.77, 0.31, 0.23],
+        [1, 0.25, 0.19],
+        [1.28, 0.47, 0.29],
+        [1.48, 0.3, 0.22],
+        [1.51, 0, 0],
+      ],
+      0,
+      0,
+      16,
+      0.09,
+      0.13,
+    )
+    loft(
+      0,
+      plate,
+      [
+        [0.83, 0.24, 0.21],
+        [1.06, 0.32, 0.239],
+        [1.32, 0.48, 0.317],
+        [1.46, 0.414, 0.26],
+        [1.53, 0.174, 0.159],
+      ],
+      0,
+      0,
+      16,
+    )
+    for (let i = 0; i < 3; i++) {
+      const y = 0.82 + i * 0.094,
+        r = 0.29 + i * 0.034
+      loft(
+        0,
+        i === 0 ? brass : iron + 0x535360,
+        [
+          [y, r, 0.245],
+          [y + 0.062, r - 0.012, 0.231],
+        ],
+        0,
+        0,
+        14,
+      )
+    }
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        const y = 1.09 + j * 0.106
+        oval(0, iron + 0x626273, s * (0.205 + j * 0.032), y, 0.205, 0.157, 0.058, 0.068, s * 0.35)
+        oval(0, brass, s * (0.248 + j * 0.032), y + 0.025, 0.272, 0.024, 0.024, 0.02)
+      }
+      loft(
+        0,
+        brass,
+        [
+          [0.44, 0.021, 0.014, 0.15, s * 0.17],
+          [0.8, 0.026, 0.018, 0.202, s * 0.16],
+          [0.9, 0.026, 0.018, 0.205, s * 0.15],
+        ],
+        0,
+        0,
+        6,
+      )
+      // Swept broken horns rise from the cheek guards.
+      loft(
+        1,
+        brass,
+        [
+          [1.58, 0.075, 0.08, 0.04, s * 0.17],
+          [1.72, 0.071, 0.074, 0.025, s * 0.216],
+          [1.82, 0.043, 0.047, -0.021, s * 0.293],
+          [s > 0 ? 2.036 : 1.923, 0.012, 0.014, -0.098, s * 0.306],
+        ],
+        0,
+        0,
+        9,
+      )
+      oval(1, face, s * 0.132, 1.55, 0.103, 0.071, 0.136, 0.092)
+    }
+    for (const [z, r, dye] of [
+      [0.285, 0.167, brass],
+      [0.31, 0.14, ink],
+      [0.326, 0.105, hot],
+      [0.35, 0.055, ember + 0xffd69a],
+    ])
+      oval(0, dye, 0, 1.196, z, r, r, 0.045, 0, 12)
+    loft(
+      1,
+      plate,
+      [
+        [1.409, 0.135, 0.145, 0.09],
+        [1.6, 0.184, 0.174, 0.058],
+        [1.76, 0.204, 0.188, 0.021],
+        [1.867, 0.121, 0.148],
+        [1.93, 0, 0],
+      ],
+      0,
+      0,
+      12,
+    )
+    for (const s of [-1, 1]) {
+      oval(1, hot, 0.084 * s, 1.672, 0.213, 0.082, 0.022, 0.021, s * 0.29)
+      oval(1, brass, 0.092 * s, 1.737, 0.186, 0.118, 0.043, 0.047, s * 0.23)
+    }
+    for (let i = -2; i <= 2; i++)
+      loft(
+        1,
+        i === 0 ? brass : iron + 0x73676a,
+        [
+          [1.426 + 0.016 * Math.abs(i), 0.019, 0.014],
+          [1.617, 0.019, 0.022],
+        ],
+        i * 0.048,
+        0.242 - 0.006 * Math.abs(i),
+        6,
+      )
+    // The wrist joint carries the shaft, grip, collars, riveted cheeks and twin striking faces.
+    const grip = 0.431
+    loft(
+      12,
+      leather,
+      [
+        [0.32, 0.045, 0.045],
+        [1.79, 0.047, 0.047],
+      ],
+      grip,
+      0.015,
+      10,
+    )
+    for (let j = 0; j < 11; j++) {
+      const y = 0.34 + 0.111 * j
+      loft(
+        12,
+        j % 3 ? plate : brass,
+        [
+          [y, 0.058, 0.058],
+          [y + 0.034, 0.058, 0.058],
+        ],
+        grip,
+        0.015,
+        10,
+      )
+    }
+    oval(12, brass, grip, 0.315, 0.015, 0.083, 0.086, 0.083)
+    loft(
+      12,
+      plate,
+      [
+        [1.37, 0, 0],
+        [1.41, 0.335, 0.16],
+        [1.47, 0.412, 0.202],
+        [1.74, 0.412, 0.202],
+        [1.807, 0.335, 0.16],
+        [1.82, 0, 0],
+      ],
+      grip,
+      0.015,
+      8,
+    )
+    for (const s of [-1, 1]) {
+      const x = grip + s * 0.35
+      loft(
+        12,
+        iron + 0x595665,
+        [
+          [1.367, 0, 0],
+          [1.39, 0.13, 0.225],
+          [1.45, 0.16, 0.265],
+          [1.76, 0.16, 0.265],
+          [1.82, 0.13, 0.225],
+          [1.84, 0, 0],
+        ],
+        x,
+        0.015,
+        8,
+      )
+      for (const y of [1.451, 1.733])
+        loft(
+          12,
+          brass,
+          [
+            [y, 0.165, 0.271],
+            [y + 0.033, 0.165, 0.271],
+          ],
+          x,
+          0.015,
+          8,
+        )
+      for (const z of [-0.19, 0.222]) {
+        oval(12, brass, grip, 1.598, z, 0.156, 0.162, 0.042, 0, 8)
+        oval(12, ink, grip, 1.598, z * 1.14, 0.122, 0.125, 0.032)
+        oval(12, hot, grip, 1.598, z * 1.24, 0.058, 0.083, 0.021)
+      }
+    }
+  } else if (job === 'plague') {
     // A pear-shaped mantle with exposed paired bladders, ribbed dorsal hump and hanging jaw.
     const bile = ember + 0xc9ff56,
       vein = 0x456340
@@ -888,125 +1094,214 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 | 'h
     const arm = s < 0 ? 2 : 4
     const elbow = arm + 1
     const x = 0.301 * s
-    const bare = fast || s === (docker ? 1 : -1)
-    loft(
-      arm,
-      coat,
-      [
-        [bare ? 1.146 : 1.034, 0.095, 0.105],
-        [1.2, 0.116, 0.107],
-        [1.244, 0.098, 0.108],
-        [1.28, 0.119, 0.133],
-        [1.341, 0.124, 0.125],
-        [1.391, 0.1, 0.099],
-        [1.43, 0, 0],
-      ],
-      x,
-      0,
-      12,
-      -0.12 * s,
-      bare ? 0.126 : 0.075,
-    )
-    if (!bare || captain)
-      loft(
-        arm,
-        trim,
-        [
-          [1.19, 0.119, 0.114],
-          [1.227, 0.123, 0.119],
-        ],
-        x,
-        0,
-        12,
-        0.14 * s,
-      )
-    if (s === 1 && (docker || diver || captain)) {
-      loft(
-        arm,
-        diver ? iron + trim : lining,
-        [
-          [1.281, 0.137, 0.144],
-          [1.376, 0.132, 0.153],
-          [1.432, 0.091, 0.13],
-          [1.451, 0, 0],
-        ],
-        x,
-        0,
-        12,
-        -s * 0.27,
-        0.063,
-      )
-      for (let k = 0; k < 3; k++)
-        oval(arm, iron + trim, x + 0.057 * k, 1.321 - k * 0.018, 0.14 - 0.032 * k, 0.017, 0.017, 0.012)
-    }
-    if (bare)
+    if (job === 'judge') {
+      const u = s * 0.431
       loft(
         arm,
         face,
         [
-          [0.982, 0.076, 0.064],
-          [1.144, 0.079, 0.087],
-          [1.192, 0.048, 0.045],
+          [0.942, 0.126, 0.133, 0, s * 0.113],
+          [1.232, 0.177, 0.176, 0, s * 0.119],
+          [1.38, 0.184, 0.177, 0, s * 0.093],
+          [1.464, 0, 0],
+        ],
+        x,
+        0,
+        12,
+      )
+      for (let j = 0; j < 3; j++) {
+        const y = 1.225 + j * 0.105,
+          r = 0.235 - j * 0.018
+        loft(
+          arm,
+          iron + (j === 2 ? 0x595566 : 0x363342),
+          [
+            [y, r, r],
+            [y + 0.102, r * 0.86, r * 0.91],
+            [y + 0.158, 0, 0],
+          ],
+          u,
+          0,
+          12,
+          -0.17 * s,
+        )
+        loft(
+          arm,
+          iron + trim,
+          [
+            [y, r + 0.006, r + 0.006],
+            [y + 0.024, r, r],
+          ],
+          u,
+          0,
+          12,
+          -0.17 * s,
+        )
+      }
+      for (let j = -1; j < 2; j++)
+        loft(
+          arm,
+          iron + 0x998374,
+          [
+            [1.5, 0.062, 0.062],
+            [1.663 + 0.06 * j, 0, 0, -0.045, 0.086 * s],
+          ],
+          u,
+          0.113 * j,
+          7,
+        )
+      loft(
+        elbow,
+        iron + 0x494754,
+        [
+          [0.672, 0.115, 0.118],
+          [0.836, 0.157, 0.155],
+          [1.014, 0.131, 0.126],
+          [1.095, 0, 0],
+        ],
+        u,
+        0,
+        10,
+      )
+      for (const y of [0.692, 0.857, 0.94])
+        loft(
+          elbow,
+          iron + trim,
+          [
+            [y, 0.148, 0.154],
+            [y + 0.036, 0.146, 0.15],
+          ],
+          u,
+          0,
+          10,
+        )
+      oval(elbow, face, u, 0.624, 0.012, 0.127, 0.123, 0.131)
+      for (let j = 0; j < 3; j++) oval(elbow, iron + 0x5b5352, u, 0.561 + 0.056 * j, 0.1, 0.108, 0.038, 0.058)
+      const leg = s < 0 ? 6 : 8
+      oval(leg, charcoal, 0.143 * s, 0.62, 0, 0.147, 0.31, 0.159)
+      oval(leg + 1, iron + 0x575361, 0.143 * s, 0.352, 0.093, 0.149, 0.181, 0.104)
+      oval(leg + 1, iron + trim, 0.143 * s, 0.391, 0.181, 0.077, 0.081, 0.035)
+    } else {
+      const bare = fast || s === (docker ? 1 : -1)
+      loft(
+        arm,
+        coat,
+        [
+          [bare ? 1.146 : 1.034, 0.095, 0.105],
+          [1.2, 0.116, 0.107],
+          [1.244, 0.098, 0.108],
+          [1.28, 0.119, 0.133],
+          [1.341, 0.124, 0.125],
+          [1.391, 0.1, 0.099],
+          [1.43, 0, 0],
+        ],
+        x,
+        0,
+        12,
+        -0.12 * s,
+        bare ? 0.126 : 0.075,
+      )
+      if (!bare || captain)
+        loft(
+          arm,
+          trim,
+          [
+            [1.19, 0.119, 0.114],
+            [1.227, 0.123, 0.119],
+          ],
+          x,
+          0,
+          12,
+          0.14 * s,
+        )
+      if (s === 1 && (docker || diver || captain)) {
+        loft(
+          arm,
+          diver ? iron + trim : lining,
+          [
+            [1.281, 0.137, 0.144],
+            [1.376, 0.132, 0.153],
+            [1.432, 0.091, 0.13],
+            [1.451, 0, 0],
+          ],
+          x,
+          0,
+          12,
+          -s * 0.27,
+          0.063,
+        )
+        for (let k = 0; k < 3; k++)
+          oval(arm, iron + trim, x + 0.057 * k, 1.321 - k * 0.018, 0.14 - 0.032 * k, 0.017, 0.017, 0.012)
+      }
+      if (bare)
+        loft(
+          arm,
+          face,
+          [
+            [0.982, 0.076, 0.064],
+            [1.144, 0.079, 0.087],
+            [1.192, 0.048, 0.045],
+          ],
+          x,
+          0,
+          10,
+        )
+      loft(
+        elbow,
+        bare ? face : lining,
+        [
+          [0.724, 0.051, 0.056],
+          [0.86, 0.079, 0.078],
+          [0.925, 0.083, 0.086],
+          [1.003, 0.095, 0.092],
+          [1.069, 0, 0],
         ],
         x,
         0,
         10,
       )
-    loft(
-      elbow,
-      bare ? face : lining,
-      [
-        [0.724, 0.051, 0.056],
-        [0.86, 0.079, 0.078],
-        [0.925, 0.083, 0.086],
-        [1.003, 0.095, 0.092],
-        [1.069, 0, 0],
-      ],
-      x,
-      0,
-      10,
-    )
-    loft(
-      elbow,
-      leather,
-      [
-        [0.728, 0.065, 0.065],
-        [0.805, 0.082, 0.084],
-      ],
-      x,
-      0,
-      10,
-      0.21 * s,
-      0.023,
-    )
-    for (let k = 0; k < 2; k++)
       loft(
         elbow,
-        fast ? trim : bare ? 0x937e69 : iron + trim,
+        leather,
         [
-          [0.798 + k * 0.041, 0.08, 0.08],
-          [0.833 + k * 0.041, 0.087, 0.09],
+          [0.728, 0.065, 0.065],
+          [0.805, 0.082, 0.084],
         ],
         x,
         0,
         10,
-        s * (k ? -0.21 : 0.38),
+        0.21 * s,
+        0.023,
       )
-    oval(elbow, face, x, 0.689, 0.022, 0.054, 0.096, 0.081)
-    oval(elbow, face, x - 0.042 * s, 0.667, 0.089, 0.027, 0.077, 0.034)
-    for (let k = 0; k < 4; k++) {
-      loft(
-        elbow,
-        face,
-        [
-          [0.536 + Math.abs(k - 1) * 0.018, 0.006, 0.003, 0, -0.038 * s],
-          [0.601, 0.017, 0.018, 0, -0.011 * s],
-          [0.661, 0.021, 0.022],
-        ],
-        x,
-        0.081 - k * 0.037,
-        6,
-      )
+      for (let k = 0; k < 2; k++)
+        loft(
+          elbow,
+          fast ? trim : bare ? 0x937e69 : iron + trim,
+          [
+            [0.798 + k * 0.041, 0.08, 0.08],
+            [0.833 + k * 0.041, 0.087, 0.09],
+          ],
+          x,
+          0,
+          10,
+          s * (k ? -0.21 : 0.38),
+        )
+      oval(elbow, face, x, 0.689, 0.022, 0.054, 0.096, 0.081)
+      oval(elbow, face, x - 0.042 * s, 0.667, 0.089, 0.027, 0.077, 0.034)
+      for (let k = 0; k < 4; k++) {
+        loft(
+          elbow,
+          face,
+          [
+            [0.536 + Math.abs(k - 1) * 0.018, 0.006, 0.003, 0, -0.038 * s],
+            [0.601, 0.017, 0.018, 0, -0.011 * s],
+            [0.661, 0.021, 0.022],
+          ],
+          x,
+          0.081 - k * 0.037,
+          6,
+        )
+      }
     }
     const hip = arm + 4,
       knee = hip + 1,
@@ -1288,7 +1583,16 @@ export function createActor(scene: Scene, type: Role, id = 1) {
     asset = wardrobe(scene)
     wardrobes.set(scene, asset)
   }
-  const styles = type === 'spitter' ? plague : type === 'heavy' ? [dock[3]] : type === 'driver' ? dock : shoal
+  const styles =
+    type === 'hammerBoss'
+      ? judges
+      : type === 'spitter'
+        ? plague
+        : type === 'heavy'
+          ? [dock[3]]
+          : type === 'driver'
+            ? dock
+            : shoal
   const style = styles[Math.max(0, id - 1) % styles.length]
   let template = asset.patterns.get(style)
   if (!template) {
@@ -1304,7 +1608,7 @@ export function createActor(scene: Scene, type: Role, id = 1) {
   shadow.setEnabled(true)
   mesh.material = asset.paint
   mesh.isPickable = shadow.isPickable = false
-  const skeleton = rig(scene)
+  const skeleton = rig(scene, type === 'hammerBoss')
   mesh.skeleton = skeleton
   const [width, height, depth] = builds[type].scale
   mesh.scaling.set(width, height, depth)

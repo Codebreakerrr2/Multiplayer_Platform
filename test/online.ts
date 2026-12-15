@@ -354,6 +354,24 @@ async function checkAirCut() {
   await Promise.all(pair.map((peer) => peer.room.leave()))
 }
 
+async function checkJudge() {
+  const a = observe(await new Client(endpoint).create('kai', { boss: true }))
+  const b = observe(await new Client(endpoint).joinById(a.room.roomId))
+  for (const peer of [a, b]) peer.room.send('ready')
+  const cues = (peer: typeof a) => peer.events.filter((e) => e.type === 'attack' && e.cue)
+  await until(
+    'Eisenrichter greift in beiden Ansichten an',
+    () => [a, b].every((p) => cues(p).some((e) => e.type === 'attack' && e.cue === 'stampede')),
+    13000,
+  )
+  assert.deepEqual(cues(a), cues(b))
+  const state = Array.from(a.frames.values()).find(
+    (s) => s.enemies.some((e) => e.verdict === 'sweep' && e.attacking) && b.frames.has(s.tick),
+  )!
+  assert.deepEqual(state.enemies, b.frames.get(state.tick)!.enemies)
+  assert.equal(state.enemies[0].hp, 1100)
+  await Promise.all([a, b].map((peer) => peer.room.leave()))
+}
 async function checkAcid() {
   const a = observe(await new Client(endpoint).create('kai'))
   const b = observe(await new Client(endpoint).joinById(a.room.roomId))
@@ -413,6 +431,7 @@ async function checkHorde() {
   await Promise.all([a, b].map((peer) => peer.room.leave()))
 }
 try {
+  await checkJudge()
   await checkAcid()
   await checkHorde()
   await checkAirCut()

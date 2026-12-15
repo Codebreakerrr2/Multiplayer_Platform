@@ -90,6 +90,11 @@ export interface Enemy extends Position {
   kind: import('./crew').CrewRole
   travel?: number
   catchCycles?: number
+  verdict?: import('./crew').Verdict
+  charge?: number
+  exposedUntil?: number
+  impactTick?: number
+  maxHp?: number
   aim?: Position
   attackStart?: number
   attackTicks?: number
@@ -169,14 +174,18 @@ export type GameEvent = Position &
         source: DamageSource
         kill: boolean
         blade?: { step: Strike | 'cut'; reaction: 'light' | 'heavy' | 'diagonal' }
-        zone?: 'head' | 'body'
+        zone?: 'head' | 'body' | 'heart'
         pellets?: number
         impact?: Position
         damage: number
         yaw: number
       }
     | { type: 'hurt'; player: string }
-    | { type: 'attack'; enemy: number; cue?: 'gurgle' | 'spit' | 'sizzle' }
+    | {
+        type: 'attack'
+        enemy: number
+        cue?: 'gurgle' | 'spit' | 'sizzle' | 'bell' | 'quake' | 'swoop' | 'stampede' | 'break'
+      }
     | { type: 'dash'; player: string; yaw: number }
     | { type: 'collapse'; player: string }
   )

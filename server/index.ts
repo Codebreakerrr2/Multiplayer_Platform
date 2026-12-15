@@ -12,10 +12,10 @@ class PierRoom extends Room {
   maxMessagesPerSecond = 90
   private simulation!: Simulation
 
-  async onCreate(options: { solo?: boolean; horde?: boolean }) {
+  async onCreate(options: { solo?: boolean; horde?: boolean; boss?: boolean }) {
     const solo = options?.solo === true
     this.maxClients = solo ? 1 : 2
-    this.simulation = new Simulation(solo, options?.horde === true)
+    this.simulation = new Simulation(solo, options?.horde === true, options?.boss === true)
     this.roomId = Array.from({ length: 10 }, () => alphabet[randomInt(alphabet.length)]).join('')
     await this.setPrivate(true)
     this.onMessage('ready', (client) => this.simulation.ready(client.sessionId))

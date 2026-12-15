@@ -1,4 +1,4 @@
-import { builds, catchStride, type CrewRole } from '../shared/crew'
+import { verdicts, builds, catchStride, type CrewRole } from '../shared/crew'
 import { TERRACES, GATES as gates } from '../shared/level'
 import {
   BLOCKS,
@@ -216,6 +216,9 @@ interface Brain {
   jump: boolean
   owner: string
   orbit?: number
+  pattern?: number
+  contacts?: Set<string>
+  nudge?: { ticks: number; dx: number; dz: number }
 }
 
 export class Simulation {
@@ -238,11 +241,13 @@ export class Simulation {
   private serial = 0
   private gate = 0
   private nextGroup = 0
+  private victoryAt = 0
   private events: GameEvent[] = []
 
   constructor(
     solo = false,
     private readonly horde = false,
+    private readonly duel = false,
   ) {
     this.state.solo = solo
   }
@@ -257,7 +262,7 @@ export class Simulation {
     Object.assign(this.state, { enemies: [], cores: [], acid: [], left: MATCH, kills: 0 })
     this.brains.clear()
     this.controls.clear()
-    this.serial = this.gate = 0
+    this.victoryAt = this.serial = this.gate = 0
   }
 
   remove(id: string) {
@@ -283,7 +288,8 @@ export class Simulation {
     s.disconnected = false
     s.round++
     // A fan of targets in front of the camera lets the very first pull connect.
-    if (this.horde) {
+    if (this.duel) this.spawn(-2, -4, 'hammerBoss')
+    else if (this.horde) {
       // The mixed test formation uses ordinary AI, hit tests and server physics.
       const roles: CrewRole[] = [
         'driver',
@@ -337,6 +343,10 @@ export class Simulation {
       leaping: false,
       pulled: false,
     }
+    if (kind === 'hammerBoss') {
+      e.hp = e.maxHp = this.state.solo ? builds.hammerBoss.hp : 1100
+      this.events.push({ type: 'attack', enemy: e.id, cue: 'bell', ...at(e) })
+    }
     this.state.enemies.push(e)
     this.brains.set(e.id, {
       vx: 0,
@@ -351,6 +361,14 @@ export class Simulation {
 
   private reinforce() {
     const s = this.state
+    if (this.duel) return
+    if (!this.horde && s.left === MATCH - 7 * HZ) {
+      const p = s.players.find((p) => p.hp) ?? s.players[0]
+      const spot = [{ x: -2, z: -4 }, ...gates.map(([x, z]) => ({ x, z }))].find(
+        (q) => distance(p, q) > 6 && distance(p, q) < 16 && walkable(q) && traverse(q, p),
+      )
+      this.spawn(spot?.x ?? -2, spot?.z ?? -4, 'hammerBoss')
+    }
     if (s.tick < this.nextGroup && s.enemies.length) return
     const stage = Math.floor((MATCH - s.left) / (20 * HZ))
     const count = Math.min((s.solo ? 4 : 6) + stage, (s.solo ? 16 : 22) - s.enemies.length)
@@ -521,6 +539,24 @@ export class Simulation {
     hit?: Impact,
   ) {
     if (!e.hp) return
+    if (e.kind === 'hammerBoss') {
+      const b = this.brains.get(e.id)!
+      if (
+        source === 'push' &&
+        e.attacking &&
+        !e.charge &&
+        this.state.tick - e.attackStart! < e.attackTicks! * 0.65
+      ) {
+        this.endVerdict(e, b, true)
+        this.events.push({ type: 'attack', enemy: e.id, cue: 'break', ...at(e) })
+      }
+      if (!e.charge && (source === 'push' || source === 'pull')) {
+        const step = source === 'push' ? 0.078 : 0.048
+        b.nudge = { ticks: 6, dx: Math.sin(yaw) * step, dz: Math.cos(yaw) * step }
+      }
+      if (source === 'cut') damage = 125
+      if ((e.exposedUntil ?? 0) > this.state.tick) damage = Math.round(damage * 1.35)
+    }
     e.hp = Math.max(0, e.hp - damage)
     if (!e.hp) this.state.kills++
     this.events.push({
@@ -529,7 +565,12 @@ export class Simulation {
       ...(step && {
         blade: {
           step,
-          reaction: !e.hp ? ('diagonal' as const) : step === 1 ? ('light' as const) : ('heavy' as const),
+          reaction:
+            !e.hp && e.kind !== 'hammerBoss'
+              ? ('diagonal' as const)
+              : step === 1
+                ? ('light' as const)
+                : ('heavy' as const),
         },
       }),
       player: owner,
@@ -546,6 +587,7 @@ export class Simulation {
 
   private launch(e: Enemy, owner: string, yaw: number, speed: number, lift: number, ticks: number) {
     const b = this.brains.get(e.id)!
+    if (e.kind === 'hammerBoss') return
     e.aim = undefined
     e.falling = false
     e.capturedBy = undefined
@@ -679,6 +721,11 @@ export class Simulation {
         dz = core.z - core.origin.z,
         lengthSq = dx * dx + dz * dz
       const held = s.enemies.filter((e) => e.hp && e.capturedBy === core.owner)
+      if (!core.life) {
+        for (const e of s.enemies)
+          if (e.kind === 'hammerBoss' && distance(e, core) <= GROUND_REACH && visiblePath(e, core))
+            this.damage(e, core.owner, 'collapse', 76, towards(core, e))
+      }
       if (core.life) {
         for (const e of s.enemies) {
           if (!e.hp || e.capturedBy || e.falling) continue
@@ -687,6 +734,14 @@ export class Simulation {
           const f = Math.min(1, Math.max(0, (x * dx + z * dz) / (lengthSq || 1)))
           if (Math.hypot(x - f * dx, z - f * dz) > GROUND_REACH || !visiblePath(e, core)) continue
           const b = this.brains.get(e.id)!
+          if (e.kind === 'hammerBoss') {
+            if (!e.charge && !e.attacking) {
+              const angle = e.yaw
+              approach(e, core, 1.45)
+              e.yaw = angle
+            }
+            continue
+          }
           b.orbit = towards(core, e) + e.id * 2.399963
           e.falling = false
           if (!e.stagger) b.vx = b.vy = b.vz = 0
@@ -759,6 +814,98 @@ export class Simulation {
         b.vx = b.vz = b.vy = 0
       }
     } else if (!--e.stagger) e.height = 0
+  }
+
+  private endVerdict(e: Enemy, b: Brain, miss: boolean) {
+    e.attacking = false
+    e.attackStart = e.attackTicks = e.charge = undefined
+    b.recovery = miss ? 50 : builds.hammerBoss.recovery
+    e.exposedUntil = miss ? this.state.tick + b.recovery : undefined
+    b.strike = 0
+  }
+
+  private judge(e: Enemy, b: Brain, players: Player[]) {
+    const s = this.state
+    if (b.nudge) {
+      const to = { x: e.x + b.nudge.dx, z: e.z + b.nudge.dz }
+      if (walkable(to, 0.72) && traverse(e, to)) Object.assign(e, to)
+      if (--b.nudge.ticks === 0) b.nudge = undefined
+    }
+    if (e.charge) {
+      const x = e.x,
+        z = e.z
+      const next = { x: x + Math.sin(e.yaw) * 0.4, z: z + Math.cos(e.yaw) * 0.4 }
+      if (walkable(next, 0.73) && traverse(e, next)) {
+        Object.assign(e, next)
+        e.travel! += 0.4
+      } else e.charge = 1
+      for (const p of players)
+        if (
+          !b.contacts!.has(p.id) &&
+          distance(p, e) < verdicts.rush.radius &&
+          Math.abs(p.y - e.y) < 1.6 &&
+          clear(e, p) &&
+          this.hurt(p, verdicts.rush.damage)
+        )
+          b.contacts!.add(p.id)
+      if (--e.charge <= 0) this.endVerdict(e, b, !b.contacts!.size)
+      return
+    }
+    if (e.attacking) {
+      if (--b.strike > 0) return
+      const mode = e.verdict!,
+        spec = verdicts[mode]
+      if (mode === 'rush') {
+        e.charge = Math.ceil(distance(e, e.aim!) / 0.4)
+        b.contacts = new Set()
+        this.events.push({ type: 'attack', enemy: e.id, cue: 'stampede', ...at(e) })
+        return
+      }
+      const slam = mode === 'slam',
+        centre = slam ? e.aim! : e
+      let landed = false
+      for (const p of players) {
+        if (
+          !clear(e, p) ||
+          distance(centre, p) > spec.radius ||
+          Math.abs(p.y - centre.y) > (slam ? 0.53 : 1.65)
+        )
+          continue
+        if (!slam && Math.cos(towards(e, p) - e.yaw) < -0.15) continue
+        if (this.hurt(p, spec.damage)) landed = true
+      }
+      e.impactTick = s.tick
+      this.events.push({ type: 'attack', cue: slam ? 'quake' : 'swoop', enemy: e.id, ...at(centre) })
+      this.endVerdict(e, b, !landed)
+      return
+    }
+    if (b.recovery) {
+      b.recovery--
+      return
+    }
+    const target = waypoint(e, players, this.via)
+    if (!target) return
+    const d = distance(e, target),
+      pattern = ['slam', 'sweep', 'rush'] as const
+    const mode = pattern[(b.pattern ?? 0) % 3],
+      spec = verdicts[mode]
+    if ('id' in target && d <= spec.reach) {
+      e.yaw = towards(e, target)
+      b.pattern = (b.pattern ?? 0) + 1
+      e.verdict = mode
+      e.attacking = true
+      e.attackStart = s.tick
+      b.strike = e.attackTicks = spec.windup
+      const length = mode === 'rush' ? Math.min(13, d + 2.4) : mode === 'slam' ? Math.min(d, 2.4) : 0
+      const dest = { x: e.x + Math.sin(e.yaw) * length, z: e.z + Math.cos(e.yaw) * length }
+      e.aim = { ...dest, y: groundAt(dest.x, dest.z) }
+      this.events.push({ type: 'attack', enemy: e.id, cue: 'bell', ...at(e) })
+    } else {
+      const x = e.x,
+        z = e.z
+      approach(e, target, builds.hammerBoss.speed)
+      e.travel! += distance(e, { x, z })
+    }
   }
 
   private hurt(p: Player, amount: number, grace = 12) {
@@ -894,6 +1041,7 @@ export class Simulation {
       if (!e.hp || e.pulled) continue
       const b = this.brains.get(e.id)!
       if (e.stagger) this.impulse(e, b)
+      else if (e.kind === 'hammerBoss') this.judge(e, b, alive)
       else if (e.kind === 'spitter') this.spitter(e, b, waypoint(e, alive, this.via))
       else this.pursue(e, b, alive, this.via)
     }
@@ -906,7 +1054,10 @@ export class Simulation {
     for (const e of s.enemies) e.y = groundAt(e.x, e.z)
     s.left--
     if (!s.players.some((p) => p.hp)) s.phase = 'lost'
-    else if (!s.left) s.phase = 'won'
+    else if (this.duel && !s.enemies.length) {
+      this.victoryAt ||= s.tick + 72
+      if (s.tick >= this.victoryAt) s.phase = 'won'
+    } else if (!s.left) s.phase = this.duel ? 'lost' : 'won'
     return this.events
   }
 }

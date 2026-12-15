@@ -258,7 +258,13 @@ test('Six outfits settle at ground level and release both panels, shadows and sk
     const frame = { ...empty, enemies }
     actors.update(0, 1 / 60, frame, frame, 0, eye, eye)
     for (const e of enemies)
-      actors.hit({ ...hit, enemy: e.id, kill: true, blade: { reaction: 'diagonal', step: 3 } })
+      actors.hit({
+        ...hit,
+        enemy: e.id,
+        source: n % 2 ? 'cut' : 'katana',
+        kill: true,
+        blade: { reaction: 'diagonal', step: n % 2 ? 'cut' : 3 },
+      })
     for (let i = 0; i < 60; i++) actors.update(0, 1 / 60, empty, empty, 0, eye, eye)
     const parts = scene.meshes.filter((m) => ['katana-upper', 'katana-lower'].includes(m.name))
     assert.equal(parts.length, 12)

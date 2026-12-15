@@ -4,6 +4,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
 import type { Position } from '../shared/game'
 
+export type Rift = { start: Vector3; end: Vector3; force: number }
 export type Field = Position & { radius: number; compression: number; wave?: number }
 
 // Reuse the camera colour and the depth attachment of the same pass. No second scene render.
@@ -12,6 +13,8 @@ precision highp float;
 varying vec2 vUV;
 uniform sampler2D textureSampler,depthMap;
 uniform vec4 lens0,lens1;
+uniform vec4 seamA[6],seamB[6];
+uniform int seamCount;
 uniform vec2 strength,shock;
 uniform vec3 clipPlane;
 float depthAt(vec2 uv){
@@ -34,9 +37,34 @@ vec2 warp(vec4 lens,float phase,float wave,vec2 uv){
  vec2 at=clamp(uv+delta,vec2(.001),vec2(.999));
  return mix(uv,at,smoothstep(front-.07,front+.28,depthAt(at)));
 }
+/* Shear opposite banks, retaining the centreline and nearer surfaces. */
+vec2 shear(vec2 uv,vec4 a,vec4 b){
+ vec2 aspect=vec2(clipPlane.z,1.);
+ vec2 axis=(b.xy-a.xy)*aspect;
+ float span=length(axis);
+ if(span<.001)return uv;
+ vec2 tangent=axis/span;
+ vec2 normal=vec2(-tangent.y,tangent.x);
+ vec2 p=(uv-a.xy)*aspect;
+ float u=dot(p,tangent)/span;
+ float side=dot(p,normal);
+ if(u<=0.||u>=1.||abs(side)>a.w)return uv;
+ float z=1./mix(1./a.z,1./b.z,u);
+ float falloff=1.-smoothstep(.0,a.w,abs(side));
+ float mask=smoothstep(.0,.17,u)*smoothstep(.0,.17,1.-u);
+ float edge=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
+ float gain=mask*falloff*smoothstep(.0,.04,edge)*b.w;
+ vec2 delta=(tangent*.41+normal*.19)*a.w*gain*sign(side)*smoothstep(.0,.009,abs(side));
+ vec2 at=clamp(uv+delta,vec2(.001),vec2(.999));
+ return mix(uv,at,smoothstep(z-.68,z-.18,min(depthAt(uv),depthAt(at))));
+}
 void main(){
  vec2 uv=warp(lens0,strength.x,shock.x,vUV);
  uv=warp(lens1,strength.y,shock.y,uv);
+ for(int i=0;i<6;i++){
+   if(i>=seamCount)break;
+   uv=shear(uv,seamA[i],seamB[i]);
+ }
  vec3 scene=texture2D(textureSampler,uv).rgb;
  gl_FragColor=vec4(scene,1.);
 }`
@@ -46,7 +74,7 @@ export function createLens(scene: Scene) {
   const pass = new PostProcess(
     'Raumkrümmung',
     'source:' + fragment.replace(/\s+/g, ' '),
-    ['lens0', 'lens1', 'strength', 'shock', 'clipPlane'],
+    ['lens0', 'lens1', 'strength', 'shock', 'clipPlane', 'seamA', 'seamB', 'seamCount'],
     ['depthMap'],
     1,
     null,
@@ -58,7 +86,10 @@ export function createLens(scene: Scene) {
     'source:precision highp float; attribute vec2 position; varying vec2 vUV; void main(){vUV=position*.5+.5;gl_Position=vec4(position,0.,1.);}',
   )
   let active = false,
-    fields: readonly Field[] = []
+    fields: readonly Field[] = [],
+    rifts: readonly Rift[] = []
+  const starts = new Float32Array(24),
+    ends = new Float32Array(24)
   pass.onSizeChanged = () => {
     if (!pass.inputTexture.depthStencilTexture)
       pass.inputTexture.createDepthStencilTexture(0, false, false, 1, 16)
@@ -68,6 +99,24 @@ export function createLens(scene: Scene) {
     if (depth) effect._bindTexture('depthMap', depth)
     const aspect = engine.getAspectRatio(camera)
     effect.setFloat3('clipPlane', camera.minZ, camera.maxZ, aspect)
+    const k = 0.5 / Math.tan(camera.fov * 0.5)
+    const view = camera.getViewMatrix()
+    let count = 0
+    for (const rift of rifts) {
+      if (count === 6) break
+      const a = Vector3.TransformCoordinates(rift.start, view)
+      const b = Vector3.TransformCoordinates(rift.end, view)
+      if (Math.min(a.z, b.z) < 0.2) continue
+      const width = Math.min(0.135, (1.08 * k) / ((a.z + b.z) * 0.5))
+      starts.set([0.5 + (k * a.x) / (a.z * aspect), 0.5 + (k * a.y) / a.z, a.z, width], 4 * count)
+      ends.set([0.5 + (k * b.x) / (b.z * aspect), 0.5 + (k * b.y) / b.z, b.z, rift.force], 4 * count)
+      count++
+    }
+    effect.setInt('seamCount', count)
+    if (count) {
+      effect.setFloatArray4('seamA', starts)
+      effect.setFloatArray4('seamB', ends)
+    }
     effect.setFloat2('strength', fields[0]?.compression ?? 0, fields[1]?.compression ?? 0)
     effect.setFloat2('shock', fields[0]?.wave ?? 0, fields[1]?.wave ?? 0)
     for (let i = 0; i < 2; i++) {
@@ -77,7 +126,6 @@ export function createLens(scene: Scene) {
         continue
       }
       const p = Vector3.TransformCoordinates(new Vector3(f.x, f.y, f.z), camera.getViewMatrix())
-      const k = 0.5 / Math.tan(camera.fov * 0.5)
       const r = p.z > f.radius * 1.1 ? Math.min(0.24, (k * f.radius) / p.z) : 0
       effect.setFloat4(
         'lens' + i,
@@ -88,13 +136,15 @@ export function createLens(scene: Scene) {
       )
     }
   }
-  return (next: readonly Field[]) => {
+  return (next: readonly Field[], seams: readonly Rift[] = []) => {
+    rifts = seams
+    const needed = next.length || seams.length
     fields = next
-    if (next.length && !active && pass.isReady()) {
+    if (needed && !active && pass.isReady()) {
       camera.attachPostProcess(pass)
       active = true
     }
-    if (!next.length && active) {
+    if (!needed && active) {
       camera.detachPostProcess(pass)
       active = false
     }

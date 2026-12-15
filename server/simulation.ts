@@ -407,7 +407,14 @@ export class Simulation {
     p.energy = Math.min(100, p.energy + Math.min(10, hits * 3))
   }
 
-  private damage(e: Enemy, owner: string, source: DamageSource, damage: number, yaw: number, step?: Strike) {
+  private damage(
+    e: Enemy,
+    owner: string,
+    source: DamageSource,
+    damage: number,
+    yaw: number,
+    step?: Strike | 'cut',
+  ) {
     if (!e.hp) return
     e.hp = Math.max(0, e.hp - damage)
     if (!e.hp) this.state.kills++
@@ -469,7 +476,7 @@ export class Simulation {
       if (key === 'cut') {
         if (forward < -0.65 || forward > distance(p, end) + 0.2 || Math.abs(side) > 1.85) continue
         this.launch(e, p.id, yaw, 5, 3, 14)
-        this.damage(e, p.id, key, 100, yaw)
+        this.damage(e, p.id, key, 100, yaw + 1.19, 'cut')
       } else {
         if (d > range || (forward < d * 0.48 && d > (key === 'push' ? 2.4 : 1.6))) continue
         if (key === 'pull') {

@@ -7,7 +7,7 @@ import { Trails } from './ribbons'
 import { dodge, footfall } from './footprints'
 import { bladeTrail, strikes } from './bladeTrails'
 import type { Slash } from './heroBlade'
-import { createLens, type Field } from './lens'
+import { createLens, type Rift, type Field } from './lens'
 import { DURATION } from '../shared/game'
 import { contour, singularity, pressureWave } from './singularity'
 
@@ -176,7 +176,10 @@ function wave(lines: Trails, u: number, range: number, pull: boolean) {
   }
 }
 
-function rupture(lines: Trails, u: number, range: number) {
+function rupture(lines: Trails, u: number, p: Pulse, seams: Rift[]) {
+  const { range, yaw } = p
+  const sin = Math.sin(yaw),
+    cos = Math.cos(yaw)
   const open = Math.min(1, u * 9 + 0.32)
   const fade = clamp((1 - u) * 1.75)
   const span = range * open
@@ -205,6 +208,15 @@ function rupture(lines: Trails, u: number, range: number) {
     const start = -1.04 + 0.92 * v,
       ground = lines.groundY(0, z)
     const end = clamp(0.95 + 2.8 * v)
+    const endpoint = (x: number) => {
+      const depth = Math.max(0.16, z - 0.19 * x * x)
+      return new Vector3(
+        p.x + x * cos + depth * sin,
+        p.y + ground + 1.17 + 0.53 * x,
+        p.z + depth * cos - x * sin,
+      )
+    }
+    seams.push({ start: endpoint(start * 2.6), end: endpoint(end * 2.6), force: (1 - v * v) * fade })
     for (let i = 0; i <= 32; i++) {
       const t = i / 32,
         x = (start + (end - start) * t) * 2.6
@@ -383,7 +395,7 @@ export function createEffects(scene: Scene) {
         .filter((p) => p.kind === 'collapse' && p.age < p.duration)
         .map((p) => ({ ...p, radius: 1.75, compression: 0, wave: Math.max(0.001, p.age / p.duration) }))
       shells.forEach((show, i) => show(waves[i]))
-      lens([...live, ...waves])
+      const seams: Rift[] = []
       for (let i = pulses.length - 1; i >= 0; i--) {
         const p = pulses[i]
         if (p.age >= p.duration) {
@@ -430,7 +442,7 @@ export function createEffects(scene: Scene) {
           case 'cut':
             illuminate(p.kind, p)
             bladeTrail(lines, p.kind, u * p.duration, p.range)
-            rupture(lines, u, p.range)
+            rupture(lines, u, p, seams)
             break
           case 'dash':
             dodge(lines, u, p.range)
@@ -446,6 +458,7 @@ export function createEffects(scene: Scene) {
         }
         p.age += dt
       }
+      lens([...live, ...waves], seams)
       lines.finish()
     },
     reset() {

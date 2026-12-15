@@ -21,7 +21,7 @@ Im vorhandenen Checkout genügen auf diesem Branch die letzten beiden Befehle. �
 
 ## Der erste Versuch
 
-Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustaste** zusammen. Klicke **dreimal links**. Der erste Treffer lässt Gegner zusammenzucken, der zweite bringt sie aus dem Gleichgewicht. Ein [tödlicher Katana-Treffer](docs/katana-v1.md) trennt den Oberkörper diagonal ab. Sobald ein Läufer ausholt, halte eine Richtung und drücke **C**. Richte die Kamera auf die nächste Gruppe und drücke **E** für den Dimensionsschnitt. Du kannst dabei weiterlaufen.
+Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustaste** zusammen. Klicke **dreimal links**. Der erste Treffer lässt Gegner zusammenzucken, der zweite bringt sie aus dem Gleichgewicht. Ein [tödlicher Katana-Treffer](docs/katana-v1.md) trennt den Oberkörper diagonal ab. Sobald ein Läufer ausholt, halte eine Richtung und drücke **C**. Richte die Kamera auf die nächste Gruppe und drücke **E** für den [Dimensionsschnitt](docs/dimensionsschnitt.mp4). Die Umgebung verschiebt sich auf beiden Seiten der leuchtenden Risse. Tödliche Treffer trennen den Oberkörper diagonal ab. Du kannst dabei weiterlaufen.
 
 | Eingabe | Aktion | Energie | Wieder bereit nach |
 | --- | --- | ---: | ---: |

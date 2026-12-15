@@ -153,7 +153,12 @@ async function checkDuo() {
     assert.ok(windup >= 0 && a.events.findIndex((e) => e.type === 'cast' && e.power === power) > windup)
   }
   assert.ok(a.events.some((e) => e.type === 'collapse'))
-  assert.ok(a.events.filter((e) => e.type === 'hit' && e.source === 'cut').length >= 2)
+  const cuts = (peer: typeof a) => peer.events.filter((e) => e.type === 'hit' && e.source === 'cut')
+  assert.ok(cuts(a).length >= 2)
+  assert.deepEqual(cuts(a), cuts(b))
+  assert.ok(
+    cuts(a).every((e) => e.type === 'hit' && e.blade?.step === 'cut' && e.blade.reaction === 'diagonal'),
+  )
   assert.ok(a.events.some((e) => e.type === 'hit' && e.kill))
   console.log('✓ Beide sehen dieselben Kräfte, Treffer und Todesfälle')
 

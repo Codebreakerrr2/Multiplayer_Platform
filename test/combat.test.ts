@@ -127,6 +127,8 @@ test('Raumriss trifft nach dem Aufladen und lässt Bewegung vor und nach dem Kon
     hit.flatMap((e) => (e.type === 'hit' && e.source === 'cut' ? [e.enemy] : [])),
     targets.map((t) => t.id),
   )
+  const cuts = hit.filter((e) => e.type === 'hit')
+  assert.ok(cuts.every((e) => e.kill && e.blade?.step === 'cut' && e.blade.reaction === 'diagonal'))
   const contact = p.x
   tick({ forward: 1 })
   assert.ok(p.x < contact)

@@ -60,7 +60,7 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
       for (const [id, body] of bodies) {
         // Start on the slash event, even while interpolation still shows
         // a living actor. The first update has now supplied a valid pose.
-        if (body.death?.source === 'katana' && body.death.blade?.reaction === 'diagonal') {
+        if (body.death?.blade?.reaction === 'diagonal') {
           body.pieces ??= body.split(body.death, land)
           body.pieces(body.age, visibility(body.pose, hero, camera))
           body.age += dt

@@ -1290,7 +1290,7 @@ function cel(scene: Scene) {
       attribute vec3 position, normal;
       attribute vec4 color;
       uniform mat4 world, viewProjection;
-      uniform float equipped, flash;
+      uniform float equipped, flash, runed;
       varying vec3 vNormal, vPosition, vRest;
       varying vec4 vColor;
       #include<bonesDeclaration>
@@ -1304,6 +1304,10 @@ function cel(scene: Scene) {
         vRest = position;
         float part=floor(color.a/16.);
         vColor = vec4(color.rgb,mod(color.a,16.));
+        if(runed>.5 && part==equipped && part>=2. && part<5.){
+          float inlay=step(.49,fract(position.z*12.+position.y*6.));
+          vColor=vec4(mix(vec3(.11,.47,.68),vec3(.39,.98,1.),inlay),6.);
+        }
         if(part>=5.) vColor.a=6.;
         if(part>0. && part!=equipped && !(flash>0. && part==equipped+3. && part>=5.)) gl_Position=vec4(2.,2.,2.,1.);
       }
@@ -1379,6 +1383,7 @@ function cel(scene: Scene) {
       attributes: ['position', 'normal', 'color'],
       uniforms: [
         'equipped',
+        'runed',
         'flash',
         'viewProjection',
         'world',
@@ -1469,6 +1474,7 @@ export function createHero(scene: Scene, partner: boolean) {
         'equipped',
         weapon === 'katana' ? 1 : weapon === 'pistol' ? 2 : weapon === 'rifle' ? 4 : 3,
       )
+      material.setFloat('runed', weapon !== 'katana' && p.wallet?.runes?.[weapon] ? 1 : 0)
       material.setFloat('flash', fired < 0.067 ? 1 : 0)
       const t = fired
       fired += dt

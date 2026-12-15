@@ -44,7 +44,8 @@ export function updateHud(state: Snapshot, me: Player, ally?: Player) {
     gun = w !== 'katana' ? me.ammo[w] : null
   display(
     'weapon',
-    w === 'katana' ? 'Katana' : w === 'pistol' ? 'Pistole' : w === 'rifle' ? 'Gewehr' : 'Schrotflinte',
+    (w === 'katana' ? 'Katana' : w === 'pistol' ? 'Pistole' : w === 'rifle' ? 'Gewehr' : 'Schrotflinte') +
+      (w !== 'katana' && me.wallet?.runes?.[w] ? '  Rune +60 %' : ''),
   )
   display(
     'combo',

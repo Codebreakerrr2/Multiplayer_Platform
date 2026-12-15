@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0",
+    "@babylonjs/loaders": "^9.40.0",
     "@colyseus/core": "^0.18.30",
     "@colyseus/sdk": "^0.18.10",
     "@colyseus/ws-transport": "^0.18.5",

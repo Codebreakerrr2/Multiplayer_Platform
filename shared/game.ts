@@ -180,7 +180,7 @@ export interface Input {
   melee: boolean
   power: Power | null
 }
-export type DamageSource = Exclude<Power, 'core'> | 'collapse' | 'wall' | 'katana' | Gun
+export type DamageSource = Exclude<Power, 'core'> | 'collapse' | 'arc' | 'wall' | 'katana' | Gun
 export type AirCut = { pitch: number; coreDistance?: number }
 export type GameEvent = Position &
   (

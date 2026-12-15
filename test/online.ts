@@ -529,11 +529,83 @@ async function checkSurvivalDuo() {
     assert.ok(p.x > 48 && !p.gateLocked)
     assert.equal(p.wallet!.marks, clear.players[i].wallet!.marks - (i === payer ? 950 : 0))
   }
+  for (const i of [0, 1]) send(i, { reload: true })
   await until(
     'Gemeinsame zweite Welle im neuen Viertel',
     () => latest().run?.wave === 2 && latest().enemies.length === 11,
     10000,
   )
+  // Keep the same two clients for a legitimate plant visit. No injected state.
+  const second = Date.now() + 9500
+  while (!latest().run!.nextWave && Date.now() < second) {
+    const s = latest()
+    for (const [i, p] of s.players.entries()) {
+      const targets = s.enemies.slice().sort((x, y) => distance(p, x) - distance(p, y))
+      const e = targets[i] ?? targets[0]
+      if (e)
+        send(i, {
+          equip: 'pistol',
+          yaw: Math.atan2(e.x - p.x, e.z - p.z),
+          pitch: Math.atan2(
+            EYE_HEIGHT - e.y - e.height - (e.kind === 'runner' ? 1.65 : 1.84),
+            distance(p, e),
+          ),
+          melee: true,
+        })
+    }
+    await sleep(50)
+  }
+  assert.ok(latest().run!.nextWave)
+  for (const [i, p] of latest().players.entries()) {
+    const d = p.progress?.draft
+    if (d) send(i, { progress: { kind: 'pick', level: d.level, card: d.choices[0] } })
+  }
+  await until('Zweite Welle gemeinsam beendet', () => latest().players.every((p) => !p.progress?.draft))
+  const funds = (i: number) => latest().players[i].wallet!.marks
+  const rich = funds(0) > funds(1) ? 0 : 1
+  const opener = funds(1 - rich) >= 900 ? 1 - rich : rich
+  async function travel(x: number, z: number) {
+    const dest = { x, z: platform + z },
+      end = Date.now() + 6000
+    while (latest().players.some((p) => distance(p, dest) > 1.05) && Date.now() < end) {
+      for (const [i, p] of latest().players.entries()) {
+        const d = distance(p, dest)
+        send(i, {
+          yaw: Math.atan2(x - p.x, dest.z - p.z),
+          sprint: d > 2,
+          forward: d > 1 ? 1 : 0,
+          dash: d > 8 && !p.dashCooldown,
+        })
+      }
+      await sleep(31)
+    }
+    assert.ok(
+      latest().players.every((p) => distance(p, dest) < 2),
+      JSON.stringify(latest().players.map((p) => [p.x, p.z])),
+    )
+  }
+  await travel(70, 0)
+  await travel(105, -4)
+  send(opener, { buy: 'plant' })
+  await until('Beide erreichen das Kraftwerk', () => latest().players.every((p) => !!(p.passages! & 16)))
+  await travel(115, -3.15)
+  send(0, { buy: 'generator' })
+  await until('Gemeinsamer Strom', () => !!latest().run?.powered)
+  await travel(121.5, -2.8)
+  const smith = funds(0) > funds(1) ? 0 : 1,
+    prior = funds(smith)
+  send(smith, { buy: 'forge' })
+  send(smith, { buy: 'forge' })
+  await until('Einmalige Rune', () => !!latest().players[smith].wallet!.runes?.pistol)
+  assert.equal(funds(smith), prior - 1350)
+  await travel(125.5, -5.7)
+  const operator = funds(0) > funds(1) ? 0 : 1
+  send(operator, { buy: 'fence' })
+  await until('Stromfalle in beiden Ansichten', () => !!latest().run?.arc)
+  const snap = latest()
+  await until('Gleiche Abrechnung und Effekte', () => b.frames.has(snap.tick))
+  assert.deepEqual(snap, b.frames.get(snap.tick))
+
   await Promise.all(peers.map((peer) => peer.room.leave()))
 }
 

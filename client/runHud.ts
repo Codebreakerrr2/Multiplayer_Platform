@@ -1,7 +1,20 @@
 import { valleyMap, closeMap } from './valleyMap'
 import { district, doors } from '../shared/valley'
 import { distance, HZ, type Player, type Snapshot } from '../shared/game'
-import { atGate, offers, nearby, available, waves, type Offer } from '../shared/survival'
+import {
+  services,
+  atService,
+  serviceBlock,
+  trialReward,
+  trialSeconds,
+  arcZone,
+  atGate,
+  offers,
+  nearby,
+  available,
+  waves,
+  type Offer,
+} from '../shared/survival'
 
 export function runHud(s: Snapshot, p: Player) {
   const hud = document.getElementById('runHud')!
@@ -30,11 +43,29 @@ export function runHud(s: Snapshot, p: Player) {
     if (!available(run!, p, id)) return o.name + '  ✓'
     return '[' + key + ']  ' + o.name + '   ' + o.price.toLocaleString('de-DE') + ' ◆'
   }
-  const gate = atGate(p)
+  const gate = atGate(p),
+    service = atService(p)
+  const details = {
+    ammo: 'Reserve komplett auffüllen',
+    generator: 'Strom für das ganze Team',
+    forge: 'Rune   +60 % Schaden',
+    fence: arcZone.duration + ' s aktiv   ·   ' + arcZone.cooldown + ' s Abklingzeit',
+    bell: 'Eisenrichter   ·   ' + trialSeconds + ' s   ·   +' + trialReward + ' ◆ pro Person',
+  }
   if (gate && !run.unlocked?.[gate.id]) prompt = label(gate.id, 'G') + '   ·   Öffnet für alle'
   else if (nearby(p, 'heart') && run.opened && !w.heart)
     prompt = label('heart', 'G') + '   ·   150 LP & Heilung'
-  else if (nearby(p, 'shotgun')) prompt = label('shotgun', 'G') + '     /     ' + label('rifle', 'B')
+  else if (service) {
+    const o = services[service],
+      reason = serviceBlock(run, p, service, s.tick)
+    prompt = reason
+      ? o.name + '   ·   ' + reason
+      : '[G]  ' +
+        o.name +
+        (o.price ? '    ' + o.price + ' ◆' : '') +
+        '   ·   ' +
+        (w.marks < o.price ? 'Es fehlen ' + (o.price - w.marks) + ' ◆' : details[service])
+  } else if (nearby(p, 'shotgun')) prompt = label('shotgun', 'G') + '     /     ' + label('rifle', 'B')
   if (offer.textContent !== prompt) offer.textContent = prompt
   const bearing = (id: Offer) => {
     const o = offers[id],
@@ -51,6 +82,9 @@ export function runHud(s: Snapshot, p: Player) {
   const nearest = doors
     .filter((g) => !run.unlocked?.[g.id])
     .sort((a, b) => distance(a, p) - distance(b, p))[0]
+  const local = (Object.keys(services) as (keyof typeof services)[])
+    .filter((id) => distance(p, services[id]) < 37 && !(id === 'generator' && run.powered))
+    .sort((a, b) => distance(p, services[a]) - distance(p, services[b]))[0]
   const info = [
     district(p.x, p.z) + '   [M] Karte',
     gate && run.unlocked?.[gate.id] && !(p.passages! & gate.bit)
@@ -58,24 +92,32 @@ export function runHud(s: Snapshot, p: Player) {
       : nearest
         ? bearing(nearest.id) + '  ·  ' + nearest.price.toLocaleString('de-DE') + ' ◆'
         : 'Alle Tore offen',
-    !w.heart && distance(p, offers.heart) < 30
-      ? bearing('heart') + '  ·  1.200 ◆'
-      : w.gun === 'pistol'
-        ? bearing('shotgun').replace('Schrotflinte', 'Waffenstand') +
-          '  ·  ab ' +
-          offers.shotgun.price.toLocaleString('de-DE') +
-          ' ◆'
-        : '',
+    local
+      ? bearing(local)
+      : !w.heart && distance(p, offers.heart) < 30
+        ? bearing('heart') + '  ·  1.200 ◆'
+        : w.gun === 'pistol'
+          ? bearing('shotgun').replace('Schrotflinte', 'Waffenstand') +
+            '  ·  ab ' +
+            offers.shotgun.price.toLocaleString('de-DE') +
+            ' ◆'
+          : '',
   ]
     .filter(Boolean)
     .join('\n')
   if (route.textContent !== info) route.textContent = info
   const clock = document.getElementById('clock')!,
     wave = document.getElementById('wave')!
-  const text = run.nextWave
-    ? 'Pause  ' + Math.max(0, Math.ceil((run.nextWave - s.tick) / HZ)) + ' s'
-    : 'Welle ' + run.wave + ' / ' + waves.length
-  const sub = run.nextWave ? 'Nächste Welle  ' + (run.wave + 1) : s.enemies.length + ' Gegner'
+  const text =
+    run.nextWave && run.trial?.status !== 'active'
+      ? 'Pause  ' + Math.max(0, Math.ceil((run.nextWave - s.tick) / HZ)) + ' s'
+      : 'Welle ' + run.wave + ' / ' + waves.length
+  const sub =
+    run.trial?.status === 'active'
+      ? 'Windhof   /   Prüfung'
+      : run.nextWave
+        ? 'Nächste Welle  ' + (run.wave + 1)
+        : s.enemies.length + ' Gegner'
   if (clock.textContent !== text) clock.textContent = text
   if (wave.textContent !== sub) wave.textContent = sub
 }

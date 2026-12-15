@@ -2,7 +2,7 @@ import { applyProgress } from './progression'
 import { has, equipped, powerRange } from '../shared/progression'
 import { ValleyRoutes } from './valleyRoutes'
 import { beginRun, updateRun, buy, payKill } from './survival'
-import { gateX, offers } from '../shared/survival'
+import { gateX, offers, arcZone } from '../shared/survival'
 import { verdicts, builds, catchStride, type CrewRole } from '../shared/crew'
 import { TERRACES, GATES as gates } from '../shared/level'
 import {
@@ -410,6 +410,7 @@ export class Simulation {
       jump: false,
       owner: '',
     })
+    return e
   }
 
   private reinforce() {
@@ -467,7 +468,7 @@ export class Simulation {
     if (s.tick % (has(p, 'flow') ? 2 : 3) === 0) p.energy = Math.min(100, p.energy + 1)
     if (s.tick > c.comboUntil) p.combo = 0
     if (i) {
-      if (i.buy && !c.swing && !c.cast) buy(s, p, i.buy)
+      if (i.buy && !c.swing && !c.cast) buy(s, p, i.buy, this.spawn.bind(this))
       if (
         i.equip &&
         i.equip !== p.weapon &&
@@ -601,6 +602,7 @@ export class Simulation {
       for (const [e, hit] of trace(p, gun, this.state.enemies)) {
         const heavy = gun === 'shotgun' && hit.damage >= 35
         this.launch(e, p.id, p.yaw, heavy ? 10 : 1.55, heavy ? 1.8 : 0, heavy ? 15 : 6)
+        if (p.wallet?.runes?.[gun]) hit.damage = Math.round(hit.damage * 1.6)
         this.damage(e, p.id, gun, hit.damage, p.yaw, undefined, hit)
       }
     } else if (
@@ -1180,9 +1182,23 @@ export class Simulation {
     s.tick++
     this.events = []
     if (s.phase !== 'playing') return this.events
+    const trial = s.run?.trial
+    if (trial?.status === 'active' && s.tick >= trial.end) {
+      trial.status = 'failed'
+      s.enemies = s.enemies.filter((e) => e.id !== trial.boss)
+      this.brains.delete(trial.boss)
+    }
     for (const core of s.cores) core.life--
     if (!s.run) this.reinforce()
     for (const p of s.players) this.updatePlayer(p)
+    const arc = s.run?.arc
+    if (arc && s.tick - arc.start < arcZone.duration * HZ && (s.tick - arc.start) % (HZ / 2) === 0) {
+      for (const e of s.enemies) {
+        if (e.hp && e.height < 3 && distance(e, arcZone) <= arcZone.radius && clear(e, arcZone)) {
+          this.damage(e, arc.owner, 'arc', e.kind === 'hammerBoss' ? 12 : 48, towards(arcZone, e))
+        }
+      }
+    }
     this.gravity()
     this.tickAcid()
     const alive = s.players.filter((p) => p.hp > 0)

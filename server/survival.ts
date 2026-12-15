@@ -14,6 +14,10 @@ import {
 } from '../shared/game'
 import {
   offers,
+  isService,
+  reserves,
+  trialSeconds,
+  trialReward,
   isDoor,
   openingTicks,
   available,
@@ -30,12 +34,79 @@ function credit(p: Player, amount: number) {
   w.earned += amount
 }
 
-export function buy(s: Snapshot, p: Player, id: Offer) {
+export function buy(
+  s: Snapshot,
+  p: Player,
+  id: Offer,
+  summon?: (x: number, z: number, kind: CrewRole) => Enemy,
+) {
   const run = s.run,
     w = p.wallet
-  if (!run || !w || !p.hp || !Object.hasOwn(offers, id) || !available(run, p, id) || !nearby(p, id)) return
+  if (
+    !run ||
+    !w ||
+    !p.hp ||
+    !Object.hasOwn(offers, id) ||
+    s.phase !== 'playing' ||
+    p.progress?.draft ||
+    !available(run, p, id, s.tick) ||
+    !nearby(p, id)
+  )
+    return
   const item = offers[id]
   if (w.marks < item.price || p.y > 1.3) return
+  if (isService(id)) {
+    // No requests through walls, from another district, or from the back of a building.
+    const d = distance(p, item)
+    const fixture = offers[id]
+    const edge = (u: number, v: number, r: number) => v + Math.max(-r - 0.01, Math.min(r + 0.01, u - v))
+    if (
+      d < 0.1 ||
+      !walkable(p, 0) ||
+      !clear(p, { x: edge(p.x, fixture.x, fixture.hx), z: edge(p.z, fixture.z, fixture.hz) })
+    )
+      return
+    const gun = p.weapon
+    switch (id) {
+      case 'ammo':
+        if (gun === 'katana') return
+        p.ammo[gun].reserve = reserves[gun]
+        w.refills = (w.refills ?? 0) + 1
+        break
+      case 'generator':
+        run.powered = true
+        break
+      case 'forge':
+        if (gun === 'katana') return
+        ;(w.runes ??= {})[gun] = true
+        break
+      case 'fence':
+        run.arc = { owner: p.id, start: s.tick }
+        break
+      case 'bell': {
+        if (!summon || s.enemies.some((e) => e.kind === 'hammerBoss')) return
+        const spot = [
+          [154, -65],
+          [138, -65],
+          [145, -68],
+          [151, -65],
+        ]
+          .map(([x, z]) => ({ x, z: z + platform, passages: p.passages }))
+          .find(
+            (q) =>
+              walkable(q, 0.85) &&
+              s.players.every((other) => !other.hp || distance(q, other) > 5) &&
+              s.enemies.every((e) => distance(q, e) > 1.3),
+          )
+        if (!spot) return
+        const boss = summon(spot.x, spot.z, 'hammerBoss')
+        run.trial = { boss: boss.id, status: 'active', end: s.tick + trialSeconds * HZ }
+        break
+      }
+    }
+    w.marks -= item.price
+    return
+  }
   w.marks -= item.price
   if (isDoor(id)) {
     ;(run.unlocked ??= {})[id] = s.tick
@@ -57,10 +128,20 @@ export function payKill(
   head: boolean,
   captor?: string,
 ) {
+  const trial = s.run?.trial
+  const special = trial?.boss === e.id
+  if (special) {
+    if (trial.status !== 'active') return
+    trial.status = 'won'
+    trial.end = s.tick
+    if (s.run!.nextWave) s.run!.nextWave = Math.max(s.run!.nextWave, s.tick + 3 * HZ)
+    for (const p of s.players) credit(p, trialReward)
+  }
   const value = rewards[e.kind]
   for (const p of s.players) {
     if (p.id === owner || helpers.has(p.id) || p.id === captor)
       p.progress!.xp += Math.round(xpFor[e.kind] * (p.id === owner ? 1 : 0.75))
+    if (special) continue
     if (p.id === owner) credit(p, value + (head ? 35 : 0))
     else if (helpers.has(p.id)) credit(p, Math.round(value * 0.6))
   }
@@ -70,8 +151,8 @@ type Spawn = (x: number, z: number, kind: CrewRole) => void
 export function beginRun(s: Snapshot, spawn: Spawn) {
   s.run = { wave: 1, started: s.tick, nextWave: 0, opened: 0 }
   s.players.forEach((p, i) => {
-    // No ammunition shop in this run. The station supplies one stock for all five waves.
-    p.ammo.shotgun.reserve = 35
+    // Starting stock remains unchanged.
+    p.ammo.shotgun.reserve = reserves.shotgun
     Object.assign(p, atRest(32, platform - i * 1.6), {
       yaw: Math.PI / 2,
       pitch: 0.043,
@@ -160,6 +241,10 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
     p.gateLocked = !(mask & passages.gate.bit)
   }
   for (const e of s.enemies) e.passages = mask
+  if (run.trial?.status === 'active') {
+    if (run.nextWave) run.nextWave++
+    return
+  }
   if (run.nextWave) {
     if (s.tick >= run.nextWave) {
       run.nextWave = 0

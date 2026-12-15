@@ -1,10 +1,23 @@
-import { passages, doors, platform, type Passage } from './valley'
-import type { Player, Point, Gun } from './game'
+import { fixtures, passages, doors, platform, type Passage } from './valley'
+import { HZ, type Player, type Point, type Gun } from './game'
 import type { CrewRole } from './crew'
 
 export const gateX = 48
 export const openingTicks = 30
+export const services = {
+  ammo: { ...fixtures.ammo, price: 250, name: 'Munitionsdepot' },
+  generator: { ...fixtures.generator, price: 0, name: 'Generator' },
+  forge: { ...fixtures.forge, price: 1350, name: 'Runenschmiede' },
+  fence: { ...fixtures.fence, price: 350, name: 'Stromfalle' },
+  bell: { ...fixtures.bell, price: 0, name: 'Richterglocke' },
+} as const
+export type Service = keyof typeof services
+export const reserves: Record<Gun, number> = { pistol: 60, rifle: 90, shotgun: 35 }
+export const arcZone = { x: 125.5, z: platform - 4, radius: 8, duration: 6, cooldown: 22 }
+export const trialSeconds = 42,
+  trialReward = 900
 export const offers = {
+  ...services,
   shotgun: { x: 36, z: platform + 2.35, price: 700, name: 'Schrotflinte' },
   rifle: { x: 36, z: platform + 2.35, price: 1100, name: 'Sturmgewehr' },
   ...passages,
@@ -16,6 +29,8 @@ export interface Wallet {
   earned: number
   gun: Gun
   heart: boolean
+  runes?: Partial<Record<Gun, true>>
+  refills?: number
 }
 export interface Run {
   wave: number
@@ -23,6 +38,9 @@ export interface Run {
   nextWave: number
   unlocked?: Partial<Record<Passage, number>>
   opened: number
+  powered?: boolean
+  arc?: { owner: string; start: number }
+  trial?: { status: 'active' | 'won' | 'failed'; end: number; boss: number }
 }
 export const waves: readonly (readonly CrewRole[])[] = [
   ['driver', 'driver', 'driver', 'driver', 'driver', 'driver'],
@@ -53,7 +71,54 @@ export const rewards: Record<CrewRole, number> = {
 export function isDoor(id: Offer): id is Passage {
   return Object.hasOwn(passages, id)
 }
-export function available(run: Run, p: Player, id: Offer) {
+export function isService(id: Offer): id is Service {
+  return Object.hasOwn(services, id)
+}
+export function atService(p: Point) {
+  return (Object.keys(services) as Service[]).find((id) => nearby(p, id))
+}
+export function serviceBlock(run: Run, p: Player, id: Service, tick: number) {
+  const gun = p.weapon
+  switch (id) {
+    case 'ammo':
+      return gun === 'katana'
+        ? 'Schusswaffe ziehen'
+        : p.ammo[gun].reserve >= reserves[gun]
+          ? 'Vorrat voll'
+          : ''
+    case 'generator':
+      return run.powered ? 'Generator aktiv' : ''
+    case 'forge':
+      return !run.powered
+        ? 'Zuerst Generator starten'
+        : gun === 'katana'
+          ? 'Schusswaffe ziehen'
+          : p.wallet?.runes?.[gun]
+            ? 'Rune bereits aktiv'
+            : ''
+    case 'fence': {
+      if (!run.powered) return 'Zuerst Generator starten'
+      const age = run.arc ? (tick - run.arc.start) / HZ : Infinity
+      return age < arcZone.duration
+        ? 'Stromfalle aktiv'
+        : age < arcZone.cooldown
+          ? 'Bereit in ' + Math.ceil(arcZone.cooldown - age) + ' s'
+          : ''
+    }
+    case 'bell':
+      return run.trial
+        ? run.trial.status === 'won'
+          ? 'Prüfung bestanden'
+          : run.trial.status === 'failed'
+            ? 'Prüfung abgelaufen'
+            : 'Prüfung läuft'
+        : run.wave >= 5
+          ? 'Nur vor Welle 5'
+          : ''
+  }
+}
+export function available(run: Run, p: Player, id: Offer, tick = 0) {
+  if (isService(id)) return !serviceBlock(run, p, id, tick)
   if (isDoor(id)) return !run.unlocked?.[id]
   return id === 'heart' ? !p.wallet?.heart : p.wallet?.gun !== id
 }

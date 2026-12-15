@@ -1,6 +1,6 @@
 import { ProgressMenu } from './progressMenu'
 import { closeMap } from './valleyMap'
-import { atGate, nearby, available, offers } from '../shared/survival'
+import { atGate, atService, nearby, available, offers, trialReward } from '../shared/survival'
 import { crewStyle } from './crewStyle'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { Scene } from '@babylonjs/core/scene'
@@ -179,10 +179,11 @@ export async function makeGame(send: (input: Input) => void) {
   camera.minZ = 0.04
   camera.maxZ = 190
   camera.fov = 1.02
-  const environment = buildWorld(
-    scene,
-    !['classic', 'horde', 'boss'].some((key) => new URLSearchParams(location.search).get(key) === '1'),
+  const valley = !['classic', 'horde', 'boss'].some(
+    (key) => new URLSearchParams(location.search).get(key) === '1',
   )
+  if (valley) await (await import('./roadside')).roadside(scene)
+  const environment = buildWorld(scene, valley)
   const effects = createEffects(scene)
   const local = avatar(scene, false, effects),
     other = avatar(scene, true, effects)
@@ -272,6 +273,17 @@ export async function makeGame(send: (input: Input) => void) {
         sound('unlockGate')
       }
       if (s.run.nextWave && !previous.run.nextWave) sound('won')
+      if (prior?.refills !== me.wallet?.refills) {
+        sound('magazine')
+        sound('weaponBuy')
+      }
+      if (!previous.run.powered && s.run.powered) sound('unlockGate')
+      if (prior && Object.keys(prior.runes ?? {}).length < Object.keys(me.wallet?.runes ?? {}).length) {
+        sound('clang')
+        sound('titanHeart')
+      }
+      if (previous.run.arc?.start !== s.run.arc?.start) sound('charge')
+      if (previous.run.trial?.status !== s.run.trial?.status && s.run.trial?.status === 'won') sound('won')
       if (prior && prior.gun !== me.wallet?.gun) sound('weaponBuy')
       if (prior && !prior.heart && me.wallet?.heart) {
         sound('titanHeart')
@@ -518,12 +530,13 @@ export async function makeGame(send: (input: Input) => void) {
       const gate = atGate(me)
       if (gate) input.buy = gate.id
       else if (nearby(me, 'heart')) input.buy = 'heart'
+      else input.buy = atService(me) ?? input.buy
     }
     if (
       input.buy &&
       state.run &&
       me.wallet &&
-      available(state.run, me, input.buy) &&
+      available(state.run, me, input.buy, state.tick) &&
       nearby(me, input.buy) &&
       me.wallet.marks < offers[input.buy].price
     ) {
@@ -715,16 +728,23 @@ export async function makeGame(send: (input: Input) => void) {
     contacts.clear()
     effects.update(t, dt, cores, hands)
     environment(t, a.run, a.tick + (b.tick - a.tick) * alpha)
+    const trial = state.run?.trial
     const message =
-      now < reminder
-        ? 'Zu wenig Energie'
-        : controls.dragMode
-          ? 'Kamera mit gedrücktem Mausrad drehen'
-          : !state.run && state.left > MATCH - 4 * HZ && showHint
-            ? me.weapon !== 'katana'
-              ? 'LMT  Schuss   /   R  Nachladen   /   1  Katana'
-              : 'Sog mit RMT  ·  Dann 3 × Linksklick'
-            : ''
+      trial?.status === 'active'
+        ? 'WINDHOF   /   EISENRICHTER   ·   ' + Math.ceil((trial.end - state.tick) / HZ) + ' s'
+        : trial && state.tick - trial.end < 3 * HZ
+          ? trial.status === 'won'
+            ? 'PRÜFUNG BESTANDEN   +' + trialReward + ' ◆'
+            : 'PRÜFUNG ABGELAUFEN'
+          : now < reminder
+            ? 'Zu wenig Energie'
+            : controls.dragMode
+              ? 'Kamera mit gedrücktem Mausrad drehen'
+              : !state.run && state.left > MATCH - 4 * HZ && showHint
+                ? me.weapon !== 'katana'
+                  ? 'LMT  Schuss   /   R  Nachladen   /   1  Katana'
+                  : 'Sog mit RMT  ·  Dann 3 × Linksklick'
+                : ''
     if (notice.textContent !== message) notice.textContent = message
     if (profile) engine._drawCalls.fetchNewFrame()
     scene.render()

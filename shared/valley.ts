@@ -261,7 +261,17 @@ export const servicePoles: XY[] = [
   [138, -71],
   [161, -51],
 ]
+// Service props live beside the roads. Their compact collision footprint is
+// independent of model detail, material and loading state.
+export const fixtures = {
+  ammo: solid([10.8, 13.2, -72.94, -71.38], 1.66),
+  generator: solid([113.7, 116.3, -1.73, 0.45], 2.17),
+  forge: solid([120, 123.4, -1.44, 1.64], 3.9),
+  fence: solid([124.8, 126.2, -8.56, -7.12], 2.8),
+  bell: solid([140.8, 143.3, -59.65, -58.25], 3.9),
+}
 export const staticWalls: Solid[] = [
+  ...Object.values(fixtures),
   ...plots.map((o) => solid(o.rect, o.h)),
   ...wrecks.map(([x, z]) => solid([x - 1.08, x + 1.08, z - 2.06, z + 2.06], 1.54)),
   ...ridges.map((r) => solid(r, ridgeHeight(r))),

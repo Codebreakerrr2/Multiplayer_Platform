@@ -78,13 +78,26 @@ export function valleyMap(s: Snapshot, self: Player) {
     ['WALDTUNNEL', -8, -40],
     ['BRÜCKE', 59, 9],
     ['ASCHENSTADT', 83, -24],
-    ['KRAFTWERK', 134, 12],
+    ['KRAFTWERK  /  RUNENSCHMIEDE', 134, 12],
     ['MAISFELD', 139, -23],
-    ['WINDHOF', 156, -77],
-    ['DINER', 7, -79],
+    ['WINDHOF  /  RICHTERGLOCKE', 152, -77],
+    ['DINER  /  MUNITION', 5, -79],
     ['TANKSTELLE', 32, -79],
   ] as const)
     label(title, x(u), z(v))
+  for (const [text, u, v] of [
+    ['Generator', 115, 3],
+    ['Stromfalle', 126, -10],
+    ['Munition', 12, -71],
+    ['Glocke', 142, -57],
+    ['Schmiede', 124, -2],
+  ] as const) {
+    const px = x(u),
+      py = z(v)
+    c.fillStyle = '#ffcb74'
+    c.fillRect(px - 4, py - 4, 8, 8)
+    label(text, px, py - 14, 16, '#ffe9b7')
+  }
   for (const g of doors) {
     const u = x(g.x),
       v = z(g.z - platform),

@@ -1,3 +1,4 @@
+import { machineYard } from './machineYard'
 import { buildFrontage } from './frontage'
 import type { Scene } from '@babylonjs/core/scene'
 import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
@@ -19,7 +20,7 @@ import {
 import { openingTicks, type Run } from '../shared/survival'
 import { Scenery } from './scenery'
 import { Halos } from './halos'
-import { terminal, wreck, light, wire, barn, pine, coveredBridge, tunnelVault } from './outskirts'
+import { sign, terminal, wreck, light, wire, barn, pine, coveredBridge, tunnelVault } from './outskirts'
 import { stations } from './market'
 
 type P = [number, number, number]
@@ -179,24 +180,101 @@ export function buildValley(scene: Scene, paint: ShaderMaterial) {
   for (const [u, v] of wrecks) wreck(make(([x, y, z]) => local([x - 40 + u, y, z + 3 + v])))
   const shops = make((p) => p)
   stations(() => shops, halos)
+  const imported = scene.getMeshByName('valley-diner') !== null
   for (const [i, p] of plots.entries()) {
+    if (imported && (p.style === 'diner' || p.style === 'gas')) continue
     buildFrontage(make(), h, p, i)
   }
-  const gas = make()
-  gas.box(30, 4.44, -72, 16, 0.47, 5.6, iron)
-  for (const y of [4.32, 4.61]) gas.box(30, y, -72, 16.1, 0.1, 5.68, amber)
-  for (const [a, b, d, e] of pumps) {
-    const x = (a + b) / 2,
-      z = (d + e) / 2
-    gas.box(x, 0.2, z, b - a, 0.4, e - d, rim)
-    gas.box(x, 2.13, z, 0.45, 4.26, 0.45, iron)
-    for (const s of [-1, 1]) {
-      gas.box(x + 0.54 * s, 0.88, z, 0.7, 1.45, 0.63, red)
-      gas.box(x + 0.54 * s, 1.67, z, 0.73, 0.77, 0.71, rim)
-      gas.box(x + 0.54 * s, 1.69, z + 0.36, 0.59, 0.38, 0.034, iron)
-      gas.box(x + 0.54 * s, 1.75, z + 0.39, 0.51, 0.1, 0.041, amber)
+  if (imported) {
+    const g = make()
+    // Reclaimed sheet metal, a double neon border and the enamel coffee cup.
+    const board = (word: string, x: number, y: number, z: number, size: number) => {
+      const w = (word.length * 1.17 + 0.54) * size
+      g.box(x, y, z, w, 1.52 * size, 0.29, iron)
+      const neon = make(([u, v, k]) => local([x + k, v, z + 0.18 - u]))
+      sign(neon, word, 0, y, 0, size, 0x4deaff)
+      for (const s of [-1, 1]) {
+        g.box(x, y + s * size * 0.735, z + 0.155, w + 0.09, 0.052, 0.09, amber)
+        g.box(x + s * w * 0.5, y, z + 0.155, 0.056, size * 1.51, 0.09, amber)
+      }
+      h.add(x, y, z + 0.22, 'cyan')
     }
-    light(gas, h, x, 4.13, z + 0.87)
+    board('DINER', 7, 5.83, -72.12, 1.05)
+    // The bakery shell has opaque glass. Fit the existing arched reveals
+    // with mullions, torn shades and boarded panes on the abandoned side.
+    for (const [i, x] of [1.58, 8.85, 12.56].entries()) {
+      const z = -72.869
+      g.box(x, 1.96, z, 2.27, 2.12, 0.071, iron)
+      for (const side of [-1, 1]) {
+        for (const half of [-1, 1]) {
+          const u = x + side * 0.543,
+            v = 1.96 + half * 0.505
+          const lit = i === 1 || (i === 2 && half > 0)
+          g.box(u, v, z + 0.052, 1.014, 0.939, 0.035, lit ? 0xffaf55 : 0x233141)
+          if (lit) {
+            for (let j = 0; j < 6; j++)
+              g.box(u, v + 0.408 - j * 0.147, z + 0.079, 1.024, 0.032, 0.039, 0x775045)
+          } else {
+            g.face(0x374052, [
+              [u - 0.49, v + 0.44, z + 0.076],
+              [u - 0.49, v - 0.25, z + 0.076],
+              [u + 0.31, v + 0.44, z + 0.076],
+            ])
+          }
+        }
+      }
+      if (i === 1) h.add(x, 2.25, z + 0.14)
+      else
+        for (const j of [0, 1]) {
+          const v = 1.43 + j * 0.55,
+            r = j ? -0.21 : 0.34
+          for (const d of [-0.055, 0.055])
+            g.beam(
+              [x - 1.29, v - r + d, z + 0.14 + j * 0.13],
+              [x + 1.23, v + r + d, z + 0.14 + j * 0.13],
+              0.154,
+              d > 0 ? 0x62412d : 0x795337,
+            )
+        }
+    }
+    for (const x of [3.95, 10.05]) g.box(x, 5.69, -72.55, 0.15, 1.89, 0.94, iron)
+    for (const x of [0, 14]) light(g, h, x, 3.54, -72.68)
+    wire(g, [0.4, 6.52, -72.56], [14.5, 6.1, -72.62], 0.64, 0.045)
+    for (let i = 0; i < 14; i++) {
+      const t = i / 13,
+        x = 0.4 + 14.1 * t,
+        y = 6.52 - 0.42 * t - 2.56 * t * (1 - t)
+      g.box(x, y - 0.07, -72.59, 0.065, 0.18, 0.065, iron)
+      g.taper(x, y - 0.23, -72.59, 0.12, 0.064, 0.043, i === 3 || i === 10 ? iron : amber, 6)
+      if (i % 3 === 0) h.add(x, y - 0.22, -72.52)
+    }
+    for (const x of [26, 35]) {
+      g.box(x, 4.75, -77.7, 0.22, 6.5, 0.19, iron)
+      light(g, h, x, 4.28, -76.56)
+    }
+    board('GAS', 31.55, 5.47, -68.58, 0.81)
+    for (const x of [30.44, 32.66]) g.box(x, 5.51, -68.97, 0.16, 1.34, 0.86, iron)
+    for (const x of [25.5, 34.5]) {
+      g.box(x, 4.51, -71.55, 2.11, 0.065, 0.19, amber)
+      h.add(x, 4.41, -71.55)
+    }
+  } else {
+    const gas = make()
+    gas.box(30, 4.44, -72, 16, 0.47, 5.6, iron)
+    for (const y of [4.32, 4.61]) gas.box(30, y, -72, 16.1, 0.1, 5.68, amber)
+    for (const [a, b, d, e] of pumps) {
+      const x = (a + b) / 2,
+        z = (d + e) / 2
+      gas.box(x, 0.2, z, b - a, 0.4, e - d, rim)
+      gas.box(x, 2.13, z, 0.45, 4.26, 0.45, iron)
+      for (const s of [-1, 1]) {
+        gas.box(x + 0.54 * s, 0.88, z, 0.7, 1.45, 0.63, red)
+        gas.box(x + 0.54 * s, 1.67, z, 0.73, 0.77, 0.71, rim)
+        gas.box(x + 0.54 * s, 1.69, z + 0.36, 0.59, 0.38, 0.034, iron)
+        gas.box(x + 0.54 * s, 1.75, z + 0.39, 0.51, 0.1, 0.041, amber)
+      }
+      light(gas, h, x, 4.13, z + 0.87)
+    }
   }
   const works = make()
   for (const [a, b, d, e] of tanks) {
@@ -246,7 +324,12 @@ export function buildValley(scene: Scene, paint: ShaderMaterial) {
     for (const s of [-1, 1]) wire(poles, [u, 7, v + s], [x, 7, z + s], 1.28)
   })
   landscape(make)
-  const gateMotion = barriers(scene, paint, make, halos)
+  const barriersUpdate = barriers(scene, paint, make, halos)
+  const machines = imported ? machineYard(scene, paint, halos) : undefined
+  const gateMotion = (run: Run | undefined, tick: number) => {
+    barriersUpdate(run, tick)
+    machines?.(run, tick)
+  }
   for (const g of batches) g.finish(scene, paint, 'Aschental').freezeWorldMatrix()
   return { halos: halos.finish(scene), gateMotion }
 }

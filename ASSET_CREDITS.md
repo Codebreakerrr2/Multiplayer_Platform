@@ -112,3 +112,30 @@ Die Fähigkeit verwendet ausschließlich die oben dokumentierten CC0-Mischungen.
 | Landung | Räumlich platzierte Stein- und Betonaufnahme aus `wall.mp3` |
 
 Das [Video](docs/ascension/gameplay.mp4) enthält den aufgezeichneten Spielmix.
+
+## Ashen Valley · Rastplatz und Funktionsstationen
+
+Am 15.12.2026 auf jeder einzelnen Modellseite geprüft. Mint nennt für die
+generierten Modelle mit eingebetteten PBR-Texturen jeweils
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+Im Spiel werden die folgenden lokalen Bearbeitungen verwendet.
+
+| Original von Mint | Datei in `public/valley` | Dreiecke vorher → nachher | Bearbeitung und Verwendung |
+| --- | --- | ---: | --- |
+| [Brick Bakery Shop](https://mint.gg/free-3d-models/brick-bakery-shop) | diner.glb | 18.788 → 12.962 | Fassade und Grundriss an das Diner angepasst, Leuchtreklame, Licht und Fenster ergänzt |
+| [Abandoned Gas Station](https://mint.gg/free-3d-models/abandoned-gas-station) | service.glb | 18.780 → 14.272 | Boden versenkt, Zapfsäulen und Werkstatt an Bestandsflächen angepasst |
+| [Sci-Fi Supply Crate](https://mint.gg/free-3d-models/sci-fi-supply-crate) | cache.glb | 19.014 → 7.224 | Munitionsdepot mit Leuchtleisten |
+| [Portable Generator](https://mint.gg/free-3d-models/portable-generator) | generator.glb | 19.982 → 8.018 | Stromaggregat mit isolierten Anschlüssen |
+| [Electrical Transformer Model](https://mint.gg/free-3d-models/electrical-transformer-model) | forge.glb | 19.048 → 7.046 | Transformator im Runenrad |
+| [Brass Ship Bell](https://mint.gg/free-3d-models/brass-ship-bell) | bell.glb | 18.850 → 7.916 | Richterglocke im örtlichen Holzrahmen |
+
+Die Originaldateien sind mit SHA-256 in `tools/roadside/sources.json` festgehalten.
+Lade die GLBs über die genannten Seiten unter ihrem jeweiligen URL-Kurznamen
+mit Endung `.glb` in einen lokalen Ordner. Der Import prüft die Hashes,
+vereinfacht die Geometrie, optimiert die Indexreihenfolge und verkleinert die
+eingebetteten Farb-, Normalen- und Metall-/Rauheitstexturen. Aus dem Projektordner
+mit `npm ci --prefix tools/roadside` und anschließend
+`node tools/roadside/build.mjs <Quellordner>` reproduzierbar.
+Das Spiel lädt zur Laufzeit keine Modelle von Drittanbietern.
+Für die Kaufbestätigung werden die bereits dokumentierten Aufnahmen
+`magazine.mp3` und `weaponBuy.mp3` zusammen abgespielt.

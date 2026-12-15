@@ -1,7 +1,11 @@
+import { buildFrontage } from './frontage'
 import type { Scene } from '@babylonjs/core/scene'
 import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
 import {
   doors,
+  gateClearance,
+  ridgeHeight,
+  barnEaves,
   wrecks,
   plots,
   ridges,
@@ -15,19 +19,7 @@ import {
 import { openingTicks, type Run } from '../shared/survival'
 import { Scenery } from './scenery'
 import { Halos } from './halos'
-import {
-  terminal,
-  wreck,
-  sign,
-  light,
-  wire,
-  barn,
-  roof,
-  pine,
-  townFront,
-  coveredBridge,
-  tunnelVault,
-} from './outskirts'
+import { terminal, wreck, light, wire, barn, pine, coveredBridge, tunnelVault } from './outskirts'
 import { stations } from './market'
 
 type P = [number, number, number]
@@ -37,7 +29,6 @@ const iron = 0x23252b,
   brass = 0xb47c43,
   rim = 0x92816d,
   amber = 0xffb954,
-  cyan = 0x4deaff,
   red = 0x9b3422
 class Batch extends Scenery {
   constructor(private map: Transform) {
@@ -59,82 +50,41 @@ class Lights extends Halos {
   }
 }
 
-function block(
-  g: Scenery,
-  h: Halos,
-  { rect: [a, b, d, e], h: height, style }: (typeof plots)[number],
-  i: number,
-) {
-  const x = (a + b) / 2,
-    z = (d + e) / 2,
-    w = b - a,
-    l = e - d
-  if (style === 'city') {
-    townFront(g, x, z, w / 2 - 0.17, l / 2 - 0.17, height, i % 6, h)
-    if (i % 2 === 0)
-      for (let j = 0; j < 4; j++) g.box(a + 0.46 + j * 0.86, height + 0.37, z, 0.71, 0.83, l - 0.3, 0x694139)
-    return
-  }
-  const plant = style === 'works',
-    retro = style === 'diner' || style === 'gas'
-  const color = plant ? 0x777269 : retro ? 0x944537 : 0x594d48
-  g.box(x, height / 2, z, w - 0.3, height, l - 0.3, color)
-  for (const y of [0.35, height - 0.5, height]) g.box(x, y, z, w, 0.27, l, y < 1 ? iron : rim)
-  if (plant) {
-    for (let j = 0; j < 2; j++) {
-      const u = x + (j - 0.5) * w * 0.45
-      g.taper(u, height, z, 1.9, 1.3, 1.25, iron, 14)
-      for (let k = 0; k < 6; k++)
-        g.taper(
-          u,
-          height + 1.9 + k * 1.83,
-          z,
-          1.84,
-          1.16 - k * 0.1,
-          1.06 - k * 0.1,
-          k % 2 ? 0xa6543d : 0xc2b39c,
-          14,
-        )
-      g.taper(u, height + 12.9, z, 0.19, 0.72, 0.72, iron, 14)
-      g.box(u, height + 13.2, z, 0.2, 0.3, 0.2, amber)
-    }
-  }
-  for (const s of [-1, 1]) {
-    const front = z + s * (l / 2 - 0.05)
-    for (let j = 0; j < w - 1; j += 1.55) {
-      const u = a + 0.9 + j
-      for (let y = 2; y < height - 0.65; y += 3) {
-        g.box(u, y, front, 1.46, 2.1, 0.14, iron)
-        g.box(u, y, front + 0.075 * s, 1.19, 1.72, 0.05, (j + y) % 5 < 1.6 ? amber : 0x24414b)
-        for (const k of [-0.51, 0, 0.51]) g.box(u, y + k, front + 0.1 * s, 1.34, 0.057, 0.06, iron)
-        g.box(u, y, front + 0.1 * s, 0.058, 1.8, 0.06, iron)
-      }
-    }
-    for (let j = 0; j < l; j += 0.55)
-      g.box(x + s * (w / 2 - 0.08), height / 2, d + j, 0.14, height, 0.065, 0x372e30)
-    for (let j = 0; j < w - 1; j += 4.65) g.box(a + 0.23 + j, height / 2, front, 0.26, height, 0.19, rim)
-    g.box(x, 1.42, front + 0.1 * s, 2.35, 2.84, 0.12, iron)
-    for (let j = 0; j < 11; j++) g.box(x, 0.13 + j * 0.245, front + 0.17 * s, 2.17, 0.196, 0.05, 0x514849)
-    light(g, h, x, 3.04, front + 0.36 * s)
-  }
-  if (retro) {
-    const gas = style === 'gas'
-    g.box(x, height + 0.25, z, w + 0.52, 0.57, l + 0.42, red)
-    for (const y of [height - 0.75, height + 0.5])
-      g.box(x, y, z, w + 0.68, 0.09, l + 0.54, gas ? amber : cyan)
-    if (!gas) roof(g, a - 0.4, b + 0.4, z, l / 2 + 0.24, height + 0.57, height + 1.79, 0x7d2c20)
-    g.box(x, height + 0.74, e + 0.31, 9, 1.9, 0.45, iron)
-    const letters = new Batch(([u, v, k]) => local([x + k, v, e + 0.6 - u]))
-    sign(letters, gas ? 'GAS' : 'DINER', 0, height + 0.74, 0, 1.04, gas ? amber : cyan)
-    return letters
-  }
-}
-
 function barriers(scene: Scene, paint: ShaderMaterial, make: (map?: Transform) => Batch, h: Halos) {
   const panels = doors.map((d) => {
     const map: Transform = ([u, y, v]) => [d.x + (d.alongX ? u : v), y, d.z + (d.alongX ? v : u)]
     const post = make(map),
       panel = new Batch(map)
+    // The rolling steel shutter and lintel form one uninterrupted sight barrier.
+    panel.box(0, gateClearance / 2, 0, 0.135, gateClearance, 8.04, 0x263236)
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 14; j++) {
+        const y = 0.17 + j * 0.334
+        panel.box(side * 0.076, y, 0, 0.025, 0.298, 8, j % 3 === 0 ? 0x424749 : 0x394244)
+        for (const s of [-1, 1]) panel.box(side * 0.093, y, 3.54 * s, 0.046, 0.069, 0.069, brass)
+      }
+      for (const s of [-1, 1])
+        panel.beam([side * 0.18, 0.41, s * 0.12], [side * 0.18, 4.24, s * 3.86], 0.14, 0x705344)
+    }
+    const crown = d.id === 'gate' ? 6.14 : d.height
+    post.box(0, (crown + gateClearance) / 2, 0, 0.83, crown - gateClearance, 8.26, 0x574c45)
+    if (d.id !== 'gate' && d.id !== 'tunnel') {
+      for (const s of [-1, 1]) {
+        post.box(0, crown * 0.5, s * 4.55, 1.52, crown, 1.11, 0x63554a)
+        post.taper(0, crown, s * 4.55, 0.61, 1.14, 0.79, iron, 8)
+        for (const y of [0.5, 4.78, crown - 0.58]) post.box(0, y, s * 4.55, 1.78, 0.31, 1.38, rim)
+        post.box(0, crown - 0.35, 0, 1.33, 0.4, 9.21, iron)
+        post.box(0.46 * s, 7.21, 0, 0.16, 2.38, 6.1, iron)
+        for (let j = 0; j < 11; j++) post.box(0.59 * s, 6.25 + j * 0.19, 0, 0.22, 0.11, 5.81, 0x554c44)
+        for (const u of [-2.88, -1.47, 0, 1.47, 2.88]) post.box(s * 0.71, 7.23, u, 0.11, 2.37, 0.13, brass)
+        for (const u of [-3.23, 3.23]) {
+          post.box(0.59 * s, 5.6, u, 0.17, 0.13, 1.02, amber)
+          h.add(...map([0.72 * s, 5.6, u]))
+        }
+      }
+      for (let j = 0; j < 6; j++)
+        post.box(0, crown + 0.04 + j * 0.25, 0, 1.34, 0.26, 6.68 - j * 0.85, 0x494142)
+    }
     for (const s of [-1, 1]) {
       post.box(0, 2.6, 4.24 * s, 0.84, 5.2, 0.52, iron)
       for (const y of [0.35, 1.11, 4.56, 5.05]) post.box(0, y, 4.24 * s, 0.91, 0.16, 0.62, brass)
@@ -144,17 +94,17 @@ function barriers(scene: Scene, paint: ShaderMaterial, make: (map?: Transform) =
         panel.beam([0.155 * side, 0.36, 3.87 * s], [0.155 * side, 3.93, 0], 0.18, brass)
       }
     }
-    post.box(0, 4.92, 0, 0.73, 0.49, 8.9, iron)
+    post.box(0, gateClearance + 0.24, 0, 1.01, 0.48, 8.9, iron)
     for (let j = -9; j <= 9; j++) panel.box(0, 2.36, j * 0.422, 0.19, 4.68, 0.125, iron)
     for (const y of [0.27, 1.38, 1.89, 4.41]) panel.box(0, y, 0, 0.32, 0.2, 8, iron)
     panel.box(0, 1.64, 0, 0.28, 0.39, 8, 0x42322b)
     for (let j = -8; j <= 8; j++)
       panel.beam([0, 1.43, j * 0.45 - 0.1], [0, 1.84, j * 0.45 + 0.1], 0.32, j % 2 ? brass : 0x5c4232)
     for (const side of [-1, 1]) {
-      panel.box(0.18 * side, 2.42, 0, 0.14, 1.36, 1.48, iron)
+      panel.box(0.24 * side, 2.42, 0, 0.14, 1.36, 1.48, iron)
       for (const s of [-1, 1]) {
-        panel.beam([0.28 * side, 2.42 + 0.5 * s, 0], [0.28 * side, 2.42, 0.51], 0.089, amber)
-        panel.beam([0.28 * side, 2.42 + 0.5 * s, 0], [0.28 * side, 2.42, -0.51], 0.089, amber)
+        panel.beam([0.34 * side, 2.42 + 0.5 * s, 0], [0.34 * side, 2.42, 0.51], 0.089, amber)
+        panel.beam([0.34 * side, 2.42 + 0.5 * s, 0], [0.34 * side, 2.42, -0.51], 0.089, amber)
       }
     }
     return { id: d.id, mesh: panel.finish(scene, paint, d.name) }
@@ -185,7 +135,7 @@ export function buildValley(scene: Scene, paint: ShaderMaterial) {
     ([x, y, z]) =>
       local([
         x,
-        y,
+        y + Math.max(0, Math.min(2.15, (y - 6.1) * 2.65)),
         Math.sign(z) * (Math.abs(z) <= 8 ? Math.abs(z) : 8 + (Math.abs(z) - 8) * (z > 0 ? 0.7 : 0.5)),
       ]),
     (g, l) => terminal(() => g, l),
@@ -199,15 +149,38 @@ export function buildValley(scene: Scene, paint: ShaderMaterial) {
     (g, l) => tunnelVault(g, l),
   )
   place(
-    ([x, y, z]) => local([x + farmOffset[0], y, z + farmOffset[1]]),
+    ([x, y, z]) =>
+      local([
+        x + farmOffset[0],
+        Math.abs(z) < 7.8 && x > 119.9 && x < 136.2
+          ? y + Math.max(0, Math.min(1, (y - 4.79) / 0.13)) * (barnEaves - 6.18)
+          : z <= -15.75 && x > 117 && x < 133
+            ? (y * 9.6) / 5.52
+            : y,
+        z + farmOffset[1],
+      ]),
     (g, l) => barn(() => g, l),
   )
+  const loft = make()
+  for (const side of [-1, 1]) {
+    const x = 155 + side * 7.26
+    for (const z of [-70.95, -68.05, -61.95, -59.05]) loft.box(x, 6.45, z, 0.12, 3.54, 0.15, 0x9a8161)
+    for (const s of [-1, 1]) {
+      loft.beam([x, 4.85, -65 + s * 3.06], [x, 8.48, -65 + s * 5.96], 0.17, 0x9a8161)
+      loft.beam([x, 8.48, -65 + s * 3.06], [x, 4.85, -65 + s * 5.96], 0.17, 0x9a8161)
+    }
+    loft.box(x, 6.62, -65, 0.14, 3.42, 5.63, iron)
+    for (let i = 0; i < 16; i++)
+      loft.box(x + side * 0.12, 6.63, -67.61 + i * 0.35, 0.14, 3.31, 0.32, i % 3 ? 0x733125 : 0x5b2b21)
+    for (const z of [-67.58, -65, -62.42]) loft.box(x + side * 0.25, 6.62, z, 0.18, 3.53, 0.145, 0xb09e83)
+    for (const y of [5.06, 8.24]) loft.box(x + side * 0.25, y, -65, 0.18, 0.17, 5.71, 0xb09e83)
+    loft.box(x + side * 0.28, 4.95, -65, 0.95, 0.18, 6.03, 0x3e3029)
+  }
   for (const [u, v] of wrecks) wreck(make(([x, y, z]) => local([x - 40 + u, y, z + 3 + v])))
   const shops = make((p) => p)
   stations(() => shops, halos)
   for (const [i, p] of plots.entries()) {
-    const letters = block(make(), h, p, i)
-    if (letters) batches.push(letters)
+    buildFrontage(make(), h, p, i)
   }
   const gas = make()
   gas.box(30, 4.44, -72, 16, 0.47, 5.6, iron)
@@ -315,44 +288,122 @@ function landscape(make: (map?: Transform) => Batch) {
     [-34, -88, -34, 22],
   ])
     rail(shore, x, z, u, v, true)
-  for (const [a, b, d, e] of ridges) {
-    const g = make(),
+  for (const rect of ridges) {
+    const [a, b, d, e] = rect,
+      g = make(),
       w = b - a,
-      l = e - d
-    const thin = Math.min(w, l) <= 4
-    if (thin) {
-      // Industrial security strips leave the sights through the fence readable.
-      const x = w < l ? a : b,
-        z = d
-      rail(g, a, d, x, w < l ? e : z, true)
-      rail(g, b, e, w < l ? b : a, w < l ? d : e, true)
-      rail(g, a, d, w < l ? b : a, w < l ? d : e, true)
-      rail(g, b, e, w < l ? a : b, w < l ? e : d, true)
-      for (let i = 0; i < Math.max(w, l) / 3; i++) {
-        const u = a + 0.9 + rnd() * (w - 1.8),
-          v = d + 0.9 + rnd() * (l - 1.8)
-        g.taper(u, 0, v, 0.9 + rnd() * 1.7, 0.96, 0.58, 0x443c3a, 6)
+      l = e - d,
+      H = ridgeHeight(rect)
+    if (a === 106 && b === 110) {
+      // The old power station retaining wall runs the length of the eastern slope.
+      g.box(108, H * 0.5, (d + e) / 2, 3.54, H, l, 0x64554c)
+      for (const y of [0.37, 3.48, 8.52, H - 0.46]) g.box(108, y, (d + e) / 2, 3.98, 0.37, l, 0x897362)
+      const count = Math.ceil(l / 5.6)
+      for (let i = 0; i < count; i++) {
+        const span = l / count,
+          z = d + (i + 0.5) * span
+        for (const s of [-1, 1]) {
+          const x = 108 + s * 1.79
+          const at = (t: number, r: number): P => [x + s * 0.094, 5.75 + r * Math.sin(t), z + r * Math.cos(t)]
+          const r = span * 0.37
+          g.box(x, 3.14, z, 0.045, 5.23, r * 2, 0x383335)
+          for (let j = 0; j < 12; j++) {
+            const t = (j * Math.PI) / 12,
+              u = ((j + 1) * Math.PI) / 12
+            g.face(0x383335, [[x, 5.74, z], at(t, r), at(u, r)])
+            g.face(j % 2 ? 0x917d69 : 0x736353, [at(t, r), at(t, r + 0.28), at(u, r + 0.28), at(u, r)])
+          }
+          for (const v of [-1, 1]) g.box(x, 3.14, z + v * (r + 0.14), 0.32, 5.28, 0.28, 0x837060)
+          for (let j = -2; j <= 2; j++) g.box(x + s * 0.16, 3.27, z + j * r * 0.37, 0.12, 5.65, 0.084, iron)
+          g.box(x, 5.93, z - span * 0.5 + 0.22, 0.41, 11.86, 0.45, 0x574e48)
+          for (let j = -2; j <= 2; j++)
+            g.box(x + s * 0.05, 10.22, z + j * 0.56, 0.13, 1.53, 0.39, (i + j) % 5 === 0 ? amber : iron)
+        }
       }
+      for (const s of [-1, 1]) g.beam([108 + s, H + 0.4, d], [108 + s, H + 0.4, e], 0.81, 0x713b29)
       continue
     }
-    const peak = (b <= 20 ? 6 : 3) + rnd() * 2.2
-    const cols = Math.ceil(w / 2.95),
-      rows = Math.ceil(l / 2.95)
+    const cols = Math.max(2, Math.ceil(w / 2.63)),
+      rows = Math.max(2, Math.ceil(l / 2.63))
     const points: P[][] = []
     for (let i = 0; i <= cols; i++) {
       const row: P[] = []
       for (let j = 0; j <= rows; j++) {
         const edge = Math.min(i, j, cols - i, rows - j)
-        const y = edge === 0 ? 1.1 + rnd() * 1.13 : peak * (0.64 + rnd() * 0.46)
-        const u = a + (i * w) / cols,
-          v = d + (j * l) / rows
+        const u = a + (i * w) / cols + (i && i < cols ? (((rnd() - 0.5) * w) / cols) * 0.74 : 0),
+          v = d + (j * l) / rows + (j && j < rows ? (((rnd() - 0.5) * l) / rows) * 0.74 : 0)
+        const rise = 1.6 * Math.sin(0.28 * u + 0.17 * v) + 1.2 * Math.cos(0.51 * v - 0.08 * u)
+        const y = H + (edge === 0 ? Math.max(-0.69, 0.55 * rise) + rnd() * 1.34 : 2.17 + rise + rnd() * 2.49)
         row.push([u, y, v])
-        if (edge && rnd() < (b <= 25 ? 0.76 : 0.43)) {
-          const tree = makeTreeBase(g, y)
-          pine(tree, u, v, 5 + rnd() * 8.9, Math.floor(rnd() * 500))
-        }
+        if (edge && rnd() < (b <= 25 ? 0.69 : 0.36))
+          pine(makeTreeBase(g, y), u, v, 4.2 + rnd() * 8.6, Math.floor(rnd() * 500))
       }
       points.push(row)
+    }
+    // A continuous skirt seals the boundary. Split basalt strata, scree and roots
+    // are inset into the footprint, with vegetation above the collision line.
+    function slope(p: P, q: P, nx: number, nz: number) {
+      if ((p[0] === -22 && q[0] === -22 && nx < 0) || (p[0] === -14 && q[0] === -14 && nx > 0)) return
+      const top = (t: P, s: number): P => [t[0] + s * nx, t[1], t[2] + s * nz]
+      const base = (t: P): P => [t[0], -0.12, t[2]]
+      g.face(0x302a2b, [base(p), base(q), q, p], 0.83)
+      // Irregular vertical fractures, with ledges that remain inside the ridge at foot level.
+      const colors = [0x483432, 0x443335, 0x423435, 0x523c35, 0x363039, 0x3d3333]
+      const depth = 0.11 + rnd() * 0.175
+      const section = (frac: number) => {
+        const lean = (rnd() - 0.5) * 0.24
+        return [0, 0.16 + rnd() * 0.12, 0.69 + rnd() * 0.09, 1].map((t, j): P => {
+          const f = t + lean * frac,
+            off = j === 0 || j === 3 ? 0.015 : depth * (0.65 + rnd() * 0.38)
+          return [
+            p[0] + (q[0] - p[0]) * f - nx * off,
+            (p[1] + (q[1] - p[1]) * f) * frac - 0.09,
+            p[2] + (q[2] - p[2]) * f - nz * off,
+          ]
+        })
+      }
+      let lower = section(0)
+      const n = 2 + Math.floor(rnd() * 3)
+      for (let k = 1; k <= n; k++) {
+        const upper = section(k === n ? 1 : (k + rnd() * 0.74 - 0.37) / n)
+        const c = colors[Math.floor(rnd() * colors.length)]
+        for (let j = 0; j < 3; j++) {
+          const dim = [0.83, 1, 0.65][j]
+          g.face(c, [lower[j], lower[j + 1], upper[j + 1]], dim)
+          g.face(c, [lower[j], upper[j + 1], upper[j]], dim * (0.9 + rnd() * 0.18))
+        }
+        if (k < n && rnd() > 0.42) g.beam(upper[1], upper[2], 0.067, 0x292329)
+        lower = upper
+      }
+      if (rnd() > 0.48) {
+        const start = top(p, -0.13)
+        let end = start
+        for (let j = 0; j < 4; j++) {
+          const next: P = [
+            end[0] + nz * (rnd() - 0.5) * 0.8,
+            end[1] - 0.57 - rnd() * 0.81,
+            end[2] - nx * (rnd() - 0.5) * 0.8,
+          ]
+          g.beam(end, next, 0.14 - 0.025 * j, 0x312a25)
+          end = next
+        }
+      }
+      for (let j = 0; j < 4; j++) {
+        const f = rnd(),
+          x = p[0] + (q[0] - p[0]) * f,
+          z = p[2] + (q[2] - p[2]) * f
+        const size = 0.21 + rnd() * 0.58
+        g.taper(
+          x + nx * (size - 0.12),
+          -0.15,
+          z + nz * (size - 0.12),
+          0.34 + rnd() * 1.48,
+          size,
+          size * 0.46,
+          0x60524a,
+          6,
+        )
+      }
     }
     for (let i = 0; i <= cols; i++)
       for (let j = 0; j <= rows; j++) {
@@ -364,33 +415,16 @@ function landscape(make: (map?: Transform) => Batch) {
           g.face(0x454239, [p, q, r], 0.74 + 0.33 * rnd())
           g.face(0x383b33, [p, s, q], 0.86 + 0.44 * rnd())
         }
-        function cliff(t: P) {
-          g.face(0x483e39, [p, t, [t[0], -0.15, t[2]], [p[0], -0.15, p[2]]], 0.63 + rnd() * 0.45)
-          for (let n = 0; n < 3; n++) {
-            const f = rnd(),
-              u = p[0] + (t[0] - p[0]) * f,
-              v = p[2] + (t[2] - p[2]) * f
-            g.taper(
-              Math.min(b - 0.56, Math.max(a + 0.56, u)),
-              0,
-              Math.min(e - 0.56, Math.max(d + 0.56, v)),
-              1 + rnd() * 1.54,
-              0.66,
-              0.28 + rnd() * 0.28,
-              0x544943,
-              6,
-            )
-          }
-        }
-        if (i && (j === 0 || j === rows)) cliff(points[i - 1][j])
-        if (j && (i === 0 || i === cols)) cliff(points[i][j - 1])
+        if (i && (j === 0 || j === rows)) slope(p, points[i - 1][j], 0, j === 0 ? 1 : -1)
+        if (j && (i === 0 || i === cols)) slope(p, points[i][j - 1], i === 0 ? 1 : -1, 0)
       }
   }
+
   // Continue the forest above the arched tunnel lining.
   const crest = make()
-  crest.box(-18, 7.83, -32, 8.2, 0.56, 46, 0x343032)
+  crest.box(-18, 9.18, -32, 8.2, 3.32, 46, 0x413b39)
   for (let i = 0; i < 20; i++)
-    pine(makeTreeBase(crest, 8), -21 + rnd() * 6, -10 - rnd() * 43, 5 + rnd() * 6, i)
+    pine(makeTreeBase(crest, 10.74), -21 + rnd() * 6, -10 - rnd() * 43, 5 + rnd() * 6, i)
   for (let side = 0; side < 4; side++) {
     const g = make()
     for (let i = 0; i < 48; i++) {

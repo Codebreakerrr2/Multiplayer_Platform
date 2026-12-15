@@ -1,3 +1,4 @@
+import { inValley, lintels } from '../shared/valley'
 import { obstacles, groundAt, guns, type Enemy, type Player, type Position, type Gun } from '../shared/game'
 
 import { builds, CREW_SCALE } from '../shared/crew'
@@ -26,6 +27,11 @@ export function wallDistance(o: Position, d: Position, range: number) {
   let limit = range
   for (const b of obstacles(o))
     if (b.height) limit = Math.min(limit, box(o, d, b.x, b.height / 2, b.z, b.hx, b.height / 2, b.hz))
+  if (inValley(o.z))
+    for (const b of lintels) {
+      const half = (b.top - b.bottom) / 2
+      limit = Math.min(limit, box(o, d, b.x, b.bottom + half, b.z, b.hx, half, b.hz))
+    }
   return limit
 }
 

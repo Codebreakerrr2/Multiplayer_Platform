@@ -25,10 +25,25 @@ export const passages = {
   field: { name: 'Maisfeld', bit: 64, x: 147, z: platform - 35, alongX: false, price: 550 },
 }
 export type Passage = keyof typeof passages
+// The solid lintel stays in place after the moving leaf has cleared the road.
+export const gateClearance = 4.72
+export const screenHeight = 10.4
+export const barnEaves = 9.8
+export const ridgeHeight = ([a, b, d, e]: Rect) =>
+  a === 106 && b === 110 ? 12.4 : Math.min(b - a, e - d) <= 4 ? screenHeight : 11.2
 export const doors = (Object.keys(passages) as Passage[]).map((id) => {
   const g = passages[id]
-  return { ...g, id, hx: g.alongX ? 0.18 : 4, hz: g.alongX ? 4 : 0.18, height: 4.7 }
+  return { ...g, id, hx: g.alongX ? 0.18 : 4, hz: g.alongX ? 4 : 0.18, height: screenHeight }
 })
+// Unlike the moving shutter, the lintel only blocks elevated sightlines.
+export const lintels = doors.map((g) => ({
+  x: g.x,
+  z: g.z,
+  hx: g.alongX ? 0.51 : 4.45,
+  hz: g.alongX ? 4.45 : 0.51,
+  bottom: gateClearance,
+  top: g.height,
+}))
 export const allOpen = doors.reduce((n, g) => n | g.bit, 0)
 export const roads: XY[][] = [
   [
@@ -125,24 +140,24 @@ export const plots: {
   rect: Rect
   h: number
 }[] = [
-  { style: 'depot', rect: [22, 37, 10, 18], h: 5.7 },
-  { style: 'garage', rect: [23, 29, -16, -10], h: 4.3 },
-  { style: 'city', rect: [72, 81, -40, -32], h: 7.6 },
-  { style: 'city', rect: [94, 100, -45, -35], h: 10.3 },
-  { style: 'city', rect: [84, 91, -19, -12], h: 8.3 },
-  { style: 'city', rect: [95, 103, -25, -14], h: 8.8 },
-  { style: 'city', rect: [71, 79, -51, -45], h: 5.9 },
-  { style: 'city', rect: [56, 63, -29, -22], h: 6.7 },
-  { style: 'city', rect: [58, 66, -50, -44], h: 5.7 },
-  { style: 'city', rect: [83, 87, -42, -35], h: 5.2 },
-  { style: 'garage', rect: [74, 80, 5, 10], h: 4.7 },
-  { style: 'garage', rect: [6, 16, -7, -3], h: 4.1 },
-  { style: 'works', rect: [156, 166, -10, -2], h: 6.4 },
-  { style: 'diner', rect: [-1, 15, -82, -73], h: 4.5 },
-  { style: 'gas', rect: [25, 37, -82, -77], h: 4.8 },
-  { style: 'works', rect: [131, 149, 2, 16], h: 13.6 },
-  { style: 'works', rect: [112, 121, 5, 13], h: 7.4 },
-  { style: 'garage', rect: [157, 171, -54, -46], h: 5.2 },
+  { style: 'depot', rect: [22, 37, 10, 18], h: 12.4 },
+  { style: 'garage', rect: [23, 29, -16, -10], h: 9.8 },
+  { style: 'city', rect: [72, 81, -40, -32], h: 15.2 },
+  { style: 'city', rect: [94, 100, -45, -35], h: 19.5 },
+  { style: 'city', rect: [84, 91, -19, -12], h: 16.3 },
+  { style: 'city', rect: [95, 103, -25, -14], h: 17.1 },
+  { style: 'city', rect: [71, 79, -51, -45], h: 11.9 },
+  { style: 'city', rect: [56, 63, -29, -22], h: 13.4 },
+  { style: 'city', rect: [58, 66, -50, -44], h: 11.3 },
+  { style: 'city', rect: [83, 87, -42, -35], h: 10.6 },
+  { style: 'garage', rect: [74, 80, 5, 10], h: 10.8 },
+  { style: 'garage', rect: [6, 16, -7, -3], h: 9.9 },
+  { style: 'works', rect: [156, 166, -10, -2], h: 13.9 },
+  { style: 'diner', rect: [-1, 15, -82, -73], h: 9.7 },
+  { style: 'gas', rect: [25, 37, -82, -77], h: 9.6 },
+  { style: 'works', rect: [131, 149, 2, 16], h: 20.7 },
+  { style: 'works', rect: [112, 121, 5, 13], h: 15.6 },
+  { style: 'garage', rect: [157, 171, -54, -46], h: 10.2 },
 ]
 export const ridges: Rect[] = [
   [-34, -22, -55, -9],
@@ -249,22 +264,22 @@ export const servicePoles: XY[] = [
 export const staticWalls: Solid[] = [
   ...plots.map((o) => solid(o.rect, o.h)),
   ...wrecks.map(([x, z]) => solid([x - 1.08, x + 1.08, z - 2.06, z + 2.06], 1.54)),
-  ...ridges.map((r) => solid(r, 5.2)),
+  ...ridges.map((r) => solid(r, ridgeHeight(r))),
   ...river.map((r) => solid(r, 1.1)),
-  ...barnWalls.map((r) => solid(r, 6.2)),
+  ...barnWalls.map((r) => solid(r, barnEaves)),
   ...barnCargo.map((r) => solid(r, 1.44)),
   ...tanks.map((r) => solid(r, 5.2)),
   ...pumps.map((r) => solid(r, 2.1)),
   ...servicePoles.map(([x, z]) => solid([x - 0.14, x + 0.14, z - 0.14, z + 0.14], 8)),
-  solid([46.78, 49.12, -18, -4], 8),
-  solid([46.78, 49.12, 4, 22], 8),
+  solid([46.78, 49.12, -18, -4], screenHeight),
+  solid([46.78, 49.12, 4, 22], screenHeight),
   solid([37, 45, 5, 7.7], 3.2),
   solid([38.92, 41.08, -5.06, -0.93], 1.54),
   solid([35.33, 36.67, 1.68, 3.02], 2.42),
   solid([71.33, 72.67, 3.13, 4.47], 2.42),
   solid([141, 144, -74, -71], 11),
   solid([151, 156, -51, -46], 11),
-  solid([146, 159, -88, -81], 5.5),
+  solid([146, 159, -88, -81], 9.6),
   ...[
     [-35, -34, -89, 23],
     [180, 181, -89, 23],

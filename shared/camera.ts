@@ -1,4 +1,4 @@
-import { inValley, platform } from './valley'
+import { inValley, platform, lintels, gateClearance } from './valley'
 import { gateX } from './survival'
 import { WEST, crossing, farm } from './level'
 import { HALF_X, HALF_Z, groundAt, obstacles, type Point } from './game'
@@ -55,7 +55,14 @@ export function armLength(p: Focus, yaw: number, pitch: number, length: number) 
                 : u > 22 && u < 38 && z > -75 && z < -70
                   ? 4.1
                   : Infinity
-      if (height + d * slope > ceiling || height + d * slope < 0.27) return (length * (i - 1)) / steps
+      const y = height + d * slope
+      if (
+        y > ceiling ||
+        y < 0.27 ||
+        (y > gateClearance - 0.24 &&
+          lintels.some((g) => Math.abs(g.x - u) < g.hx + 0.25 && Math.abs(g.z - v) < g.hz + 0.25))
+      )
+        return (length * (i - 1)) / steps
       continue
     }
     const floor = groundAt(u, v)

@@ -29,6 +29,7 @@ import {
   DASH_TICKS,
   RUN,
   groundAt,
+  clear,
   type Motion,
   distance,
   type Player,
@@ -567,7 +568,7 @@ export async function makeGame(send: (input: Input) => void) {
         closest = d
         monster = e
       }
-      if (e.pulled || e.stagger || d >= threat) continue
+      if (e.pulled || e.stagger || d >= threat || (state.run && !clear(eye, e))) continue
       const angle = Math.atan2(e.x - eye.x, e.z - eye.z) - yaw
       if (Math.cos(angle) < 0.45) {
         threat = d

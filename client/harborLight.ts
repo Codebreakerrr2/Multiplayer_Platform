@@ -226,7 +226,7 @@ void main() {
   float dust=hash(floor(sheet*130.));
   float close=1.-smoothstep(12.,42.,dist);
   vec3 dye=tint.rgb*(.945+close*(.16*(wear-.65)+.076*(dust-.5)));
-  if(pos.x<105. && abs(n.y)<.7 && tint.r>.27 && abs(tint.r-tint.b)<.145){
+  if((pos.x<105.||pos.z< -32.) && abs(n.y)<.7 && tint.r>(pos.z< -32.?.339:.27) && abs(tint.r-tint.b)<(pos.z< -32.?.299:.145)){
     vec2 block=vec2((pos.x+pos.z)*1.11,pos.y*2.38);
     block.x+=.5*mod(floor(block.y),2.);
     vec2 joint=min(fract(block),1.-fract(block));
@@ -239,6 +239,15 @@ void main() {
     float fibre=noise2(sheet*vec2(54.,1.5))+.29*noise2(sheet*vec2(88.,3.));
     dye*=.62+.58*fibre;
     dye=mix(dye,vec3(.17,.124,.095),smoothstep(.81,1.14,wear+.32*(1.-smoothstep(.0,1.6,pos.y)))*.57);
+  }
+  if(pos.z< -32. && abs(n.y)<.74 && tint.a<.5) {
+    // Mineral seams in the rock, pale rain streaks under coping and dark damp foundations.
+    float strata=noise2(sheet*vec2(1.75,6.4)+streaks*.45);
+    float rock=1.-smoothstep(.26,.35,tint.r);
+    dye*=.82+.24*strata+.23*rock*(strata-.4)+.11*streaks;
+    float soot=1.-smoothstep(.1,2.1,pos.y-.92*wear);
+    dye=mix(dye,dye*vec3(.53,.49,.5),.7*soot);
+    dye+=vec3(.048,.038,.027)*smoothstep(.83,1.12,wear)*smoothstep(.21,.41,tint.r);
   }
   float rust=smoothstep(.87,1.1,wear)*smoothstep(.12,.33,dye.r);
   dye=mix(dye,vec3(.30,.154,.096),rust*.21*close);

@@ -17,6 +17,7 @@ const rand = (i: number) => {
 }
 // Hand-bent tube lettering on the west faces. The local horizontal axis points south.
 const letters: Record<string, string> = {
+  P: '06003041423303',
   G: '401001051636454323',
   N: '06004640',
   O: '100105163645413010',

@@ -1,0 +1,65 @@
+# Quellen und Lizenzen
+
+Die [Cartoon-Engine-Dokumentation](docs/cartoon-engine.md) enthält den MIT-Lizenzhinweis und beschreibt die aus vier Manifesten übernommenen Werte für Figur, Animation und Hafen.
+
+## Audio
+
+Alle in den Mischungen verwendeten Tondateien stehen unter [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.de). Das erlaubt Bearbeitung, kommerzielle Nutzung und Weitergabe. Eine Namensnennung ist für keine dieser Tondateien vorgeschrieben. Die Angaben beziehen sich auf die verlinkten Veröffentlichungen und ihre jeweils aufgeführten Dateien, geprüft am 15. Dezember 2026.
+
+| Kürzel | Originaltitel und Quelle | Urheber | Lizenz |
+| --- | --- | --- | --- |
+| Luft | [Wind, hit, time morph](https://opengameart.org/content/wind-hit-time-morph) ([qubodup-timehitwind.zip](https://opengameart.org/sites/default/files/qubodup-timehitwind.zip)) aus [swosh-22.flac](https://freesound.org/people/qubodup/sounds/60009/) | qubodup | CC0 1.0 |
+| Schwung | [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack) ([swishes.zip](https://opengameart.org/sites/default/files/swishes.zip)) | artisticdude | CC0 1.0 |
+| Druck | [Chunky Explosion](https://opengameart.org/content/chunky-explosion) | Joth | CC0 1.0 |
+| Funken | [Electricity Sound Effects](https://opengameart.org/content/electricity-sound-effects-0) | BMacZero | CC0 1.0 |
+| Eis | [Ice breaking/shattering](https://opengameart.org/content/ice-breakingshattering) ([IceShatters_0.zip](https://opengameart.org/sites/default/files/IceShatters_0.zip)) | IgnasD | CC0 1.0 |
+| Tiefe | [underwater or space engine rumble](https://opengameart.org/content/underwater-or-space-engine-rumble) | gmason | CC0 1.0 |
+| Stimme | [Ghostly Humming](https://opengameart.org/content/ghostly-humming) | Nocturnal_Vanguard (AuraVoice) | CC0 1.0 |
+| Foley | [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) ([sfx_100_v2.zip](https://opengameart.org/sites/default/files/sfx_100_v2.zip)) | rubberduck | CC0 1.0 |
+| Zombie | [Zombies Sound Pack](https://opengameart.org/content/zombies-sound-pack) ([zombies.zip](https://opengameart.org/sites/default/files/zombies.zip)) | artisticdude | CC0 1.0 |
+| Glocke | [Bell dings/chimes](https://opengameart.org/content/bell-dingschimes) | PWL | CC0 1.0 |
+| Regen | [AMB Rain Loop 2](https://opengameart.org/content/amb-rain-loop-2) | XeonFolf (Kresiek The Furry) | CC0 1.0 |
+| Wind | [Storm Arwen 2022](https://opengameart.org/content/storm-arwen-2022) | Tsorthan Grove | CC0 1.0 |
+| Meer | [Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves) aus [alkaibeach.aif](https://freesound.org/people/jasinski/sounds/18363/) | jasinski, Ausschnitte von qubodup | CC0 1.0 |
+| Stein | [impact-stone-heavy.wav](https://freesound.org/people/kasparsj/sounds/513694/) | kasparsj | CC0 1.0 |
+| Beton | [Concrete Breaks Several Denoised](https://freesound.org/people/loganzsound/sounds/843339/) | loganzsound | CC0 1.0 |
+| Donner | [Distant Thunder.wav](https://freesound.org/people/sarson/sounds/195522/) | sarson | CC0 1.0 |
+| Schmerz | [GruntF.ogg](https://freesound.org/people/egomassive/sounds/536750/) aus [girl lifting .WAV](https://freesound.org/people/caoimhe_s1/sounds/268908/) | egomassive, basierend auf der Aufnahme von caoimhe_s1 | CC0 1.0 |
+
+Die vier letzten Quellen stammen aus der [Audiobibliothek der Cartoon Engine](https://github.com/Codebreakerrr2/cartoon-engine/blob/5c5f9066ca741e37df3ecbbb0541d426db24ebc0/library/audio/clips.json). Die SHA-256-Prüfsummen der verwendeten WAV-Dateien stimmen mit dem dortigen Manifest überein. Die jeweiligen Freesound-Seiten bestätigen CC0 auch für die zugrunde liegenden Aufnahmen.
+
+## Dateien im Spiel
+
+Jede Zeile ordnet eine lokale Mischung in [public/audio](public/audio) ihren Quelldateien zu. Die Kürzel verweisen auf die Tabelle oben. Die Bearbeitung umfasste je nach Datei Ausschnitte, Pegelanpassung, Filterung, geänderte Abspielgeschwindigkeit, Rückwärtswiedergabe und Überblendungen. Die MP3-Dateien enthalten die fertigen Mischungen. Der Browser bezieht sie vom Spielserver.
+
+| Lokale MP3-Datei | Verwendete Dateien |
+| --- | --- |
+| `push.mp3` | Luft `qubodup-megaswosh2.wav`<br>Druck `Chunky Explosion.mp3`<br>Foley `sfx100v2_air_02.ogg`<br>Funken `continuousspark.wav`<br>Schwung `swish-7.wav` |
+| `pull.mp3` | Luft `qubodup-megaswosh2.wav`, `qubodup-megaswosh1.wav`<br>Eis `LedasLuzta33.ogg`<br>Tiefe `deep_rumble.ogg`<br>Foley `sfx100v2_wood_hit_01.ogg`, `sfx100v2_air_02.ogg` |
+| `core.mp3` | Luft `qubodup-megaswosh1.wav`, `qubodup-slomo1.wav`<br>Funken `continuousspark.wav`<br>Tiefe `deep_rumble.ogg`<br>Stimme `ghostly_humming.ogg`<br>Eis `LedasLuzta4.ogg`<br>Foley `sfx100v2_air_01.ogg` |
+| `collapse.mp3` | Druck `Chunky Explosion.mp3`<br>Eis `LedasLuzta33.ogg`<br>Luft `qubodup-megaswosh2.wav`<br>Stein `foley.stone.impact.heavy.wav`<br>Donner `foley.weather.distant-thunder.wav` |
+| `charge.mp3` | Luft `qubodup-megaswosh2.wav`<br>Funken `continuousspark.wav`<br>Eis `LedasLuzta4.ogg` |
+| `cut.mp3` | Schwung `swish-10.wav`<br>Luft `qubodup-megaswosh1.wav`<br>Eis `LedasLuzta33.ogg`<br>Foley `sfx100v2_metal_hit_01.ogg`, `sfx100v2_wood_hit_02.ogg`<br>Funken `continuousspark.wav`<br>Druck `Chunky Explosion.mp3` |
+| `dash.mp3` | Luft `qubodup-megaswosh2.wav`<br>Schwung `swish-7.wav`<br>Foley `sfx100v2_air_03.ogg` |
+| `hit-1.mp3` | Foley `sfx100v2_hit_01.ogg`, `sfx100v2_wood_hit_01.ogg`<br>Zombie `zombie-5.wav` |
+| `hit-2.mp3` | Foley `sfx100v2_hit_02.ogg`, `sfx100v2_wood_hit_02.ogg`<br>Zombie `zombie-24.wav` |
+| `hurt.mp3` | Foley `sfx100v2_hit_01.ogg`, `sfx100v2_wood_hit_01.ogg`<br>Schmerz `vocal.woman.lift.short.wav` |
+| `wall.mp3` | Stein `foley.stone.impact.heavy.wav`<br>Beton `foley.stone.crumble.wav`<br>Foley `sfx100v2_wood_hit_02.ogg`<br>Zombie `zombie-5.wav` |
+| `groan-1.mp3` | Zombie `zombie-17.wav` |
+| `groan-2.mp3` | Zombie `zombie-18.wav` |
+| `groan-3.mp3` | Zombie `zombie-1.wav` |
+| `attack-1.mp3` | Zombie `zombie-11.wav`<br>Schwung `swish-7.wav` |
+| `attack-2.mp3` | Zombie `zombie-13.wav`<br>Schwung `swish-9.wav` |
+| `kill-1.mp3` | Zombie `zombie-21.wav`<br>Foley `sfx100v2_hit_01.ogg`<br>Stein `foley.stone.impact.heavy.wav` |
+| `kill-2.mp3` | Zombie `zombie-15.wav`<br>Foley `sfx100v2_hit_02.ogg`<br>Stein `foley.stone.impact.heavy.wav` |
+| `step-1.mp3` | Foley `sfx100v2_footstep_wood_01.ogg`, `sfx100v2_footstep_wet_01.ogg` |
+| `sprint-1.mp3` | Foley `sfx100v2_footstep_wood_01.ogg`, `sfx100v2_footstep_wet_01.ogg`<br>Schwung `swish-7.wav` |
+| `step-2.mp3` | Foley `sfx100v2_footstep_wood_02.ogg`, `sfx100v2_footstep_wet_02.ogg` |
+| `sprint-2.mp3` | Foley `sfx100v2_footstep_wood_02.ogg`, `sfx100v2_footstep_wet_02.ogg`<br>Schwung `swish-9.wav` |
+| `step-3.mp3` | Foley `sfx100v2_footstep_wood_03.ogg`, `sfx100v2_footstep_wet_03.ogg` |
+| `sprint-3.mp3` | Foley `sfx100v2_footstep_wood_03.ogg`, `sfx100v2_footstep_wet_03.ogg`<br>Schwung `swish-7.wav` |
+| `click.mp3` | Foley `sfx100v2_switch_01.ogg` |
+| `start.mp3` | Glocke `bell_ding4.wav`<br>Luft `qubodup-megaswosh1.wav` |
+| `won.mp3` | Glocke `bell_ding4.wav`, `bell_ding1.wav`, `bell_ding2.wav`<br>Luft `qubodup-megaswosh1.wav` |
+| `lost.mp3` | Glocke `bell_ding3.wav`<br>Tiefe `deep_rumble.ogg`<br>Stimme `ghostly_humming.ogg` |
+| `harbour.mp3` | Regen `amb_rain2.ogg`<br>Wind `storm_arwen_2022.flac`<br>Donner `foley.weather.distant-thunder.wav`<br>Meer `wave_01_cc0-18363__jasinski__alkaibeach.flac`, `wave_02_cc0-18363__jasinski__alkaibeach.flac`<br>Glocke `bell_ding4.wav` |

@@ -344,12 +344,15 @@ export class CrewMotion {
   private readonly style
   private tracks = new Tracks()
   private wrist = Quaternion.Identity()
+  private support?: { left: Vector3; right: Vector3; grip: Quaternion }
   private maul = Quaternion.Identity()
   private shoulder = Quaternion.Identity()
   private source?: CrewHit['source']
   private run = 0
 
   constructor(id: number, role: CrewRole) {
+    if (role === 'hammerBoss')
+      this.support = { left: new Vector3(), right: new Vector3(), grip: Quaternion.Identity() }
     this.style = crewStyle(id, role)
     this.phase = this.style.phase
   }
@@ -459,11 +462,14 @@ export class CrewMotion {
     const boss = p.kind === 'hammerBoss'
     const acid = p.kind === 'spitter'
     if (boss) {
-      pose[2] += 0.041
-      pose[3] += 0.054
-      pose[9] = -0.38 + pose[4] * 0.7
+      pose[2] += 0.012
+      pose[3] += 0.192
+      pose[6] += 0.26
+      pose[7] = -0.62
+      pose[8] = -0.89
+      pose[9] = -0.68 + pose[4] * 0.44
       pose[10] = -0.85
-      pose[11] = 0.31
+      pose[11] = -0.185
       pose[5] *= 0.61
     }
     if (acid) {
@@ -503,6 +509,11 @@ export class CrewMotion {
       tracks.sample(style.attack, frame, weight)
       if (!boss) clip[5] *= style.attack === 'jab' ? 0.56 : 1.16
       clip[7] += (style.attack === 'jab' ? 0.36 : -0.18) * weight
+      if (boss && p.verdict === 'slam') {
+        // Draw the free forearm across the face before throwing it back for balance.
+        clip[7] += 0.83 * ease(attack / 0.48)
+        clip[8] -= 0.44
+      }
       layer(pose, clip, weight)
       armWeight = mix(armWeight, boss ? 0.04 : acid ? 0.09 : big ? 0.16 : fast ? 0.25 : 0.52, weight)
     }
@@ -693,10 +704,23 @@ export class CrewMotion {
       const lower = Math.max(exposed, death ? ease(age / 0.26) : dead)
       Quaternion.RotationYawPitchRollToRef(
         sweep ? (1.5 - 3 * swing) * attacking : 0,
-        mix(mix(0.32, pitch, attacking), death ? 0 : 1.85, lower),
-        mix(mix(-0.58, roll, attacking), death ? -Math.PI / 2 : -0.93, lower),
+        mix(mix(0.035, pitch, attacking), death ? 0 : 1.85, lower),
+        mix(mix(-1.32, roll, attacking), death ? -Math.PI / 2 : -0.93, lower),
         this.maul,
       )
+      // The leading fist carries the pivot. Align the haft with the other palm
+      // until the support hand releases for the swing, then catch it again.
+      const support = this.support!
+      const release = Math.max(lower, ease(attack / 0.58) * (1 - ease((attack - 1.22) / 0.4)))
+      if (release < 1) {
+        bones[0].computeAbsoluteMatrices()
+        const { left, right, grip } = support
+        Vector3.TransformCoordinatesFromFloatsToRef(-0.13, -0.39, 0.015, bones[3].getAbsoluteMatrix(), left)
+        Vector3.TransformCoordinatesFromFloatsToRef(0.13, -0.39, 0.015, bones[5].getAbsoluteMatrix(), right)
+        right.subtractInPlace(left).normalize()
+        Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, right, grip)
+        Quaternion.SlerpToRef(grip, this.maul, release, this.maul)
+      }
       bones[0].rotationQuaternion.multiplyToRef(bones[4].rotationQuaternion, this.wrist)
       this.wrist.multiplyToRef(bones[5].rotationQuaternion, this.shoulder)
       this.shoulder.conjugateInPlace().multiplyToRef(this.maul, this.wrist)

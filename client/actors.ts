@@ -1,3 +1,4 @@
+import { dressJudge, judgeLimb } from './judge'
 import { Bone } from '@babylonjs/core/Bones/bone'
 import { Skeleton } from '@babylonjs/core/Bones/skeleton'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
@@ -121,8 +122,14 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 | 'h
           ((dye & 255) * fade) / 255,
           1 + (dye >>> 24),
         )
-        bones.push(joint, 0, 0, 0)
-        weights.push(1, 0, 0, 0)
+        // The lower apron follows the shin as the knee bends. A rigid thigh
+        // binding would make the torn hem kick up through the carried haft.
+        const hem =
+          job === 'judge' && (joint === 6 || joint === 8) && dye >= 0x4000000
+            ? Math.max(0, Math.min(0.63, (0.69 - y) * 1.53))
+            : 0
+        bones.push(joint, hem ? joint + 1 : 0, 0, 0)
+        weights.push(1 - hem, hem, 0, 0)
         if (!row) continue
         const i = start + j,
           next = start + ((j + 1) % sides)
@@ -212,205 +219,7 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 | 'h
   }
 
   if (job === 'judge') {
-    // Blackened plate over a torn crimson tabard. The open sternum holds a furnace lens.
-    const plate = iron + 0x353541,
-      brass = iron + trim,
-      hot = ember + 0xff6327
-    loft(
-      0,
-      coat,
-      [
-        [0.38, 0.29, 0.21, -0.06],
-        [0.77, 0.31, 0.23],
-        [1, 0.25, 0.19],
-        [1.28, 0.47, 0.29],
-        [1.48, 0.3, 0.22],
-        [1.51, 0, 0],
-      ],
-      0,
-      0,
-      16,
-      0.09,
-      0.13,
-    )
-    loft(
-      0,
-      plate,
-      [
-        [0.83, 0.24, 0.21],
-        [1.06, 0.32, 0.239],
-        [1.32, 0.48, 0.317],
-        [1.46, 0.414, 0.26],
-        [1.53, 0.174, 0.159],
-      ],
-      0,
-      0,
-      16,
-    )
-    for (let i = 0; i < 3; i++) {
-      const y = 0.82 + i * 0.094,
-        r = 0.29 + i * 0.034
-      loft(
-        0,
-        i === 0 ? brass : iron + 0x535360,
-        [
-          [y, r, 0.245],
-          [y + 0.062, r - 0.012, 0.231],
-        ],
-        0,
-        0,
-        14,
-      )
-    }
-    for (const s of [-1, 1]) {
-      for (let j = 0; j < 3; j++) {
-        const y = 1.09 + j * 0.106
-        oval(0, iron + 0x626273, s * (0.205 + j * 0.032), y, 0.205, 0.157, 0.058, 0.068, s * 0.35)
-        oval(0, brass, s * (0.248 + j * 0.032), y + 0.025, 0.272, 0.024, 0.024, 0.02)
-      }
-      loft(
-        0,
-        brass,
-        [
-          [0.44, 0.021, 0.014, 0.15, s * 0.17],
-          [0.8, 0.026, 0.018, 0.202, s * 0.16],
-          [0.9, 0.026, 0.018, 0.205, s * 0.15],
-        ],
-        0,
-        0,
-        6,
-      )
-      // Swept broken horns rise from the cheek guards.
-      loft(
-        1,
-        brass,
-        [
-          [1.58, 0.075, 0.08, 0.04, s * 0.17],
-          [1.72, 0.071, 0.074, 0.025, s * 0.216],
-          [1.82, 0.043, 0.047, -0.021, s * 0.293],
-          [s > 0 ? 2.036 : 1.923, 0.012, 0.014, -0.098, s * 0.306],
-        ],
-        0,
-        0,
-        9,
-      )
-      oval(1, face, s * 0.132, 1.55, 0.103, 0.071, 0.136, 0.092)
-    }
-    for (const [z, r, dye] of [
-      [0.285, 0.167, brass],
-      [0.31, 0.14, ink],
-      [0.326, 0.105, hot],
-      [0.35, 0.055, ember + 0xffd69a],
-    ])
-      oval(0, dye, 0, 1.196, z, r, r, 0.045, 0, 12)
-    loft(
-      1,
-      plate,
-      [
-        [1.409, 0.135, 0.145, 0.09],
-        [1.6, 0.184, 0.174, 0.058],
-        [1.76, 0.204, 0.188, 0.021],
-        [1.867, 0.121, 0.148],
-        [1.93, 0, 0],
-      ],
-      0,
-      0,
-      12,
-    )
-    for (const s of [-1, 1]) {
-      oval(1, hot, 0.084 * s, 1.672, 0.213, 0.082, 0.022, 0.021, s * 0.29)
-      oval(1, brass, 0.092 * s, 1.737, 0.186, 0.118, 0.043, 0.047, s * 0.23)
-    }
-    for (let i = -2; i <= 2; i++)
-      loft(
-        1,
-        i === 0 ? brass : iron + 0x73676a,
-        [
-          [1.426 + 0.016 * Math.abs(i), 0.019, 0.014],
-          [1.617, 0.019, 0.022],
-        ],
-        i * 0.048,
-        0.242 - 0.006 * Math.abs(i),
-        6,
-      )
-    // The wrist joint carries the shaft, grip, collars, riveted cheeks and twin striking faces.
-    const grip = 0.431
-    loft(
-      12,
-      leather,
-      [
-        [0.32, 0.045, 0.045],
-        [1.79, 0.047, 0.047],
-      ],
-      grip,
-      0.015,
-      10,
-    )
-    for (let j = 0; j < 11; j++) {
-      const y = 0.34 + 0.111 * j
-      loft(
-        12,
-        j % 3 ? plate : brass,
-        [
-          [y, 0.058, 0.058],
-          [y + 0.034, 0.058, 0.058],
-        ],
-        grip,
-        0.015,
-        10,
-      )
-    }
-    oval(12, brass, grip, 0.315, 0.015, 0.083, 0.086, 0.083)
-    loft(
-      12,
-      plate,
-      [
-        [1.37, 0, 0],
-        [1.41, 0.335, 0.16],
-        [1.47, 0.412, 0.202],
-        [1.74, 0.412, 0.202],
-        [1.807, 0.335, 0.16],
-        [1.82, 0, 0],
-      ],
-      grip,
-      0.015,
-      8,
-    )
-    for (const s of [-1, 1]) {
-      const x = grip + s * 0.35
-      loft(
-        12,
-        iron + 0x595665,
-        [
-          [1.367, 0, 0],
-          [1.39, 0.13, 0.225],
-          [1.45, 0.16, 0.265],
-          [1.76, 0.16, 0.265],
-          [1.82, 0.13, 0.225],
-          [1.84, 0, 0],
-        ],
-        x,
-        0.015,
-        8,
-      )
-      for (const y of [1.451, 1.733])
-        loft(
-          12,
-          brass,
-          [
-            [y, 0.165, 0.271],
-            [y + 0.033, 0.165, 0.271],
-          ],
-          x,
-          0.015,
-          8,
-        )
-      for (const z of [-0.19, 0.222]) {
-        oval(12, brass, grip, 1.598, z, 0.156, 0.162, 0.042, 0, 8)
-        oval(12, ink, grip, 1.598, z * 1.14, 0.122, 0.125, 0.032)
-        oval(12, hot, grip, 1.598, z * 1.24, 0.058, 0.083, 0.021)
-      }
-    }
+    dressJudge(loft, oval)
   } else if (job === 'plague') {
     // A pear-shaped mantle with exposed paired bladders, ribbed dorsal hump and hanging jaw.
     const bile = ember + 0xc9ff56,
@@ -1095,92 +904,7 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 | 'h
     const elbow = arm + 1
     const x = 0.301 * s
     if (job === 'judge') {
-      const u = s * 0.431
-      loft(
-        arm,
-        face,
-        [
-          [0.942, 0.126, 0.133, 0, s * 0.113],
-          [1.232, 0.177, 0.176, 0, s * 0.119],
-          [1.38, 0.184, 0.177, 0, s * 0.093],
-          [1.464, 0, 0],
-        ],
-        x,
-        0,
-        12,
-      )
-      for (let j = 0; j < 3; j++) {
-        const y = 1.225 + j * 0.105,
-          r = 0.235 - j * 0.018
-        loft(
-          arm,
-          iron + (j === 2 ? 0x595566 : 0x363342),
-          [
-            [y, r, r],
-            [y + 0.102, r * 0.86, r * 0.91],
-            [y + 0.158, 0, 0],
-          ],
-          u,
-          0,
-          12,
-          -0.17 * s,
-        )
-        loft(
-          arm,
-          iron + trim,
-          [
-            [y, r + 0.006, r + 0.006],
-            [y + 0.024, r, r],
-          ],
-          u,
-          0,
-          12,
-          -0.17 * s,
-        )
-      }
-      for (let j = -1; j < 2; j++)
-        loft(
-          arm,
-          iron + 0x998374,
-          [
-            [1.5, 0.062, 0.062],
-            [1.663 + 0.06 * j, 0, 0, -0.045, 0.086 * s],
-          ],
-          u,
-          0.113 * j,
-          7,
-        )
-      loft(
-        elbow,
-        iron + 0x494754,
-        [
-          [0.672, 0.115, 0.118],
-          [0.836, 0.157, 0.155],
-          [1.014, 0.131, 0.126],
-          [1.095, 0, 0],
-        ],
-        u,
-        0,
-        10,
-      )
-      for (const y of [0.692, 0.857, 0.94])
-        loft(
-          elbow,
-          iron + trim,
-          [
-            [y, 0.148, 0.154],
-            [y + 0.036, 0.146, 0.15],
-          ],
-          u,
-          0,
-          10,
-        )
-      oval(elbow, face, u, 0.624, 0.012, 0.127, 0.123, 0.131)
-      for (let j = 0; j < 3; j++) oval(elbow, iron + 0x5b5352, u, 0.561 + 0.056 * j, 0.1, 0.108, 0.038, 0.058)
-      const leg = s < 0 ? 6 : 8
-      oval(leg, charcoal, 0.143 * s, 0.62, 0, 0.147, 0.31, 0.159)
-      oval(leg + 1, iron + 0x575361, 0.143 * s, 0.352, 0.093, 0.149, 0.181, 0.104)
-      oval(leg + 1, iron + trim, 0.143 * s, 0.391, 0.181, 0.077, 0.081, 0.035)
+      judgeLimb(loft, oval, s)
     } else {
       const bare = fast || s === (docker ? 1 : -1)
       loft(
@@ -1467,6 +1191,11 @@ function crewPaint(scene: Scene) {
         q+=dot(q,q.zxy+33.33);
         return fract((q.x+q.z)*q.y);
       }
+      float mottling(vec2 u){
+        vec2 i=floor(u),f=smoothstep(vec2(0.),vec2(1.),fract(u));
+        return mix(mix(stain(vec3(i,3.)),stain(vec3(i+vec2(1,0),3.)),f.x),
+          mix(stain(vec3(i+vec2(0,1),3.)),stain(vec3(i+1.,3.)),f.x),f.y);
+      }
       void main(){
         vec3 n=normalize(vNormal), v=normalize(cameraPosition-vPosition);
         vec3 light=normalize(vec3(-.84,.59,.31));
@@ -1495,7 +1224,18 @@ function crewPaint(scene: Scene) {
         c+=vGlow*(.2+.65*max(0.,n.y)+.65*rim);
         c+=vec3(.03,.13,.20)*reaction.y*rim;
         c+=reaction.x*vec3(1.,.51,.25)*(.23+.6*rim+.27*max(.0,sun));
-        if(vColor.a>3.5)c=vColor.rgb;
+        if(vColor.a>3.5&&vColor.a<4.5)c=vColor.rgb;
+        if(vColor.a>4.5){
+          // Bind-space burlap, dried stains and worn hide stay attached to the skin.
+          vec2 uv=vec2(vLocal.x+.45*vLocal.z,vLocal.y-.1*vLocal.x);
+          vec2 thread=sin(uv*vec2(318.,273.));
+          float pores=mottling(uv*43.);
+          float blood=mottling(uv*vec2(10.,7.)+.31*pores)*.48+.23*pores+.13*grain+.16*mottling(uv*21.);
+          float rough=step(5.5,vColor.a);
+          c*=.94+(.19*thread.x*thread.y+.12*thread.y)*weave*rough+.15*(grain-.5)+.19*(pores-.4);
+          c=mix(c,c*vec3(.69,.14,.12),smoothstep(.59,.765,blood)*.86);
+          c+=vec3(.092,.066,.059)*pow(max(0.,dot(n,normalize(v+light))),13.)*(1.-rough*.7);
+        }
         gl_FragColor=vec4(c,reaction.z);
       }
     `,

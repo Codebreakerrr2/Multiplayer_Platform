@@ -523,3 +523,26 @@ test('Special rigs have a complete skin, a dedicated maul joint and bounded deat
     }
   }
 })
+
+test('Eisenrichter keeps both palms on the sideways haft through idle, walk and pursuit', () => {
+  const { engine, bones, p, step } = rig('hammerBoss')
+  try {
+    for (let frame = 0; frame < 240; frame++) {
+      const speed = [0, builds.hammerBoss.speed, 5.8, 0][Math.floor(frame / 60)]
+      p.z += speed / 60
+      step((frame * HZ) / 60, 60)
+      bones[0].computeAbsoluteMatrices()
+      const haft = bones[12].getAbsoluteMatrix()
+      const axis = Vector3.TransformNormal(Vector3.Up(), haft)
+      assert.ok(axis.x > 0.96)
+      const palm = Vector3.TransformCoordinates(
+        new Vector3(-0.13, -0.39, 0.015),
+        bones[3].getAbsoluteMatrix(),
+      )
+      const grip = Vector3.TransformCoordinates(palm, haft.clone().invert())
+      assert.ok(Math.hypot(grip.x, grip.z) < 0.001 && grip.y < -0.2 && grip.y > -1)
+    }
+  } finally {
+    engine.dispose()
+  }
+})

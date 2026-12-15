@@ -217,6 +217,8 @@ interface Brain {
   owner: string
   orbit?: number
   pattern?: number
+  sprintReady?: number
+  sprintStart?: number
   contacts?: Set<string>
   nudge?: { ticks: number; dx: number; dz: number }
 }
@@ -352,6 +354,7 @@ export class Simulation {
       vx: 0,
       vz: 0,
       vy: 0,
+      sprintReady: kind === 'hammerBoss' ? this.state.tick + 24 : undefined,
       recovery: kind === 'spitter' ? 16 : 0,
       strike: 0,
       jump: false,
@@ -890,6 +893,7 @@ export class Simulation {
     const mode = pattern[(b.pattern ?? 0) % 3],
       spec = verdicts[mode]
     if ('id' in target && d <= spec.reach) {
+      b.sprintStart = undefined
       e.yaw = towards(e, target)
       b.pattern = (b.pattern ?? 0) + 1
       e.verdict = mode
@@ -903,7 +907,17 @@ export class Simulation {
     } else {
       const x = e.x,
         z = e.z
-      approach(e, target, builds.hammerBoss.speed)
+      // Pursuit can turn with a visible player. Only the telegraphed rush
+      // locks its heading and deals contact damage.
+      const direct = 'id' in target
+      if (!direct || b.nudge || d < 4.9) b.sprintStart = undefined
+      else if (d >= 7 && s.tick >= b.sprintReady!) {
+        b.sprintStart = s.tick
+        b.sprintReady = s.tick + 6 * HZ
+      }
+      const elapsed = b.sprintStart === undefined ? Infinity : s.tick - b.sprintStart
+      const burst = Math.max(0, Math.min(1, (elapsed + 1) / 6, (39 - elapsed) / 8, (d - 4.9) / 1.1))
+      approach(e, target, builds.hammerBoss.speed + 3.25 * burst)
       e.travel! += distance(e, { x, z })
     }
   }

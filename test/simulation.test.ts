@@ -652,6 +652,25 @@ test('Both special roles appear in a standard round without room flags', () => {
   advance(sim, 7 * HZ + 1)
   assert.equal(sim.state.enemies.filter((e) => e.kind === 'hammerBoss').length, 1)
 })
+test('Eisenrichter alternates walking and short pursuit without contact damage', () => {
+  const sim = duel(),
+    e = sim.state.enemies[0],
+    player = sim.state.players[0]
+  const speeds: number[] = []
+  for (let i = 0; i < 8 * HZ; i++) {
+    // Stay ten metres ahead on a clear lane while measuring the server speed.
+    e.x = player.x - 10
+    const start = e.x
+    sim.step()
+    speeds.push((e.x - start) * HZ)
+    assert.ok(!e.attacking && !e.charge)
+  }
+  assert.ok(speeds[10] < 3 && speeds[32] > 5)
+  assert.ok(speeds.slice(65, 200).every((speed) => speed < 3))
+  assert.ok(speeds[215] > 5)
+  assert.equal(player.hp, 100)
+})
+
 test('Eisenrichter telegraphs three attacks, locks charge heading and recovers after a miss', () => {
   const sim = duel(),
     s = sim.state,
@@ -680,7 +699,9 @@ test('Early push breaks the windup, late push and pull preserve the strike; no l
     const sim = duel(),
       s = sim.state,
       e = s.enemies[0]
-    advance(sim, 65 + delay)
+    for (let i = 0; i < 90 && !e.attacking; i++) sim.step()
+    assert.ok(e.attacking)
+    advance(sim, delay)
     assert.equal(e.verdict, 'slam')
     const start = { ...e }
     sim.input('west', input(1, { power }))

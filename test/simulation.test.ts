@@ -154,6 +154,7 @@ test('Stoß schleudert den Treiber gegen die Lagerhalle. Erst der Aufprall töte
   )
   assert.ok(e.z > 1.5 && e.height > 0 && e.stagger > 0)
   const impact = sim.step().filter((ev) => ev.type === 'hit')
+  assert.ok(impact[0].y > 0)
   assert.deepEqual(
     impact.map((ev) => [ev.player, ev.enemy, ev.source, ev.kill]),
     [[p.id, e.id, 'wall', true]],
@@ -417,7 +418,12 @@ test('Zwei gleichzeitige Kerne teilen sich kein Opfer und kollabieren genau einm
 })
 
 test('Der Sog erfasst auch am Gipfel neue Bodenziele entlang der Flugbahn', () => {
-  const { sim, s, p, targets: [e] } = arena([30, 12])
+  const {
+    sim,
+    s,
+    p,
+    targets: [e],
+  } = arena([30, 12])
   Object.assign(p, { x: 8, z: -4 })
   sim.input(p.id, input(1, { power: 'core', pitch: 0.19 }))
   advance(sim, POWERS.core.windup + 1 + 75)
@@ -430,4 +436,19 @@ test('Der Sog erfasst auch am Gipfel neue Bodenziele entlang der Flugbahn', () =
   assert.ok(e.pulled && e.height > 0 && e.height < 0.75)
   advance(sim, 12)
   assert.ok(e.height > 6)
+})
+
+test('A lethal collapse reports the airborne contact even after the enemy is removed', () => {
+  const {
+    sim,
+    s,
+    p,
+    targets: [e],
+  } = arena([-1, -7])
+  e.hp = 70
+  sim.input(p.id, input(1, { power: 'core', pitch: 0.25 }))
+  const events = advance(sim, POWERS.core.windup + 1 + DURATION)
+  const hit = events.find((ev) => ev.type === 'hit' && ev.enemy === e.id)
+  assert.ok(hit?.type === 'hit' && hit.source === 'collapse' && hit.kill)
+  assert.ok(hit.y > 9 && !s.enemies.includes(e))
 })

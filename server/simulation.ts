@@ -433,6 +433,8 @@ export class Simulation {
       yaw,
       kill: e.hp === 0,
       ...at(e),
+      // A fatal hit can outlive the last snapshot of an airborne enemy.
+      y: e.y + e.height,
     })
   }
 

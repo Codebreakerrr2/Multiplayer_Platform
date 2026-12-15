@@ -379,8 +379,8 @@ export async function makeGame(send: (input: Input) => void) {
             contacts.set(e.player, e)
         }
         const kind = e.source === 'wall' ? 'wall' : e.kill ? 'kill' : 'hit'
-        const height = state.enemies.find((enemy) => enemy.id === e.enemy)?.height ?? 0
-        effects.burst(kind, { ...e, y: e.y + 1 + height }, e.yaw, 1)
+        effects.blood(e)
+        effects.burst(kind, { ...e, y: e.y + 1 }, e.yaw, 1)
         if (e.blade?.reaction === 'diagonal' && e.kill) {
           if (now - lastSever > 42) sound('sever', e)
           lastSever = lastImpact = now

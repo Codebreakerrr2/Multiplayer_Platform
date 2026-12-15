@@ -3,6 +3,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
 import { HZ, POWERS, RADIUS, type Core, type Point, type Power } from '../shared/game'
 import { groundAt } from '../shared/level'
+import { Blood } from './blood'
 import { Trails } from './ribbons'
 import { dodge, footfall } from './footprints'
 import { bladeTrail, strikes } from './bladeTrails'
@@ -309,6 +310,7 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
 
 export function createEffects(scene: Scene) {
   const lines = new Trails(scene)
+  const blood = new Blood()
   const lens = createLens(scene)
   const shells = [pressureWave(scene), pressureWave(scene)]
   const fields = [singularity(scene), singularity(scene)]
@@ -355,6 +357,7 @@ export function createEffects(scene: Scene) {
   }
 
   return {
+    blood: blood.hit,
     edge(tip: Vector3, hit: Point & { y: number; yaw: number }, step: number) {
       enqueue({ kind: 'edge', tip, step }, { ...hit, y: hit.y + 1.09 }, 0, 0, 0.105)
     },
@@ -458,12 +461,14 @@ export function createEffects(scene: Scene) {
         }
         p.age += dt
       }
+      blood.draw(lines,dt)
       lens([...live, ...waves], seams)
       lines.finish()
     },
     reset() {
       shells.forEach((show) => show())
       lens([])
+      blood.reset()
       pulses.length = 0
       impulse.intensity = 0
       target = null

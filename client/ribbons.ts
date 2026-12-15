@@ -146,6 +146,25 @@ export class Trails {
     this.vertex(px, y, pz, width, color, alpha)
   }
 
+  // A small matte ellipse in the ground plane, using the existing strip.
+  stain(x: number, z: number, radius: number, color: number, alpha: number) {
+    for (let i = -2; i <= 2; i++) {
+      const along = z + radius * 0.72 * i
+      const px = this.x + x * this.cos + along * this.sin
+      const pz = this.z + along * this.cos - x * this.sin
+      this.vertex(
+        px,
+        groundAt(px, pz) + 0.018,
+        pz,
+        radius * Math.sqrt(1 - (i * i) / 4),
+        color,
+        alpha,
+        true,
+        true,
+      )
+    }
+  }
+
   private vertex(
     px: number,
     y: number,
@@ -154,6 +173,7 @@ export class Trails {
     color: number,
     alpha: number,
     mist = false,
+    flat = false,
   ) {
     if (this.count === capacity) return
     // Both endpoints of every spark collapse to a point. Only its centre
@@ -162,7 +182,10 @@ export class Trails {
     let nx = 0,
       ny = 0,
       nz = 0
-    if (wide) {
+    if (flat) {
+      nx = width * this.cos
+      nz = -width * this.sin
+    } else if (wide) {
       const dx = px - this.lastX,
         dy = y - this.lastY,
         dz = pz - this.lastZ

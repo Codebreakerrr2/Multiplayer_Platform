@@ -20,6 +20,10 @@ try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /shader|WebGL|effect compilation/i.test(message.text()))
+      errors.push(message.text())
+  })
   if (out) {
     await mkdir(out, { recursive: true })
     await page.addInitScript({ path: 'test/recordAudio.js' })
@@ -27,7 +31,10 @@ try {
   await page.goto(url.href)
   await page.click('#solo')
   await page.waitForSelector('#game[data-grounded]')
-  if (await page.isVisible('#focus')) await page.click('#focus')
+  const needsFocus = await page.evaluate(
+    () => !document.pointerLockElement && !document.getElementById('resume')!.hidden,
+  )
+  if (needsFocus) await page.click('#focus')
   page.setDefaultTimeout(6000)
   const session = out ? await page.context().newCDPSession(page) : undefined
   if (out && session) {
@@ -91,10 +98,29 @@ try {
   await Promise.all([key.up('s'), key.up('Shift')])
   await pause(550)
   const stopped = await report('Abgebremst')
+  const jumpStart = await log.evaluate(({ trace }) => trace.length)
   await key.press('Space')
-  await page.waitForFunction(() => Number(document.getElementById('game')!.dataset.y) > 0.9)
+  // An overloaded renderer can skip the frame near the top of the jump.
+  // Read the received snapshots rather than requiring an rAF at that moment.
+  const airborne = await page.waitForFunction(
+    ({ log, jumpStart }) =>
+      log.trace
+        .slice(jumpStart)
+        .find(
+          (frame) => 'tick' in frame && frame.players.some((player) => !player.grounded && player.y > 1.2),
+        ) as Snapshot | undefined,
+    { log, jumpStart },
+    { polling: 25 },
+  )
+  const air = await airborne.jsonValue()
+  assert.ok(air, 'Der Server meldet die Flugphase')
   await report('Sprung')
-  await page.waitForFunction(() => document.getElementById('game')!.dataset.grounded === 'true')
+  await page.waitForFunction(
+    ({ log, tick }) =>
+      log.trace.some((frame) => 'tick' in frame && frame.tick > tick && frame.players[0]?.grounded),
+    { log, tick: air.tick },
+    { polling: 25 },
+  )
   await pause(410)
   const landing = await report('Landung')
   await Promise.all([key.down('a'), key.down('c')])
@@ -121,9 +147,14 @@ try {
   })
   if (out && session) {
     await session.send('Page.stopScreencast')
-    const audio = await page.evaluate<{ start: number; data: number[] }>('window.finishRecording()')
+    const audio = await page.evaluate<{
+      start: number
+      data: number[]
+      clips: { file: string; time: number }[]
+    }>('window.finishRecording()')
     assert.ok(frames.length > 0)
     await writeFile(join(out, 'audio.webm'), Buffer.from(audio.data))
+    await writeFile(join(out, 'audio.json'), JSON.stringify(audio.clips, null, 2))
     await writeFile(join(out, 'offset.txt'), String(audio.start - frames[0].time))
     await writeFile(join(out, 'stats.json'), JSON.stringify(samples, null, 2))
     await writeFile(join(out, 'trace.json'), JSON.stringify(trace))
@@ -155,12 +186,16 @@ try {
     rows.slice(turn.index, stopped.index).some((d) => Number(d.x) > 2 && Number(d.speed) > 7),
     'Beschleunigung nach der Wende',
   )
-  const jump = rows.slice(stopped.index, landing.index)
+  const jump = trace
+    .slice(jumpStart)
+    .filter((frame): frame is Snapshot => 'tick' in frame && frame.tick <= air.tick + 30)
+    .map((frame) => frame.players[0])
+    .filter(Boolean)
   assert.ok(
-    jump.some((d) => d.grounded === 'false' && Number(d.y) > 1.2),
+    jump.some((d) => !d.grounded && d.y > 1.2),
     'Flugphase',
   )
-  assert.ok(jump.some((d) => Number(d.vy) > 1) && jump.some((d) => Number(d.vy) < -1), 'Aufstieg und Fall')
+  assert.ok(jump.some((d) => d.vy > 1) && jump.some((d) => d.vy < -1), 'Aufstieg und Fall')
   assert.equal(landing.grounded, 'true')
   assert.equal(landing.y, start.y)
   assert.ok(

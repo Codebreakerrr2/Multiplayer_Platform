@@ -204,7 +204,7 @@ export function paving(scene: Scene, lamps: readonly [number, number, number][] 
   c.fillStyle = '#242123'
   c.fillRect(-HALF_X, -HALF_Z, 2 * HALF_X, 2 * HALF_Z)
   for (let z = -HALF_Z; z < HALF_Z; z += 0.42) {
-    for (let x = -HALF_X - random(); x < HALF_X;) {
+    for (let x = -HALF_X - random(); x < HALF_X; ) {
       const w = 0.5 + random() * 0.5
       c.fillStyle = pick(slate)
       c.fillRect(x + 0.018, z + 0.015, w - 0.03, 0.394)
@@ -221,18 +221,18 @@ export function paving(scene: Scene, lamps: readonly [number, number, number][] 
       [0.74, 0.2, '#221b19b0'],
     ] as const) {
       c.beginPath()
-      c.moveTo(-44, -3 + offset)
+      c.moveTo(-HALF_X, -3 + offset)
       c.lineTo(-21, -3 + offset)
       c.bezierCurveTo(-15, -3 + offset + side * 6, -8, -3 + offset + side * 6, 1, -3 + offset)
       c.quadraticCurveTo(13, -3 + offset, 18, offset)
-      c.lineTo(44, offset)
+      c.lineTo(HALF_X, offset)
       c.lineWidth = width
       c.strokeStyle = color
       c.stroke()
     }
   }
   for (let n = 0; n < 460; n++)
-    wash(random() * 88 - 44, random() * 48 - 24, 0.3 + random() * 2.2, '#1c151456', 0.65)
+    wash((random() * 2 - 1) * HALF_X, (random() * 2 - 1) * HALF_Z, 0.3 + random() * 2.2, '#1c151456', 0.65)
   for (const w of TERRACES) {
     for (const start of [w.left - w.ramp, w.right])
       for (let x = start; x < start + w.ramp; x += 0.34) {

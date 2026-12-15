@@ -1285,7 +1285,7 @@ export function createActor(scene: Scene, type: Role, id = 1) {
       hover += ((p.pulled ? 1 : 0) - hover) * (1 - Math.exp(-dt * 12))
       const fade = death ? Math.max(0, Math.min(1, (fallTime - age) / 0.18)) : 1
       mesh.visibility = opacity * fade
-      shadow.scaling.setAll(Math.max(0.05, 1 - p.height * 0.36) * fade)
+      shadow.scaling.setAll(Math.max(0.05, 1 - p.height * 0.36) * width * fade)
     },
     dispose() {
       detached?.dispose()

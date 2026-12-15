@@ -2,7 +2,8 @@ import { HALF_X, HALF_Z, groundAt, BLOCKS, type Point } from './game'
 
 // The camera and the server ray share a fixed pivot. Collision may
 // shorten the distance behind it but never rotates the player's aim.
-export const EYE_HEIGHT = 1.92
+export const HERO_SCALE = 1.1
+export const EYE_HEIGHT = 1.92 * HERO_SCALE
 export const MIN_PITCH = -1.42
 export const MAX_PITCH = 0.94
 export type Focus = Point & { y?: number }
@@ -51,5 +52,5 @@ export function armLength(p: Focus, yaw: number, pitch: number, length: number) 
 }
 
 export function cameraReach(pitch: number, rush: number) {
-  return (5.15 + 0.68 * rush) * Math.cos(pitch)
+  return (5.32 + 0.68 * rush) * Math.cos(pitch)
 }

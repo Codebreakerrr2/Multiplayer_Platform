@@ -20,7 +20,7 @@ export class Boom {
     return {
       x: p.x - Math.sin(yaw) * this.arm,
       y: height + EYE_HEIGHT + this.arm * Math.tan(pitch),
-      fov: 1.02 + 0.075 * this.rush,
+      fov: 0.96 + 0.075 * this.rush,
       z: p.z - Math.cos(yaw) * this.arm,
       pitch: pitch + Math.sin(t * 68) * this.pulse,
       roll: Math.sin(t * 51) * this.pulse * 0.55,

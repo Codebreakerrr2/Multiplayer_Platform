@@ -1,4 +1,4 @@
-import type { CrewRole } from '../shared/crew'
+import { CREW_SCALE, type CrewRole } from '../shared/crew'
 
 // One palette per rig class. Only the small, immutable selection lives on an actor.
 type Palette = {
@@ -34,7 +34,7 @@ export function crewStyle(id: number, role: CrewRole) {
   const gait = seed >>> 16
   return {
     phase: seed / 4294967296,
-    stride: p.stride * (0.925 + (seed & 255) / 1700),
+    stride: p.stride * CREW_SCALE * (0.925 + (seed & 255) / 1700),
     tempo: p.tempo * (0.88 + ((seed >>> 8) & 255) / 1050),
     idle: seed & 4 || role === 'runner' ? ('hunch' as const) : ('idle' as const),
     walk: p.walk[gait % p.walk.length],

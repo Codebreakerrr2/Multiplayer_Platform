@@ -1,6 +1,6 @@
 import { BLOCKS, groundAt, guns, type Enemy, type Player, type Position, type Gun } from '../shared/game'
 
-import { builds } from '../shared/crew'
+import { builds, CREW_SCALE } from '../shared/crew'
 import { EYE_HEIGHT } from '../shared/camera'
 
 // Intersection distance along a unit ray. Parallel rays outside a slab miss.
@@ -62,7 +62,8 @@ export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
         y = base + 1.614 * scale - o.y,
         z = e.z - o.z
       const along = x * d.x + y * d.y + z * d.z
-      const disc = (e.kind === 'heavy' ? 0.27 : 0.223) ** 2 - (x * x + y * y + z * z - along * along)
+      const disc =
+        ((e.kind === 'heavy' ? 0.27 : 0.223) * CREW_SCALE) ** 2 - (x * x + y * y + z * z - along * along)
       const skull = disc >= 0 && along >= 0 ? Math.max(0, along - Math.sqrt(disc)) : Infinity
       if (Math.min(body, skull) >= limit) continue
       limit = Math.min(body, skull)

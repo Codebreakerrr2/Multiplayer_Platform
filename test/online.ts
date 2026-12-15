@@ -1,3 +1,4 @@
+import { EYE_HEIGHT } from '../shared/camera'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Client, ErrorCode, type Room } from '@colyseus/sdk'
@@ -336,7 +337,7 @@ async function checkAirCut() {
     ...input,
     power: 'cut',
     yaw: Math.atan2(core.x - partner.x, core.z - partner.z),
-    pitch: -Math.atan2(14 - 1.92, distance(partner, core)),
+    pitch: -Math.atan2(14 - EYE_HEIGHT, distance(partner, core)),
   })
   const cuts = (peer: typeof a) =>
     peer.events.filter(

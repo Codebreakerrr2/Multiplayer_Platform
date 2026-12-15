@@ -73,7 +73,7 @@ class Leg {
       // Catch the body where the boots actually arrive. A mid-air stop
       // can leave the next run key far from the final airborne pose.
       const distance = Math.hypot(x - this.x, z - this.z)
-      const reach = Math.min(1, (4 * dt) / Math.max(distance, 0.0001))
+      const reach = Math.min(1, (4 * dt) / Math.max(distance * root.scaling.x, 0.0001))
       x = mix(this.x, x, reach)
       z = mix(this.z, z, reach)
       yaw = mix(this.yaw, yaw, reach)
@@ -81,8 +81,8 @@ class Leg {
     if (contact && wasPlanted) {
       const dx = this.anchor.x - p.x,
         dz = this.anchor.z - p.z
-      const px = dx * co - dz * si,
-        pz = dx * si + dz * co
+      const px = (dx * co - dz * si) / root.scaling.x,
+        pz = (dx * si + dz * co) / root.scaling.z
       const localYaw = wrap(this.heading - angle)
       if (
         Math.hypot(px - this.offset.x, pz) < 0.53 &&
@@ -111,8 +111,8 @@ class Leg {
       yaw = mix(yaw, this.yaw, decay)
       if (!grounded) y += this.residual.y * decay
     }
-    const wx = p.x + x * co + z * si,
-      wz = p.z + z * co - x * si
+    const wx = p.x + x * co * root.scaling.x + z * si * root.scaling.z,
+      wz = p.z + z * co * root.scaling.z - x * si * root.scaling.x
     const floor = groundAt(wx, wz)
     if (contact && !this.planted) {
       this.anchor.set(wx, floor, wz)
@@ -129,7 +129,7 @@ class Leg {
       // Ignore the drop beyond the edge of a raised deck.
       const offset = floor - p.y
       if (Math.abs(offset) < 0.26) {
-        this.y += offset
+        this.y += offset / root.scaling.y
         const rise = (groundAt(wx + 0.07, wz) - groundAt(wx - 0.07, wz)) / 0.14
         if (Math.abs(rise) < 0.5) this.slope = rise
       }
@@ -221,7 +221,9 @@ export class Gait {
     hurtAge: number,
   ) {
     const p = root.position
-    const distance = this.first ? 0 : Math.hypot(p.x - this.previous.x, p.z - this.previous.z)
+    const distance = this.first
+      ? 0
+      : Math.hypot(p.x - this.previous.x, p.z - this.previous.z) / root.scaling.x
     this.previous.copyFrom(p)
     this.first = false
     this.clock += dt
@@ -254,7 +256,7 @@ export class Gait {
     if (touchdown) this.landing = 0
     else this.landing += dt
     this.airborne = grounded ? 0 : this.airborne + dt
-    this.air = grounded ? 0 : ease(this.airborne / 0.085)
+    this.air = grounded ? 0 : ease(this.airborne / 0.11)
     this.rise = clamp(vy / JUMP) * this.air
     // A remote vertical velocity can already be interpolating towards zero
     // while grounded is still false. Keep extending the legs until contact.

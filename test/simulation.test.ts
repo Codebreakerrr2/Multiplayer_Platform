@@ -1,3 +1,4 @@
+import { EYE_HEIGHT } from '../shared/camera'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { trace } from '../server/shots'
@@ -571,7 +572,7 @@ test('An aimed rift crosses the apex, severs captured enemies once and leaves th
   sim.input(p.id, input(1, { power: 'core', pitch: 0.23 }))
   advance(sim, 1 + POWERS.core.windup + 73)
   const core = sim.state.cores[0]
-  const pitch = -Math.atan2(14 - 1.92, distance(p, core))
+  const pitch = -Math.atan2(14 - EYE_HEIGHT, distance(p, core))
   sim.input(p.id, input(2, { power: 'cut', pitch }))
   sim.input(p.id, input(3, { yaw: 0, pitch: 0.5 }))
   const events = advance(sim, 1 + POWERS.cut.windup)

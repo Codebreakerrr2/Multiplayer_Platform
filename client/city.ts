@@ -305,6 +305,16 @@ export function buildCity(scene: Scene, paint: ShaderMaterial) {
   }
   // Sunken burial plots, small enough to cross without breaking a sprint.
   for (const [x, z] of [
+    [-43, 21],
+    [-40, 21],
+    [-37, 21],
+    [14, 24],
+    [17, 24],
+    [20, 24],
+    [23, 24],
+    [34, -25],
+    [31, -25],
+    [28, -25],
     [-16, -14],
     [-13, -16],
     [-6, -15],
@@ -365,13 +375,77 @@ export function buildCity(scene: Scene, paint: ShaderMaterial) {
     const at = (x: number, r: number, t: number): P => [x, 4.35 + r * Math.sin(t), -2.95 + r * Math.cos(t)]
     for (const x of [-21.7, -20.3])
       gate.face(stone(i), [at(x, 4.18, a), at(x, 4.95, a), at(x, 4.95, b), at(x, 4.18, b)])
+    // Raised archivolts frame the open passage on both faces.
+    for (const x of [-21.76, -20.24]) {
+      for (const r of [4.18, 4.83])
+        gate.face(trim, [at(x, r, a), at(x, r + 0.12, a), at(x, r + 0.12, b), at(x, r, b)])
+      gate.face(soot, [at(x, 4.3, a), at(x, 4.83, a), at(x, 4.83, a + 0.01), at(x, 4.3, a + 0.01)])
+    }
     for (const r of [4.18, 4.95])
       gate.face(rock[1], [at(-21.7, r, a), at(-20.3, r, a), at(-20.3, r, b), at(-21.7, r, b)])
   }
+  // The keystone carries the weight of the gallery above the gate.
+  gate.box(-21, 9.02, -2.95, 1.96, 1.42, 0.84, trim)
+  gate.box(-21, 9.69, -2.95, 2.13, 0.24, 1.13, rock[2])
   for (const z of [-6.87, 1]) {
     gate.box(-21, 2.25, z, 1.58, 4.5, 0.62, trim)
     gate.box(-21, 4.45, z, 1.81, 0.32, 0.94, rock[1])
   }
+  // The roofline beyond the playable ramparts breaks up the square horizon.
+  // Keep the distant buildings in the wall batches, outside all movement paths.
+  for (const side of [-1, 1])
+    for (const across of [true, false]) {
+      const end = across ? HALF_Z : HALF_X
+      for (let i = 0, u = -end + 3; u < end; u += 7, i++) {
+        const n = (i * 17 + (across ? 3 : 6) + side * 2 + 19) % 13
+        const d = (across ? HALF_X : HALF_Z) + 8 + (n % 4) * 2
+        const x = across ? side * d : u,
+          z = across ? u : side * d
+        const g = sector(across ? side * (HALF_X + 1) : u, across ? u : side * (HALF_Z + 1))
+        const h = 7.8 + n * 0.56,
+          r = 2.7 + (n % 3) * 0.42
+        const facade = n % 2 ? 0x38333a : 0x443f42
+        g.box(x, h / 2, z, 2 * r, h, 2 * r, facade)
+        g.box(x, h, z, 2 * r + 0.4, 0.42, 2 * r + 0.4, 0x514b49)
+        const spire = n % 4 === 0
+        if (spire) {
+          g.taper(x, h, z, 3.8, r * 0.87, r * 0.84, facade, 8)
+          g.taper(x, h + 3.8, z, 0.35, r, r, 0x625754, 8)
+          g.taper(x, h + 4.15, z, 6 + n * 0.36, r, 0.08, 0x25232b, 8)
+          g.taper(x, h + 10 + n * 0.36, z, 1.9, 0.13, 0.025, iron, 6)
+        } else {
+          const e = r + 0.23,
+            top = h + 2.6 + n * 0.18
+          for (const slope of [-1, 1]) {
+            g.face(0x292831, [
+              [x - e, h + 0.21, z + slope * e],
+              [x + e, h + 0.21, z + slope * e],
+              [x + r * 0.62, top, z],
+              [x - r * 0.62, top, z],
+            ])
+            g.face(0x343038, [
+              [x + slope * e, h + 0.21, z - e],
+              [x + slope * e, h + 0.21, z + e],
+              [x + slope * r * 0.62, top, z],
+            ])
+          }
+          g.box(x + 1.6, h + 1.6, z + 0.7, 0.64, 3.7, 0.76, facade)
+        }
+        for (const offset of [-1.4, 0, 1.4]) {
+          const a = across ? x - side * (r + 0.04) : x + offset
+          const b = across ? z + offset : z - side * (r + 0.04)
+          g.box(
+            a,
+            h - 1.6,
+            b,
+            across ? 0.13 : 0.49,
+            1.65,
+            across ? 0.49 : 0.13,
+            offset === 0 && n % 3 === 0 ? 0xffac54 : soot,
+          )
+        }
+      }
+    }
   // Crenellated curtain wall with buttresses and recessed iron grilles.
   for (const side of [-1, 1])
     for (const across of [true, false]) {
@@ -382,13 +456,13 @@ export function buildCity(scene: Scene, paint: ShaderMaterial) {
           g = sector(x, z)
         const part = (a: number, y: number, d: number, w: number, h: number, t: number, c: number) =>
           across ? g.box(x - side * d, y, z + a, t, h, w, c) : g.box(x + a, y, z - side * d, w, h, t, c)
-        part(0, 2.8, 0, 8, 5.6, 2, rock[1])
-        for (const y of [0.5, 4.9, 5.55]) part(0, y, 0, 8, 0.28, 2.23, trim)
-        for (let j = 0; j < 6; j++) part(-3.33 + j * 1.333, 6, 0, 0.81, 0.94, 1.6, stone(j))
-        part(0, 2.65, 0.96, 0.8, 5.3, 0.54, rock[3])
+        part(0, 3.5, 0, 8, 7, 2, rock[1])
+        for (const y of [0.5, 6.25, 6.95]) part(0, y, 0, 8, 0.28, 2.23, trim)
+        for (let j = 0; j < 6; j++) part(-3.33 + j * 1.333, 7.4, 0, 0.81, 0.94, 1.6, stone(j))
+        part(0, 3.35, 0.96, 0.8, 6.7, 0.54, rock[3])
         for (const s of [-1, 1]) {
-          part(s * 2.35, 3.55, 1, 0.42, 1.45, 0.08, soot)
-          part(s * 2.35, 4.32, 1, 0.75, 0.19, 0.27, trim)
+          part(s * 2.35, 4.55, 1, 0.42, 2.15, 0.08, soot)
+          part(s * 2.35, 5.68, 1, 0.75, 0.19, 0.27, trim)
         }
         if ((u + end) % 16 === 4) {
           const a = across ? x - side * 1.55 : x,
@@ -399,8 +473,9 @@ export function buildCity(scene: Scene, paint: ShaderMaterial) {
         }
       }
     }
-  for (const x of [-44, 44])
-    for (const z of [-24, 24]) tower(sector(x, z), x + Math.sign(x) * 2, z + Math.sign(z) * 2, 2.8, 9)
+  for (const x of [-HALF_X, HALF_X])
+    for (const z of [-HALF_Z, HALF_Z])
+      tower(sector(x, z), x + Math.sign(x) * 2, z + Math.sign(z) * 2, 3.3, 12)
   for (const [key, g] of chunks) g.finish(scene, paint, 'Aschenstadt ' + key).freezeWorldMatrix()
   return halos.finish(scene)
 }

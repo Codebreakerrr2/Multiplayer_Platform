@@ -548,7 +548,8 @@ export class CrewMotion {
       mesh.position.x -= this.offset.x
       mesh.position.z = -this.offset.z
       const descent = death.source === 'collapse' && p.height > 1 ? clamp((age / 0.77) ** 2) : drop[1]
-      mesh.position.y = mix(pelvis * mesh.scaling.y + p.height, 0.272, descent) + flight - this.offset.y
+      mesh.position.y =
+        mix(pelvis * mesh.scaling.y + p.height, 0.272 * mesh.scaling.z, descent) + flight - this.offset.y
     }
 
     if (this.head) {

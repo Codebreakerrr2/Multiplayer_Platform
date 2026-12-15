@@ -1,9 +1,9 @@
 // Aschenstadt · fortress cemetery, western gate and eastern burial ground.
-export const HALF_X = 44
-export const HALF_Z = 24
+export const HALF_X = 48
+export const HALF_Z = 28
 export const BODY = 0.4
 export const WALKWAY = { left: -10, right: 9, ramp: 4.5, near: -11, far: -7.5, height: 1.35 }
-export const HALL = { west: -7, east: 6, front: 3, rear: 13, height: 5.6 }
+export const HALL = { west: -7, east: 6, front: 3, rear: 13, height: 6.8 }
 export type Shell =
   | 'cage'
   | 'tower'
@@ -33,7 +33,7 @@ const h = HALL
 export const BLOCKS: Obstacle[] = [
   // An open, broken wall facing the plaza. Two entrances and two side exits.
   block('hall', h.west, -5, h.front, 3.55, h.height),
-  block('hall', -1, 2.1, h.front, 3.55, 4.7),
+  block('hall', -1, 2.1, h.front, 3.55, 5.85),
   block('hall', 5, h.east, h.front, 3.55, h.height),
   block('hall', h.west, -6.45, 3.55, 6.6, h.height),
   block('hall', h.west, -6.45, 10.6, h.rear, h.height),
@@ -46,8 +46,8 @@ export const BLOCKS: Obstacle[] = [
   block('pit', -11.6, -8.4, -6.55, -0.95, 0.62),
   block('pit', -12.3, -7.7, -6.05, -1.45, 0.62),
   block('tree', -12, -9, 3.8, 6.8, 8),
-  block('tower', -23.9, -18.1, -13, -7, 8),
-  block('tower', -23.9, -18.1, 1.2, 7, 8),
+  block('tower', -23.9, -18.1, -13, -7, 10.4),
+  block('tower', -23.9, -18.1, 1.2, 7, 10.4),
   block('cart', -17, -14, -0.2, 1.5, 2.1),
   block('cage', -16, -14, 9, 11, 2.8),
   block('tomb', 10, 14, 2.1, 5, 2),
@@ -55,7 +55,7 @@ export const BLOCKS: Obstacle[] = [
   block('tomb', -10, -7, -19, -16, 1.5),
   block('cage', 3, 5, -20, -18, 2.9),
   block('tomb', -15, -11, 18, 20, 1.7),
-  block('tower', -3, 3, 18, 24, 7),
+  block('tower', -3, 3, 18, 24, 9.5),
   block('tomb', 11, 14, 17, 19, 1.6),
   // Outer yard and raised western battery.
   block('ruin', -36, -29, -14, -12, 3),
@@ -78,7 +78,7 @@ export const BLOCKS: Obstacle[] = [
 ]
 export const TERRACES = [
   WALKWAY,
-  { left: -17, right: 16, ramp: 6, near: -24, far: -20.6, height: 2.8 },
+  { left: -17, right: 16, ramp: 6, near: -HALF_Z, far: -HALF_Z + 3.4, height: 2.8 },
   { left: -35.5, right: -30.5, ramp: 6, near: -2, far: 3, height: 2.9 },
   { left: 24, right: 31, ramp: 5, near: 11, far: 15, height: 1.55 },
 ]

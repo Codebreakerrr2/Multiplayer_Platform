@@ -1,3 +1,4 @@
+import { HERO_SCALE } from '../shared/camera'
 import { Bone } from '@babylonjs/core/Bones/bone'
 import { Skeleton } from '@babylonjs/core/Bones/skeleton'
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
@@ -1433,6 +1434,7 @@ export function createHero(scene: Scene, partner: boolean) {
   const root = new TransformNode('Hafenwacht', scene)
   const model = new Mesh('Flutläuferin', scene)
   model.parent = root
+  root.scaling.setAll(HERO_SCALE)
   outfit(partner).applyToMesh(model)
   model.isPickable = false
   const material = cel(scene)
@@ -1555,7 +1557,7 @@ export function createHero(scene: Scene, partner: boolean) {
         (windup * 0.36 + impact * 0.77) * (technique && action !== 'cut' ? 0.54 : 1) + dash * 0.42
       const breath = Math.sin(time * 2.7 + (partner ? 1.2 : 0))
       const altitude = motion?.height ?? 0
-      shadow.position.y = -altitude
+      shadow.position.y = -altitude / HERO_SCALE
       shadow.visibility = 1 / (1 + altitude * 0.95)
       shadow.scaling.setAll(1 + 0.15 * altitude)
       gait.pose(b, root, dt, speed, motion, dash, dead, windup, impact, action === 'hurt' ? age : -1)

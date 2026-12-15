@@ -1,3 +1,4 @@
+import { EYE_HEIGHT } from '../shared/camera'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { armLength, Boom, visibility } from '../client/camera'
@@ -30,7 +31,7 @@ test('camera retracts at every face, eases out and preserves mouse pitch', () =>
     const p = { x: b.x, z: b.z - b.hz - 0.41 }
     assert.ok(armLength(p, Math.PI, 0.2, 5) < 0.1)
     const view = boom.pose(p, Math.PI, 0.2, false, 0.016, 0)
-    assert.ok(view.y < 2 && view.pitch === 0.2 && clear(p, view, 0.32))
+    assert.ok(view.y < EYE_HEIGHT + 0.02 && view.pitch === 0.2 && clear(p, view, 0.32))
     assert.ok(distance(p, boom.pose(p, 0, 0.2, false, 0.016, 1)) < 2)
   }
   const open = boom.pose({ x: 0, z: -7 }, Math.PI / 2, 0.2, false, 1, 1)
@@ -52,7 +53,7 @@ test('wall, floor and sprint change distance without moving the reticle off the 
       const hero = atRest(0, 2.59 - i / 10)
       const pose = boom.pose(hero, Math.PI, pitch, i % 2 === 0, 0.016, i / 60)
       assert.equal(pose.pitch, pitch)
-      assert.ok(Math.abs(pose.y - distance(hero, pose) * Math.tan(pitch) - hero.y - 1.92) < 1e-6)
+      assert.ok(Math.abs(pose.y - distance(hero, pose) * Math.tan(pitch) - hero.y - EYE_HEIGHT) < 1e-6)
       assert.ok(pose.y >= 0.269)
     }
   }

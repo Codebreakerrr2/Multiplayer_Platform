@@ -85,8 +85,8 @@ test('The ankle stays over the ramp while the root rises between snapshots', () 
     step(f / 2, 60)
     const ankle = bones[10].getAbsolutePosition(mesh)
     const height = ankle.y - groundAt(ankle.x, ankle.z)
-    assert.ok(height > 0.099)
-    if (height < 0.101) planted++
+    assert.ok(height > 0.1 * mesh.scaling.y - 0.001)
+    if (height < 0.1 * mesh.scaling.y + 0.001) planted++
   }
   assert.ok(planted > 25)
   engine.dispose()
@@ -146,7 +146,7 @@ test('Server removal leaves a full-size, falling visual body only for the clip d
   const body = scene.meshes.find((m) => m.name === 'driver' && m.isEnabled())!
   actors.hit({ ...hit, kill: true })
   for (let i = 0; i < 20; i++) actors.update(i / HZ, 1 / HZ, gone, gone, 0, c, c)
-  assert.equal(body.scaling.y, 1)
+  assert.equal(body.scaling.y, builds.driver.scale[1])
   assert.ok(Math.abs(body.rotationQuaternion!.x) > 0.6)
   assert.deepEqual(a.enemies[0], enemy)
   for (let i = 20; i < fallTime * HZ + 2; i++) actors.update(i / HZ, 1 / HZ, gone, gone, 0, c, c)

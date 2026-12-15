@@ -21,7 +21,7 @@ Im vorhandenen Checkout genügen auf diesem Branch die letzten beiden Befehle. �
 
 ## Der erste Versuch
 
-Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustaste** zusammen. Klicke **dreimal links**. Der dritte Schnitt schleudert die Gegner zurück. Sobald ein Läufer ausholt, halte eine Richtung und drücke **C**. Richte die Kamera auf die nächste Gruppe und drücke **E** für den Dimensionsschnitt. Du kannst dabei weiterlaufen.
+Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustaste** zusammen. Klicke **dreimal links**. Der erste Treffer lässt Gegner zusammenzucken, der zweite bringt sie aus dem Gleichgewicht. Ein [tödlicher Katana-Treffer](docs/katana-v1.md) trennt den Oberkörper diagonal ab. Sobald ein Läufer ausholt, halte eine Richtung und drücke **C**. Richte die Kamera auf die nächste Gruppe und drücke **E** für den Dimensionsschnitt. Du kannst dabei weiterlaufen.
 
 | Eingabe | Aktion | Energie | Wieder bereit nach |
 | --- | --- | ---: | ---: |
@@ -77,7 +77,7 @@ Die Domain muss auf den Host zeigen. Für Caddy müssen die öffentlichen Ports 
 ## Technik und aktueller Stand
 
 - Der Colyseus-Server simuliert mit 30 Schritten und verschickt 15 Zustände pro Sekunde. Er entscheidet über Bewegung, Treffer, Gegner, Leben, Energie, Abklingzeiten und Runde. Der Client sagt auch Sprung und Dash voraus, gleicht offene Eingaben ab und interpoliert fremde Figuren. Kamera, Skelett, Partikel, Licht und räumliches Audio laufen lokal in Babylon.js.
-- [Leveldaten](shared/level.ts) und [Bewegung](shared/game.ts) verbinden Gelände, Kollisionen und Navigation. Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße. Figuren, Katana, Halle und Wrack sind eigene 3D-Modelle. Die 48 lokalen Tondateien verwenden [externe CC0-Quellen](ASSET_CREDITS.md).
+- [Leveldaten](shared/level.ts) und [Bewegung](shared/game.ts) verbinden Gelände, Kollisionen und Navigation. Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße. Figuren, Katana, Halle und Wrack sind eigene 3D-Modelle. Die 50 lokalen Tondateien verwenden [externe CC0-Quellen](ASSET_CREDITS.md).
 - [Der Testbericht der vorherigen Fassung](docs/testbericht.md) dokumentiert 33 Tests, eine aufgezeichnete Spielsequenz, zwei SDK-Clients, Koop in zwei Chromium-Prozessen, eine vollständige Solo-Runde und Messwerte. Für den nächsten Spieltest bleiben insbesondere Hardware mit dedizierter GPU, zwei unabhängige Internetanschlüsse und die Beurteilung von Eingabegefühl und Klang durch Menschen offen.
 - Das Spiel umfasst einen befestigten Friedhof mit zwei Außenhöfen, zwei Gegnertypen und bis zu 16 Gegner allein oder 22 zu zweit. Die Kollisionen folgen vereinfachten Grundrissen. Es gibt keinen Doppelsprung, kein Luftkampfsystem, keine Wiederbelebung und keine rückwirkende Trefferberechnung. Räume leben im Arbeitsspeicher. Alte Clients müssen nach dem Serverwechsel neu laden.
 

@@ -83,6 +83,8 @@ Jede Zeile ordnet eine lokale Mischung in [public/audio](public/audio) ihren Que
 | `slash1.mp3` | Schwung `swish-9.wav`<br>Klinge `sword.4.ogg`<br>Foley `sfx100v2_air_03.ogg` |
 | `slash2.mp3` | Schwung `swish-11.wav`, `swish-4.wav`<br>Klinge `sword.3.ogg`<br>Luft `qubodup-megaswosh1.wav` |
 | `slash3.mp3` | Schwung `swish-7.wav`, `swish-10.wav`<br>Luft `qubodup-megaswosh2.wav`<br>Klinge `sword.8.ogg`<br>Ausrüstung `sword-knife-clash-04.wav` |
+| `sever.mp3` | Ausrüstung `knife-unsheathe-02.wav` und `sword-knife-clash-08.wav`, gemischt mit `bladeHit-2.mp3` aus der nächsten Gruppe. |
+| `bodyDrop.mp3` | Ausrüstung `boots-leather-jump-03.wav`, `boots-leather-step-04.wav` und `belt-buckle-03.wav`. |
 | `bladeHit-1.mp3` | Foley `sfx100v2_hit_01.ogg`<br>Klinge `sword.6.ogg`<br>Zombie `zombie-5.wav` |
 | `bladeHit-2.mp3` | Foley `sfx100v2_hit_02.ogg`<br>Klinge `sword.8.ogg`<br>Zombie `zombie-24.wav` |
 | `clang.mp3` | Ausrüstung `sword-knife-clash-02.wav`<br>Metall `dull_metal_collision_08_44k_32bit_stereo.wav`<br>Stein `foley.stone.impact.heavy.wav` |

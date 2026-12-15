@@ -37,7 +37,10 @@ const duration = {
 }
 type Burst = keyof typeof duration
 type Contact = Point & { y?: number }
-type Cue = { kind: Burst } | { kind: 'windup'; action: Power | Slash; follow: Contact }
+type Cue =
+  | { kind: 'edge'; tip: Vector3; step: number }
+  | { kind: Burst }
+  | { kind: 'windup'; action: Power | Slash; follow: Contact }
 type Pulse = Point &
   Cue & {
     y: number
@@ -336,6 +339,9 @@ export function createEffects(scene: Scene) {
   }
 
   return {
+    edge(tip: Vector3, hit: Point & { y: number; yaw: number }, step: number) {
+      enqueue({ kind: 'edge', tip, step }, { ...hit, y: hit.y + 1.09 }, 0, 0, 0.105)
+    },
     burst(kind: Burst, point: Contact, yaw: number, range: number) {
       enqueue({ kind }, point, yaw, range, duration[kind])
     },
@@ -370,6 +376,20 @@ export function createEffects(scene: Scene) {
         // Preparation moves with the avatar. Released effects keep the impact origin.
         lines.origin(p.kind === 'windup' ? p.follow : p, p.yaw)
         switch (p.kind) {
+          case 'edge': {
+            // Carry the existing light trail from the posed tip to the first
+            // confirmed contact, including targets at the edge of the arc.
+            const dx = p.tip.x - p.x,
+              dy = p.tip.y - p.y,
+              dz = p.tip.z - p.z
+            const color = p.step === 3 ? orange : cyan
+            const w = (1 - u) ** 2 * 0.15
+            lines.point(dx, dy, dz, 0, color)
+            lines.point(dx * 0.67, dy * 0.67 + 0.035, dz * 0.67, w * 0.68, color)
+            lines.point(0, 0, 0, w, color)
+            lines.point(-dx * 0.18, -dy * 0.18, -dz * 0.18, 0, color)
+            break
+          }
           case 'windup': {
             const action = p.action
             if (action === 'slash1' || action === 'slash2' || action === 'slash3' || action === 'cut') {

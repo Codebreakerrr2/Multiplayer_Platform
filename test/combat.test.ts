@@ -36,7 +36,7 @@ function duel() {
 }
 
 test('Drei schnelle Klicks erzeugen drei getrennte Trefferfenster mit je einem Treffer pro Ziel', () => {
-  const { s, tick, events, targets } = duel()
+  const { s, tick, events, targets, p } = duel()
   const windows: number[] = []
   for (let n = 0; n < 36; n++) {
     const reply = tick({ melee: n < 3 })
@@ -47,6 +47,14 @@ test('Drei schnelle Klicks erzeugen drei getrennte Trefferfenster mit je einem T
         hits.map((e) => e.enemy),
         targets.map((e) => e.id),
       )
+      assert.ok(
+        hits.every(
+          (e) =>
+            e.blade?.step === windows.length &&
+            e.blade.reaction === ['light', 'heavy', 'diagonal'][windows.length - 1],
+        ),
+      )
+      assert.ok(hits.every((e) => Math.sign(Math.sin(e.yaw - p.yaw)) === (windows.length === 2 ? 1 : -1)))
       assert.ok(hits.every((e) => e.source === 'katana' && e.kill === (n === 27)))
     } else assert.ok(!reply.some((e) => e.type === 'hit'))
   }
@@ -122,4 +130,20 @@ test('Raumriss trifft nach dem Aufladen und lässt Bewegung vor und nach dem Kon
   const contact = p.x
   tick({ forward: 1 })
   assert.ok(p.x < contact)
+})
+
+test('A lethal first contact and a surviving first contact can share one swing', () => {
+  const { tick, targets } = duel()
+  targets[0].hp = 1
+  tick({ melee: true })
+  for (let i = 1; i < SLASHES[1].windup; i++) tick()
+  const hits = tick().filter((e) => e.type === 'hit')
+  assert.deepEqual(
+    hits.map((e) => e.blade?.reaction),
+    ['diagonal', 'light'],
+  )
+  assert.deepEqual(
+    hits.map((e) => e.kill),
+    [true, false],
+  )
 })

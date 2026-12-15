@@ -125,6 +125,7 @@ export type GameEvent = Position &
         enemy: number
         source: DamageSource
         kill: boolean
+        blade?: { step: Strike; reaction: 'light' | 'heavy' | 'diagonal' }
         damage: number
         yaw: number
       }

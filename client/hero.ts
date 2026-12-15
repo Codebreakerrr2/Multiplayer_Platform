@@ -1327,6 +1327,12 @@ export function createHero(scene: Scene, partner: boolean) {
 
   return {
     root,
+    bladeTip() {
+      model.computeWorldMatrix(true)
+      skeleton.computeAbsoluteMatrices(true)
+      // Last bevel vertex relative to the right wrist's bind pivot.
+      return b[8].getAbsolutePositionFromLocal(new Vector3(-0.026, 0, 1.299), model)
+    },
     get ninja() {
       return gait.ninja
     },

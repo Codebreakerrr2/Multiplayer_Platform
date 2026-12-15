@@ -11,6 +11,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { CrewMotion, fallTime, type CrewHit } from './crewMotion'
+import { fallingPiece, type Landing } from './katanaFall'
 import type { Enemy } from '../shared/game'
 
 type Role = 'driver' | 'runner'
@@ -66,7 +67,7 @@ const ink = 0x141219,
   charcoal = 0x28262c,
   salt = 0xbfb099
 
-function tailor({ job, coat, trim, lining, skin }: Outfit) {
+function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 = 0) {
   const positions: number[] = [],
     indices: number[] = [],
     colors: number[] = []
@@ -91,6 +92,11 @@ function tailor({ job, coat, trim, lining, skin }: Outfit) {
     tilt = 0,
     fray = 0,
   ) {
+    // Two reusable patterns, built once per outfit. Arms stay attached to
+    // the shoulders. The coat, straps and packs share one sloping seam.
+    if (part && joint && (joint < 6 ? 1 : -1) !== part) return
+    const base = positions.length / 3
+    const firstIndex = indices.length
     for (let row = 0; row < sections.length; row++) {
       const [y, rx, rz, dz = 0, side = 0] = sections[row]
       const start = positions.length / 3
@@ -113,6 +119,56 @@ function tailor({ job, coat, trim, lining, skin }: Outfit) {
           next = start + ((j + 1) % sides)
         if (rx) indices.push(i - sides, i, next)
         if (sections[row - 1][1]) indices.push(i - sides, next, next - sides)
+      }
+    }
+    if (!part || joint) return
+    const end = positions.length / 3
+    const height = (i: number) => positions[3 * i + 1] - 1.14 + 0.39 * positions[3 * i]
+    // Small fittings that don't span the seam belong to one panel.
+    let crossed = true,
+      centre = 0
+    for (let i = base; i < end; i++) {
+      centre += height(i)
+      if (i < base + sides && (height(i) > 0 || height(i + end - base - sides) < 0)) crossed = false
+    }
+    if (!crossed) {
+      if (centre * part < 0) {
+        positions.length = base * 3
+        colors.length = bones.length = weights.length = base * 4
+        indices.length = firstIndex
+      }
+      return
+    }
+    // Interpolate each column on the fixed seam. Duplicate its rim for
+    // a hard normal and a dark lining with a narrow russet border.
+    const rim: number[][] = []
+    const middle = [0, 0, 0]
+    for (let j = 0; j < sides; j++) {
+      let high = base + j + sides
+      while (high < end - sides && height(high) < 0) high += sides
+      const low = high - sides
+      const t = -height(low) / (height(high) - height(low))
+      const q = [0, 1, 2].map((k) => positions[3 * low + k] * (1 - t) + positions[3 * high + k] * t)
+      rim.push(q)
+      for (let k = 0; k < 3; k++) middle[k] += q[k] / sides
+      for (let i = base + j; i < end; i += sides) {
+        if (height(i) * part >= 0) continue
+        for (let k = 0; k < 3; k++) positions[3 * i + k] = q[k]
+      }
+    }
+    for (const scale of [1, 0.87, 0]) {
+      const row = positions.length / 3
+      for (let j = 0; j < sides; j++) {
+        const i = row + j,
+          next = row + ((j + 1) % sides)
+        for (let k = 0; k < 3; k++) positions.push(middle[k] + (rim[j][k] - middle[k]) * scale)
+        colors.push(...(scale === 1 ? [0.83, 0.31, 0.16, 1] : [0.24, 0.068, 0.081, 1]))
+        bones.push(0, 0, 0, 0)
+        weights.push(1, 0, 0, 0)
+        if (scale === 1) continue
+        const face = [i - sides, i, next - sides]
+        if (scale) face.push(i, next, next - sides)
+        indices.push(...(part === 1 ? face.reverse() : face))
       }
     }
   }
@@ -1074,7 +1130,21 @@ function wardrobe(scene: Scene) {
   const shade = new StandardMaterial('crew-shade', scene)
   shade.disableLighting = true
   shadow.material = shade
-  return { paint, patterns, shadow }
+  const panels = new Map<Outfit, Mesh[]>()
+  function pieces(style: Outfit) {
+    let pair = panels.get(style)
+    if (!pair) {
+      pair = ([-1, 1] as const).map((part) => {
+        const panel = new Mesh(style.job + '-panel', scene)
+        tailor(style, part).applyToMesh(panel)
+        panel.setEnabled(false)
+        return panel
+      })
+      panels.set(style, pair)
+    }
+    return pair
+  }
+  return { paint, patterns, shadow, pieces }
 }
 
 // Templates share vertex data. Only the pose and short hit response belong
@@ -1108,12 +1178,35 @@ export function createActor(scene: Scene, type: Role, id = 1) {
 
   if (!driver) mesh.scaling.set(0.83, 0.94, 0.88)
   const motion = new CrewMotion(id)
-  let flash = 0, hover = 0
+  let flash = 0,
+    hover = 0
   mesh.onBeforeDrawObservable.add(() => {
     mesh.subMeshes[0].effect?.setFloat3('reaction', flash / 0.09, hover, mesh.visibility)
   })
   return {
     root,
+    split(hit: CrewHit, land: Landing) {
+      mesh.setEnabled(false)
+      shadow.setEnabled(false)
+      skeleton.prepare(true)
+      const pieces = asset.pieces(style).map((panel, index) => {
+        const upper = index === 1
+        const piece = panel.clone(upper ? 'katana-upper' : 'katana-lower', root)
+        piece.setEnabled(true)
+        piece.isPickable = false
+        piece.skeleton = skeleton
+        piece.material = mesh.material
+        piece.scaling.copyFrom(mesh.scaling)
+        piece.position.copyFrom(mesh.position)
+        const shade = asset.shadow.clone('katana-shadow', root)
+        shade.setEnabled(true)
+        shade.isPickable = false
+        return fallingPiece(piece, shade, hit, upper, land)
+      })
+      return (age: number, opacity: number) => {
+        for (const update of pieces) update(age, opacity)
+      }
+    },
     react(hit: CrewHit) {
       motion.hit(hit)
     },

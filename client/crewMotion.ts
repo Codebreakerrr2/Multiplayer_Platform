@@ -1,7 +1,7 @@
 import type { Bone } from '@babylonjs/core/Bones/bone'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
-import { HZ, SLASHES, groundAt, type Enemy, type GameEvent } from '../shared/game'
+import { HZ, groundAt, type Enemy, type GameEvent } from '../shared/game'
 
 export type CrewHit = Extract<GameEvent, { type: 'hit' }>
 export const fallTime = 0.88
@@ -262,11 +262,7 @@ const fall = [
 ]
 
 export function thrown(hit: CrewHit) {
-  return (
-    hit.source === 'push' ||
-    hit.source === 'collapse' ||
-    (hit.source === 'katana' && hit.damage === SLASHES[3].damage)
-  )
+  return hit.source === 'push' || hit.source === 'collapse'
 }
 
 export class CrewMotion {
@@ -286,6 +282,7 @@ export class CrewMotion {
   private impulseAngle = 0
   private power = 0
   private twist = 0
+  private heavy = false
   private pose = new Float32Array(12)
   private clip = new Float32Array(12)
   private impact = new Float32Array(5)
@@ -304,7 +301,8 @@ export class CrewMotion {
     this.reaction = 0
     this.impulseAngle = e.yaw + (e.source === 'wall' ? Math.PI : 0)
     this.power = thrown(e) ? 1.46 : e.source === 'pull' ? 0.73 : 1
-    this.twist = e.source === 'katana' && e.damage === SLASHES[2].damage ? -1 : 1
+    this.heavy = e.source === 'katana' && e.blade?.reaction === 'heavy'
+    this.twist = e.blade?.step === 2 ? -1 : 1
     this.windup = this.recovery = undefined
   }
 
@@ -409,6 +407,18 @@ export class CrewMotion {
     pose[7] += 0.39 * follow * this.twist
     pose[9] -= 0.39 * follow * this.twist
     pose[11] += impact[4] * this.power + 0.42 * launch
+
+    if (this.heavy) {
+      // The shoulders turn first. Weight follows onto the catching leg.
+      const catchStep = ease(this.reaction / 0.16) * (1 - ease((this.reaction - 0.18) / 0.27))
+      pose[1] += side * 0.17 * catchStep
+      pose[2] += 0.105 * catchStep
+      pose[3] += 0.27 * catchStep
+      pose[4] -= side * 0.26 * catchStep
+      pose[5] += this.twist * (0.54 * recoil + 0.31 * catchStep)
+      pose[6] -= 0.26 * follow
+      pose[11] += 0.24 * catchStep
+    }
 
     const drop = this.drop
     sample(fall, age, drop)

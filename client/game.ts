@@ -45,6 +45,7 @@ export function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeo
     pivot = 0
   return {
     root,
+    bladeTip: model.bladeTip,
     get ninja() {
       return model.ninja
     },
@@ -60,6 +61,11 @@ export function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeo
       action = move
       facing = yaw
       age = 0
+    },
+    contact(step: Strike, yaw: number) {
+      action = `slash${step}`
+      facing = yaw
+      age = SLASHES[step].windup / HZ
     },
     align(move: typeof action, yaw: number) {
       // Preserve the local anticipation, align its contact to the server.
@@ -160,7 +166,7 @@ export async function makeGame(send: (input: Input) => void) {
   const effects = createEffects(scene)
   const local = avatar(scene, false, effects),
     other = avatar(scene, true, effects)
-  const enemies = crowd(scene)
+  const enemies = crowd(scene, (p) => sound('bodyDrop', p))
   const controls = new Controls(canvas)
   const label = el('partnerTag'),
     notice = el('notice'),
@@ -181,6 +187,8 @@ export async function makeGame(send: (input: Input) => void) {
     lastImpact = 0,
     kick = 0
   let anticipation = 0
+  let lastSever = -Infinity
+  const contacts = new Map<string, Extract<GameEvent, { type: 'hit' }>>()
   const bladeAudio = new Map<string, { due: number; step: Strike; where?: Point }>()
   let lastInput = 0,
     timer = 0
@@ -211,6 +219,7 @@ export async function makeGame(send: (input: Input) => void) {
     controls.release()
     ambience(false)
     effects.reset()
+    contacts.clear()
     bladeAudio.clear()
     anticipation = 0
     local.reset()
@@ -297,6 +306,7 @@ export async function makeGame(send: (input: Input) => void) {
         break
       }
       case 'slash': {
+        actor.contact(e.step, e.yaw)
         const name = `slash${e.step}` as const
         if (bladeAudio.delete(e.player)) sound(name, where)
         effects.burst(name, e, e.yaw, e.range)
@@ -345,12 +355,24 @@ export async function makeGame(send: (input: Input) => void) {
         break
       case 'hit': {
         enemies.hit(e)
+        if (e.source === 'katana' && e.blade) {
+          const prior = contacts.get(e.player)
+          if (
+            !prior ||
+            (e.kill && !prior.kill) ||
+            (prior.kill === e.kill && distance(actor.root.position, e) < distance(actor.root.position, prior))
+          )
+            contacts.set(e.player, e)
+        }
         const kind = e.source === 'wall' ? 'wall' : e.kill ? 'kill' : 'hit'
         const height = state.enemies.find((enemy) => enemy.id === e.enemy)?.height ?? 0
         effects.burst(kind, { ...e, y: e.y + 1 + height }, e.yaw, 1)
-        if (now - lastImpact > 42) {
+        if (e.source === 'katana' && e.kill) {
+          if (now - lastSever > 42) sound('sever', e)
+          lastSever = lastImpact = now
+        } else if (now - lastImpact > 42) {
           if (e.source === 'katana') sound('bladeHit', e)
-          if (!(e.source === 'katana' && !e.kill)) sound(kind, e)
+          else sound(kind, e)
           lastImpact = now
         }
         if (!self) break
@@ -482,6 +504,11 @@ export async function makeGame(send: (input: Input) => void) {
     listener(eye, yaw)
     warning(eye, yaw, t)
     enemies.update(t, dt, a, b, alpha, eye, view)
+    for (const [id, hit] of contacts) {
+      const tip = (id === me.id ? local : other).bladeTip()
+      effects.edge(tip, hit, hit.blade!.step)
+    }
+    contacts.clear()
     effects.update(t, dt, a.cores)
     environment(t)
     const message =

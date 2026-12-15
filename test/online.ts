@@ -212,6 +212,8 @@ async function checkDuo() {
     if (event.type === 'hit') {
       const targets = hits.at(-1)
       assert.equal(event.player, owner)
+      assert.equal(event.blade?.step, hits.length)
+      assert.equal(event.blade?.reaction, event.kill ? 'diagonal' : hits.length === 1 ? 'light' : 'heavy')
       assert.equal(phases.at(-1), 'slash' + hits.length)
       assert.ok(targets && event.damage > 0 && !targets.has(event.enemy))
       targets.add(event.enemy)

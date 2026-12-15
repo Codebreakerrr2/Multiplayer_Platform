@@ -2,14 +2,16 @@ import type { Scene } from '@babylonjs/core/scene'
 import { distance, groundAt, stride, type Enemy, type Snapshot, type Point } from '../shared/game'
 import { createActor } from './actors'
 import { fallTime, thrown, type CrewHit } from './crewMotion'
+import { sliceTime, type Landing } from './katanaFall'
 import { blend } from './timeline'
 import { visibility } from './camera'
 
-type Body = ReturnType<typeof createActor> & { death?: CrewHit; age: number; pose: Enemy }
+type Actor = ReturnType<typeof createActor>
+type Body = Actor & { pieces?: ReturnType<Actor['split']>; death?: CrewHit; age: number; pose: Enemy }
 
 // The server removes a dead enemy immediately. Finish its last gesture on the
 // delayed render timeline, without letting that body participate in gameplay.
-export function crowd(scene: Scene) {
+export function crowd(scene: Scene, land: Landing = () => {}) {
   const bodies = new Map<number, Body>()
   const impacts = new Map<number, { hit: CrewHit; remaining: number }>()
   function react(body: Body, hit: CrewHit) {
@@ -45,14 +47,29 @@ export function crowd(scene: Scene) {
             impacts.delete(enemy.id)
           }
         }
+        if (actor.pieces) continue
         actor.pose = pose
         actor.root.position.set(pose.x, pose.y, pose.z)
         actor.root.rotation.y = pose.yaw
         const longJump =
-          enemy.kind === 'runner' && enemy.attacking && a.players.every((p) => !p.hp || distance(enemy, p) > 2.1)
+          enemy.kind === 'runner' &&
+          enemy.attacking &&
+          a.players.every((p) => !p.hp || distance(enemy, p) > 2.1)
         actor.update(pose, tick, dt, visibility(pose, hero, camera), longJump)
       }
       for (const [id, body] of bodies) {
+        // Start on the slash event, even while interpolation still shows
+        // a living actor. The first update has now supplied a valid pose.
+        if (body.death?.source === 'katana' && body.death.blade?.reaction === 'diagonal') {
+          body.pieces ??= body.split(body.death, land)
+          body.pieces(body.age, visibility(body.pose, hero, camera))
+          body.age += dt
+          if (body.age >= sliceTime) {
+            body.dispose()
+            bodies.delete(id)
+          }
+          continue
+        }
         if (a.enemies.some((e) => e.id === id)) continue
         const hit = body.death
         if (!hit || body.age >= fallTime) {

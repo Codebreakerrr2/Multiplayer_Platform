@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Scene } from '@babylonjs/core/scene'
 import { Simulation } from '../server/simulation'
 import { createActor } from '../client/actors'
@@ -187,7 +188,7 @@ test('Two renderers follow three real Katana hits from a two-player simulation a
     return { engine, actors, mesh, eye, frames }
   })
   const hits = []
-  for (let seq = 1; seq <= 60; seq++) {
+  for (let seq = 1; seq <= 80; seq++) {
     const a = structuredClone(state)
     sim.input('a', {
       seq,
@@ -213,11 +214,88 @@ test('Two renderers follow three real Katana hits from a two-player simulation a
     if (events.length) {
       for (const { mesh } of clients) assert.equal(mesh.material?.name, 'Treibgut')
     }
-    if (seq === 46) for (const { mesh } of clients) assert.ok(Math.abs(mesh.rotationQuaternion!.x) > 0.6)
+    if (seq === 46)
+      for (const { mesh } of clients) {
+        assert.equal(mesh.isEnabled(), false)
+        const parts = mesh
+          .parent!.getChildMeshes()
+          .filter((m) => m.name === 'katana-upper' || m.name === 'katana-lower')
+        assert.equal(parts.length, 2)
+        const centres = parts.map((part, index) =>
+          Vector3.TransformCoordinates(new Vector3(0, index ? 1.39 : 0.56, 0), part.computeWorldMatrix(true)),
+        )
+        assert.ok(Vector3.Distance(centres[0], centres[1]) > 1.5)
+      }
   }
   assert.deepEqual(hits, [26, 28, 49])
   for (const { engine, mesh } of clients) {
     assert.ok(mesh.isDisposed())
     engine.dispose()
   }
+})
+
+test('Six outfits settle at ground level and release both panels, shadows and skeletons across rounds', () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine)
+  const impacts: unknown[] = []
+  const actors = crowd(scene, (p) => impacts.push(p))
+  const empty = new Simulation(true).state
+  const eye = { x: 10, z: -4 }
+  const sizes = () => [
+    scene.meshes.length,
+    scene.skeletons.length,
+    scene.transformNodes.length,
+    scene.materials.length,
+    scene.geometries.length,
+  ]
+  let baseline: number[] = []
+  for (let n = 0; n < 4; n++) {
+    const enemies = Array.from(
+      { length: 6 },
+      (_, i): Enemy => ({ ...enemy, id: i + 1, kind: i < 4 ? 'driver' : 'runner', x: 3, z: -4, yaw: 1.55 }),
+    )
+    if (n === 2) for (const e of enemies) Object.assign(e, { x: -12.25, z: -9.2, y: groundAt(-12.25, -9.2) })
+    const frame = { ...empty, enemies }
+    actors.update(0, 1 / 60, frame, frame, 0, eye, eye)
+    for (const e of enemies)
+      actors.hit({ ...hit, enemy: e.id, kill: true, blade: { reaction: 'diagonal', step: 3 } })
+    for (let i = 0; i < 60; i++) actors.update(0, 1 / 60, empty, empty, 0, eye, eye)
+    const parts = scene.meshes.filter((m) => ['katana-upper', 'katana-lower'].includes(m.name))
+    assert.equal(parts.length, 12)
+    assert.equal(impacts.length, 12 * (n + 1))
+    for (const part of parts) {
+      const world = part.computeWorldMatrix(true)
+      const vertices = part.getPositionData(true)!
+      let low = Infinity
+      for (let j = 0; j < vertices.length; j += 3) {
+        const v = Vector3.TransformCoordinates(Vector3.FromArray(vertices, j), world)
+        low = Math.min(low, v.y - groundAt(v.x, v.z))
+      }
+      assert.ok(Math.abs(low) < 0.001, part.name + ' support ' + low)
+      assert.equal(part.material?.name, 'Treibgut')
+    }
+    if (n % 2) actors.reset()
+    else for (let i = 0; i < 40; i++) actors.update(0, 1 / 60, empty, empty, 0, eye, eye)
+    assert.ok(parts.every((m) => m.isDisposed()))
+    assert.equal(scene.skeletons.length, 0)
+    if (!n) baseline = sizes()
+    else assert.deepEqual(sizes(), baseline)
+  }
+  engine.dispose()
+})
+
+test('Push and pull never create Katana panels', () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine),
+    actors = crowd(scene)
+  const empty = new Simulation(true).state,
+    frame = { ...empty, enemies: [enemy] }
+  for (const source of ['push', 'pull'] as const) {
+    actors.update(0, 1 / 60, frame, frame, 0, enemy, enemy)
+    actors.hit({ ...hit, source, kill: true })
+    actors.update(0, 1 / 60, empty, empty, 0, enemy, enemy)
+    assert.ok(!scene.meshes.some((m) => m.name.startsWith('katana-')))
+    actors.reset()
+  }
+  engine.dispose()
 })

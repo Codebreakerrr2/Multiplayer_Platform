@@ -394,20 +394,27 @@ export class Simulation {
       const d = distance(p, e)
       const ahead = (e.x - p.x) * dx + (e.z - p.z) * dz
       if (d > spec.range || ahead < d * (step === 3 ? -0.12 : 0.12) - 0.4) continue
-      const angle = towards(p, e)
-      this.launch(e, p.id, angle, step === 3 ? 19 : 1.15, step === 3 ? 5.4 : 1.55, step === 3 ? 20 : 8)
-      this.damage(e, p.id, 'katana', spec.damage, angle)
+      // Follow the authored left sweep, rising return and descending finish.
+      const angle = yaw + (step === 2 ? 1.29 : step === 1 ? -1.35 : -0.83)
+      this.launch(e, p.id, angle, step === 1 ? 0.95 : step === 2 ? 1.85 : 3.4, 0, step === 1 ? 7 : 12)
+      this.damage(e, p.id, 'katana', spec.damage, angle, step)
       hits++
     }
     p.energy = Math.min(100, p.energy + Math.min(10, hits * 3))
   }
 
-  private damage(e: Enemy, owner: string, source: DamageSource, damage: number, yaw: number) {
+  private damage(e: Enemy, owner: string, source: DamageSource, damage: number, yaw: number, step?: Strike) {
     if (!e.hp) return
     e.hp = Math.max(0, e.hp - damage)
     if (!e.hp) this.state.kills++
     this.events.push({
       type: 'hit',
+      ...(step && {
+        blade: {
+          step,
+          reaction: !e.hp ? ('diagonal' as const) : step === 1 ? ('light' as const) : ('heavy' as const),
+        },
+      }),
       player: owner,
       enemy: e.id,
       source,

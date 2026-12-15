@@ -1,6 +1,6 @@
 import { actorShadow } from './castShadows'
 import { isViolet } from './art'
-import { lamps } from './terminal'
+import { lamps } from './city'
 import { WALKWAY } from '../shared/level'
 
 // All inputs are hand-painted display colours. Keep a single set of shader
@@ -84,26 +84,6 @@ void main() {
   gl_FragColor=vec4(sky,1.);
 }`
 
-export const seaColor = `
-void main() {
-  vec3 d=normalize(pos-eye);
-  vec2 p=pos.xz;
-  float facing=max(0.,dot(d,normalize(sunDir)));
-  float chop=noise2(p*.61+t*.18);
-  float wave=noise2(p*vec2(1.7,.64)+t*.19)+.4*noise2(p*vec2(3.2,1.3)-t*.41);
-  float foam=smoothstep(.95,1.12,wave);
-  vec3 surface=mix(${tint(0x10161c, 0x121221)},${tint(0x42494b, 0x42405d)},wave*.67);
-  surface*=.72+.35*chop;
-  surface+=sunColor*pow(facing,19.)*smoothstep(.55,1.02,wave)*.85;
-  surface+=skylight*foam*.28;
-  float wake=max(abs(p.x)-extent.x,abs(p.y)-extent.y);
-  surface+=skylight*.29*(1.-smoothstep(.0,1.3,wake))*smoothstep(.66,.75,wave);
-  vec3 mist=fogColor+sunColor*.13*pow(facing,14.);
-  gl_FragColor=vec4(mix(mist,surface,smoothstep(.0,.107,-d.y)),1.);
-}`
-
-// Explicit pools keep magic local. Each vec4 contains X/Z, radius and
-// strength. The same uniforms are shared by the dock and the metalwork.
 const magicLight = `
 uniform vec4 core0, core1, impulse;
 uniform vec3 impulseTint;

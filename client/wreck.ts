@@ -1,4 +1,4 @@
-import type { Scenery } from './world'
+import type { Scenery } from './scenery'
 import { isViolet } from './art'
 
 // Hull coordinates in metres, from bow to stern, up from the waterline and

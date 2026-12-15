@@ -1,11 +1,11 @@
-// Flutbruch. One source of truth for the mesh builder, collision and navigation.
-// X points inland, +Z into the freight hall. Y=0 is the broken terminal apron.
-export const HALF_X = 22
-export const HALF_Z = 16
+// Aschenstadt: x increases from the residential district towards the foundry.
+export const HALF_X = 44
+export const HALF_Z = 24
 export const BODY = 0.4
 export const WALKWAY = { left: -10, right: 9, ramp: 4.5, near: -11, far: -7.5, height: 1.35 }
 export const HALL = { west: -7, east: 6, front: 3, rear: 13, height: 5.6 }
-export type Shell = 'hall' | 'freight' | 'wreck' | 'breach' | 'ruin'
+export type Shell =
+  'boiler' | 'house' | 'works' | 'well' | 'brick' | 'hall' | 'freight' | 'wreck' | 'breach' | 'ruin'
 export interface Obstacle {
   x: number
   z: number
@@ -30,26 +30,80 @@ export const BLOCKS: Obstacle[] = [
   block('hall', 5.45, h.east, 9.5, h.rear, h.height),
   block('hall', -6.45, 5.45, 12.4, h.rear, h.height),
   block('freight', -3.9, -1.2, 8.4, 10.1, 2.3),
-  // Split lanes outside the hall.
-  block('ruin', -15.5, -12, 1.4, 5.5, 3.1),
-  block('freight', 10, 14, 2.1, 4.5, 2.6),
+  // The market well and the remains of the east gate.
+  block('well', -11, -8, -5.5, -2.5, 3.8),
+  block('house', -17, -12, 1.4, 8, 10),
+  block('house', 10, 16, 2.1, 10, 8),
   block('ruin', 15.8, 18, -6.6, -2.6, 3.8),
-  block('freight', -4, -0.2, -15.8, -13.7, 2.35),
-  // The stranded ferry has punched through the western edge.
-  block('wreck', -22, -18.5, -7.3, -0.4, 4),
-  block('breach', -22, -16.5, -16, -11.2, 0),
-  block('breach', -22, -17.5, 9.5, 16, 0),
-  block('breach', 15, 22, 10.8, 16, 0),
-  block('breach', 18.5, 22, -16, -10.3, 0),
-  block('breach', 7, 11, -16, -13.6, 0),
+  block('house', -10, -1, -21, -15, 11),
+  block('house', 3, 13, -21, -14, 8),
+  block('house', -15, -6, 17, 24, 9),
+  block('house', -3, 7, 18, 24, 12),
+  block('house', 11, 18, 16, 23, 7),
+  // West: a through-house, two courts and a low roof with twin approaches.
+  block('house', -25, -20, -12, -6, 9),
+  block('house', -36, -29, -14, -7, 12),
+  block('house', -44, -42.5, -9, 2, 8),
+  block('house', -38, -32, 7, 13, 10),
+  block('house', -29, -22, 9, 13, 7),
+  block('house', -35, -21, 18, 24, 11),
+  block('house', -32, -18, -24, -18, 8),
+  block('brick', -24, -20, -1, -0.4, 5),
+  block('brick', -24, -23.4, -0.4, 5, 5),
+  block('brick', -20.6, -20, 2, 5, 4),
+  block('brick', -22, -20, 4.4, 5, 4),
+  block('ruin', -41, -39, -18, -15, 3),
+  // East: boiler house, freight islands and loading dock.
+  block('works', 21, 31, -21, -12, 11),
+  block('works', 35, 44, -24, -14, 8),
+  block('works', 38, 44, 4, 16, 12),
+  block('works', 25, 36, 19, 24, 9),
+  block('freight', 21, 23, -9, -3, 2.6),
+  block('freight', 28, 34, -8, -5.5, 2.6),
+  block('freight', 32, 35, 3, 7, 2.6),
+  block('boiler', 20, 23, 5, 7, 3.22),
+  block('freight', 39, 41, -5, 1, 2.6),
+]
+export const TERRACES = [
+  WALKWAY,
+  { left: -35.5, right: -30.5, ramp: 6, near: -2, far: 3, height: 2.9 },
+  { left: 24, right: 31, ramp: 5, near: 11, far: 15, height: 1.55 },
+]
+export const GATES = [
+  [-15, -5],
+  [19, -8],
+  [0, 9],
+  [-14, 11],
+  [15, -1],
+  [1, -13],
+  [-8, 1],
+  [7, 13],
+  [-21, -4],
+  [-28, 6],
+  [-37, -5],
+  [-40, 15],
+  [-27, -16],
+  [-18, 14],
+  [-16, -13],
+  [-42, -12],
+  [26, -10],
+  [36, -2],
+  [25, 8],
+  [41, 18],
+  [36, 10],
+  [19, 12],
+  [32, -16],
+  [30, 17],
 ]
 
 export function groundAt(x: number, z: number) {
-  const w = WALKWAY
-  if (z < w.near || z > w.far || x <= w.left - w.ramp || x >= w.right + w.ramp) return 0
-  return w.height * Math.min(1, 1 + (x - w.left) / w.ramp, 1 + (w.right - x) / w.ramp)
+  for (const w of TERRACES) {
+    if (z < w.near || z > w.far || x <= w.left - w.ramp || x >= w.right + w.ramp) continue
+    return w.height * Math.min(1, 1 + (x - w.left) / w.ramp, 1 + (w.right - x) / w.ramp)
+  }
+  return 0
 }
 
 export function wet(x: number, z: number) {
-  return z < WALKWAY.near || (x < -14.5 && z < -7.5)
+  return z < WALKWAY.near && !groundAt(x, z)
 }

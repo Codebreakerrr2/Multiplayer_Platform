@@ -1,5 +1,5 @@
 import { BLOCKS, HALL, WALKWAY, groundAt, type Obstacle } from '../shared/level'
-import type { Scenery } from './world'
+import type { Scenery } from './scenery'
 import { lamp, ticketOffice } from './cartoon'
 import { rim, rubble } from './terminalSurface'
 import { isViolet } from './art'

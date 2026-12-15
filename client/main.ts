@@ -136,7 +136,7 @@ function lobby(s: Snapshot) {
         ? 'Dein Partner hat die Verbindung getrennt. Der Raum bleibt für einen neuen Beitritt offen.'
         : 'Teile den Link oder den Raumcode mit deinem Partner.'
       : !game
-        ? 'Flutbruch wird geladen …'
+        ? 'Aschenstadt wird geladen …'
         : me.ready
           ? 'Du bist bereit. Warte auf deinen Partner. Esc gibt die Maus frei.'
           : other.ready

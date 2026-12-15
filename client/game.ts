@@ -151,7 +151,7 @@ export async function makeGame(send: (input: Input) => void) {
     powerPreference: 'high-performance',
   })
   const scene = new Scene(engine)
-  const camera = new FreeCamera('Flutbruch', new Vector3(13, 3, -4), scene)
+  const camera = new FreeCamera('Aschenstadt', new Vector3(13, 3, -4), scene)
   camera.rotation.set(0.23, -Math.PI / 2, 0)
   camera.minZ = 0.04
   camera.maxZ = 190

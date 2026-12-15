@@ -128,7 +128,7 @@ test('Sprintstart, Abbremsen, Landung und Dash führen wieder in einen stabilen 
       reset()
       const label = mode + ' bei ' + fps + ' Hz'
       const prediction = new Prediction()
-      prediction.position = atRest(-12, -5)
+      prediction.position = atRest(-12, -6.5)
       const p = prediction.position
       let last = pose(fps, 0, p.x, p.z)
       const stance = last.soles[0].x - last.soles[1].x

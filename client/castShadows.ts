@@ -10,7 +10,7 @@ import { HALL, HALF_X, HALF_Z, WALKWAY } from '../shared/level'
 // receiving height, so the shadow follows ramps and stops at broken edges.
 const dx = 1.45,
   dz = -0.5
-const density = 20
+const density = 14
 const width = density * 2 * (HALF_X + Math.ceil(WALKWAY.height * Math.abs(dx)))
 const height = density * 2 * (HALF_Z + Math.ceil(WALKWAY.height * Math.abs(dz)))
 const metres = 7

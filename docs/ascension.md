@@ -21,7 +21,7 @@ Beide Ausschnitte stammen aus demselben Spielzustand. Links ist ausschließlich 
 ## Ablauf
 
 - Die linke Hand hebt sich 21 Server-Ticks lang. Der Client liest Gelenk 5 nach der Pose aus. Über fünf Ticks geht die Darstellung zum autoritativen Kern über. Der Server erhält nur die regulären Eingaben und prüft Zielrichtung, Energie, Abklingzeit und Hindernisse.
-- Der Kern steigt in 65 Ticks um 14 m und hält 25 Ticks. Der Server misst die Brusthöhe jedes freien Gegners gegen das gesamte dreidimensionale Wegsegment pro Tick. Sichtprüfung, Radius 5,5 m und zehn Plätze pro Kern begrenzen die Aufnahme. Wer zuerst erfasst wird, gehört genau einem Kern.
+- Die Kamera bleibt frei steuerbar. Der Kern fliegt zunächst 0,5 Sekunden auf Handhöhe, steigt in zwei Sekunden auf 14 m und hält dort 0,5 Sekunden. Bis zum Kollaps zieht er alle freien Gegner mit freier Sicht zum Kern aus bis zu 10 m Abstand zur bisherigen Flugbahn an. Die Höhe des Kerns spielt für die Aufnahme keine Rolle. Jeder Gegner kann nur einem Kern gehören.
 - Eine gedämpfte Feder mit Geschwindigkeitsvorsteuerung folgt einer individuellen Umlaufbahn. Nach dem Kollaps treffen 76 Schaden und ein radialer Impuls die erfassten Gegner. Überlebende fallen unter Schwerkraft bis zum Bodenkontakt. Bei tödlichen Treffern endet die Serverfigur sofort und der Client animiert den Fall zu Ende.
 - Kugel, geneigte Plasmascheibe, Partikel und expandierende Druckfront liegen im 3D-Raum. Ein gemeinsamer Postprozess für bis zu zwei Kerne liest Farbe und Tiefe des Kamerabilds. Er schützt Vordergrund und Bildränder und wird außerhalb der Fähigkeit abgehängt. Die HTML-Oberfläche bleibt unverändert. [Audioquellen und Phasen](../ASSET_CREDITS.md).
 

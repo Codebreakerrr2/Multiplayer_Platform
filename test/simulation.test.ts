@@ -5,11 +5,11 @@ import {
   DURATION,
   HZ,
   MATCH,
-  MAX_TARGETS,
   POWERS,
   RADIUS,
   clear,
   distance,
+  groundAt,
   walkable,
   type GameEvent,
   type Input,
@@ -207,7 +207,7 @@ test('Die Hafensperre stoppt Dash, Schnitt und Kern. Der Sog reicht nicht durch 
   assert.equal(e.pulled, false)
 })
 
-test('Tiefpunkt zieht nur die nächsten sichtbaren Ziele bis zur Obergrenze an', () => {
+test('Tiefpunkt zieht auch Gruppen mit mehr als zehn sichtbaren Gegnern an', () => {
   const sim = game(false)
   const s = sim.state
   advance(sim, 5 * HZ) // Wait for the first reinforcements, with real AI state.
@@ -215,14 +215,10 @@ test('Tiefpunkt zieht nur die nächsten sichtbaren Ziele bis zur Obergrenze an',
   Object.assign(p, { x: 8, z: -6 })
   sim.input(p.id, input(1, { power: 'core', pitch: Math.PI / 2, yaw: 0 }))
   advance(sim, POWERS.core.windup)
-  const near = s.enemies.slice(0, MAX_TARGETS)
-  near.forEach((e, i) => Object.assign(e, { x: 7 + (i % 3), z: -3 - Math.floor(i / 3) }))
-  const extra = s.enemies[MAX_TARGETS]
-  Object.assign(extra, { x: 8, z: -8.5 })
-  s.enemies = [extra, ...near]
+  assert.ok(s.enemies.length > 10)
+  s.enemies.forEach((e, i) => Object.assign(e, { x: 7 + (i % 3), z: -3 - Math.floor(i / 3) }))
   sim.step()
-  assert.equal(s.enemies.filter((e) => e.pulled).length, MAX_TARGETS)
-  assert.ok(distance(extra, s.cores[0]) < RADIUS && !extra.pulled)
+  assert.ok(s.enemies.every((e) => e.pulled))
 })
 
 test('Tiefpunkt hält drei Sekunden, hebt Gegner an und schleudert sie beim Kollaps einmalig weg', () => {
@@ -386,7 +382,7 @@ test('Aufstieg erfasst später erreichte Ziele, hält sie oben und lässt sie ba
     peak = Math.max(peak, e.height)
     assert.ok(Math.abs(e.height - previous) < 0.75)
     previous = e.height
-    if (n === 75) assert.ok(core.y === 14 && core.vy === 0 && e.pulled)
+    if (n === 76) assert.ok(core.y === 14 && core.vy === 0 && e.pulled)
   }
   assert.ok(capture > 1 && capture < 30 && peak > 10)
   assert.ok(e.falling && !e.pulled && e.height > 9)
@@ -418,4 +414,20 @@ test('Zwei gleichzeitige Kerne teilen sich kein Opfer und kollabieren genau einm
   assert.equal(hits.length, owners.size)
   for (const hit of hits) if (hit.type === 'hit') assert.equal(hit.player, owners.get(hit.enemy))
   assert.equal(s.cores.length, 0)
+})
+
+test('Der Sog erfasst auch am Gipfel neue Bodenziele entlang der Flugbahn', () => {
+  const { sim, s, p, targets: [e] } = arena([30, 12])
+  Object.assign(p, { x: 8, z: -4 })
+  sim.input(p.id, input(1, { power: 'core', pitch: 0.19 }))
+  advance(sim, POWERS.core.windup + 1 + 75)
+  const core = s.cores[0]
+  assert.equal(core.y, 14)
+  assert.ok(!e.pulled)
+  Object.assign(e, { x: 7, z: -11, y: groundAt(7, -11), height: 0 })
+  assert.ok(distance(e, core) > RADIUS)
+  sim.step()
+  assert.ok(e.pulled && e.height > 0 && e.height < 0.75)
+  advance(sim, 12)
+  assert.ok(e.height > 6)
 })

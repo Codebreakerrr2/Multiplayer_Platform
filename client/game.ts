@@ -183,8 +183,6 @@ export async function makeGame(send: (input: Input) => void) {
     lastImpact = 0,
     kick = 0
   let anticipation = 0
-  let tracking = 0,
-    collapsedAt = -Infinity
   const collapsed = new Set<string>()
   const chargeHands = new Map<string, number>()
   const bladeAudio = new Map<string, { due: number; step: Strike; where?: Point }>()
@@ -219,8 +217,6 @@ export async function makeGame(send: (input: Input) => void) {
     effects.reset()
     chargeHands.clear()
     collapsed.clear()
-    tracking = 0
-    collapsedAt = -Infinity
     bladeAudio.clear()
     anticipation = 0
     local.reset()
@@ -356,7 +352,6 @@ export async function makeGame(send: (input: Input) => void) {
         break
       case 'collapse':
         collapsed.add(e.player)
-        if (self) collapsedAt = now
         sound('collapse', e)
         sound('push', e)
         effects.burst('collapse', e, 0, 5.5)
@@ -532,12 +527,9 @@ export async function makeGame(send: (input: Input) => void) {
           compression: 0,
         })
     }
-    const mine = cores.find((c) => c.owner === me.id)
-    const lift = mine ? Math.max(0, Math.atan2(mine.y - view.y, distance(mine, view)) + view.pitch - 0.12) : 0
-    if (now - collapsedAt > 530) tracking += (lift - tracking) * (1 - Math.exp(-dt * (mine ? 8 : 2.9)))
-    camera.rotation.set(view.pitch - tracking, yaw, view.roll)
+    camera.rotation.set(view.pitch, yaw, view.roll)
     kick *= Math.exp(-8 * dt)
-    camera.fov = view.fov + kick + Math.min(0.25, tracking * 0.32)
+    camera.fov = view.fov + kick
     listener(eye, yaw)
     warning(eye, yaw, t)
     for (const enemy of a.enemies) {

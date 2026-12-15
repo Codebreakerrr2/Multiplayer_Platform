@@ -3,7 +3,7 @@ export const HZ = 30
 export const MATCH = HZ * 60
 export const DURATION = 3 * HZ
 export const RADIUS = 5.5
-export const MAX_TARGETS = 10
+export const GROUND_REACH = 10
 export const RUN = 5.4
 export const SPRINT = 9.5
 export const GRAVITY = 24
@@ -87,7 +87,8 @@ export interface Enemy extends Position {
   stagger: number
   leaping: boolean
 }
-export const ASCENT = 65
+export const LIFT_DELAY = 15
+export const ASCENT = 60
 export const ALTITUDE = 14
 export interface Core extends Position {
   origin: Position

@@ -12,9 +12,9 @@ import {
   ALTITUDE,
   HZ,
   MATCH,
-  MAX_TARGETS,
+  LIFT_DELAY,
   POWERS,
-  RADIUS,
+  GROUND_REACH,
   aimPoint,
   clear,
   coreTarget,
@@ -487,7 +487,7 @@ export class Simulation {
     for (const core of s.cores) {
       const old = at(core),
         age = DURATION - core.life
-      const u = Math.min(1, age / ASCENT),
+      const u = Math.min(1, Math.max(0, age - LIFT_DELAY) / ASCENT),
         v = Math.min(1, age / 30)
       const travel = v * v * (3 - 2 * v)
       core.x = core.origin.x + (core.target.x - core.origin.x) * travel
@@ -497,25 +497,18 @@ export class Simulation {
       core.vy = (core.y - old.y) * HZ
       core.vz = (core.z - old.z) * HZ
 
-      // Closest point on the swept 3D segment, measured to chest height.
-      const dx = core.x - old.x,
-        dy = core.y - old.y,
-        dz = core.z - old.z
+      // The entire flight path keeps collecting from the floor until collapse.
+      const dx = core.x - core.origin.x,
+        dz = core.z - core.origin.z,
+        lengthSq = dx * dx + dz * dz
       const held = s.enemies.filter((e) => e.hp && e.capturedBy === core.owner)
-      if (core.life && held.length < MAX_TARGETS) {
-        const candidates = []
+      if (core.life) {
         for (const e of s.enemies) {
           if (!e.hp || e.capturedBy || e.falling) continue
-          const x = e.x - old.x,
-            y = e.y + e.height + 0.95 - old.y,
-            z = e.z - old.z
-          const f = Math.min(1, Math.max(0, (x * dx + y * dy + z * dz) / (dx * dx + dy * dy + dz * dz || 1)))
-          const d = Math.hypot(x - f * dx, y - f * dy, z - f * dz)
-          if (d <= RADIUS && visiblePath(e, { x: old.x + dx * f, z: old.z + dz * f }))
-            candidates.push({ e, d })
-        }
-        candidates.sort((a, b) => a.d - b.d)
-        for (const { e } of candidates.slice(0, MAX_TARGETS - held.length)) {
+          const x = e.x - core.origin.x,
+            z = e.z - core.origin.z
+          const f = Math.min(1, Math.max(0, (x * dx + z * dz) / (lengthSq || 1)))
+          if (Math.hypot(x - f * dx, z - f * dz) > GROUND_REACH || !visiblePath(e, core)) continue
           const b = this.brains.get(e.id)!
           b.orbit = towards(core, e) + e.id * 2.399963
           e.falling = false
@@ -546,6 +539,8 @@ export class Simulation {
         b.vx += ((tx - e.x) * 36 + core.vx * 5 - 10 * b.vx) / HZ
         b.vz += ((tz - e.z) * 36 + core.vz * 5 - 10 * b.vz) / HZ
         b.vy += ((ty - e.y - e.height) * 40 + core.vy * 10 - 11 * b.vy) / HZ
+        // Late arrivals should rise smoothly even when the core is at its apex.
+        b.vy = Math.min(b.vy, 20)
         const next = { x: e.x + b.vx / HZ, z: e.z + b.vz / HZ }
         const worldY = e.y + e.height + b.vy / HZ
         if (walkable(next) && visiblePath(e, next) && groundAt(next.x, next.z) <= worldY + 0.08)

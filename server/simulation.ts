@@ -186,7 +186,7 @@ function strikeStep(e: Enemy, amount: number) {
   e.y = groundAt(e.x, e.z)
 }
 
-const meleeGrace = 7
+const meleeGrace = 3
 const strideSpeed = (e: Enemy) => builds[e.kind].speed * (e.kind === 'hammerBoss' ? 1 : 1.45)
 
 function closeGap(e: Enemy, b: Brain) {
@@ -249,6 +249,7 @@ interface Brain {
   sprintReady?: number
   sprintStart?: number
   contacts?: Set<string>
+  touchHits?: Map<string, number>
   nudge?: { ticks: number; dx: number; dz: number }
 }
 
@@ -877,7 +878,7 @@ export class Simulation {
       )
         continue
       if (!slam && Math.cos(towards(e, p) - e.yaw) < -0.15) continue
-      if (this.hurt(p, spec.damage, meleeGrace)) landed = true
+      if (this.meleeHit(e, b, p, spec.damage)) landed = true
     }
     e.impactTick = s.tick
     this.events.push({ type: 'attack', cue: slam ? 'quake' : 'swoop', enemy: e.id, ...at(centre) })
@@ -905,7 +906,7 @@ export class Simulation {
           distance(p, e) < verdicts.rush.radius &&
           Math.abs(p.y - e.y) < 1.6 &&
           clear(e, p) &&
-          this.hurt(p, verdicts.rush.damage, meleeGrace)
+          this.meleeHit(e, b, p, verdicts.rush.damage)
         )
           b.contacts!.add(p.id)
       if (--e.charge <= 0) this.endVerdict(e, b, !b.contacts!.size)
@@ -958,6 +959,36 @@ export class Simulation {
       const burst = Math.max(0, Math.min(1, (elapsed + 1) / 6, (39 - elapsed) / 8, (d - 4.9) / 1.1))
       approach(e, target, builds.hammerBoss.speed + 3.25 * burst)
       e.travel! += distance(e, { x, z })
+    }
+  }
+
+  // A missed swing must not protect someone who runs through the attacker.
+  // Only a confirmed hit consumes this enemy's cooldown against that player.
+  private meleeHit(e: Enemy, b: Brain, p: Player, amount: number) {
+    if ((b.touchHits?.get(p.id) ?? 0) > this.state.tick || !this.hurt(p, amount, meleeGrace)) return false
+    const delay =
+      e.kind === 'spitter'
+        ? builds.driver.recovery
+        : e.kind === 'hammerBoss'
+          ? builds.hammerBoss.recovery + 1
+          : builds[e.kind].recovery
+    b.touchHits ??= new Map()
+    b.touchHits.set(p.id, this.state.tick + delay)
+    return true
+  }
+
+  private contact(e: Enemy, b: Brain, players: Player[]) {
+    const boss = e.kind === 'hammerBoss'
+    const radius = boss ? 2.2 : 1.26
+    for (const p of players) {
+      if (!p.hp || distance(e, p) > radius || Math.abs(p.y - e.y) > 1.18 || !traverse(e, p)) continue
+      if (!this.meleeHit(e, b, p, boss ? verdicts.sweep.damage : e.kind === 'runner' ? 14 : 11)) continue
+      if (!e.attacking) {
+        e.yaw = towards(e, p)
+        e.impactTick = this.state.tick
+        if (boss) e.verdict = 'sweep'
+        this.events.push({ type: 'attack', enemy: e.id, ...at(e) })
+      }
     }
   }
 
@@ -1069,7 +1100,7 @@ export class Simulation {
     e.impactTick = this.state.tick
     for (const p of alive) {
       if (distance(p, e) <= 1.7 && Math.abs(p.y - groundAt(e.x, e.z)) <= 1.18 && traverse(p, e))
-        this.hurt(p, fast ? 14 : 11, meleeGrace)
+        this.meleeHit(e, b, p, fast ? 14 : 11)
     }
     e.attacking = e.leaping = false
     e.height = 0
@@ -1092,10 +1123,14 @@ export class Simulation {
     for (const e of s.enemies) {
       if (!e.hp || e.pulled) continue
       const b = this.brains.get(e.id)!
-      if (e.stagger) this.impulse(e, b)
-      else if (e.kind === 'hammerBoss') this.judge(e, b, alive)
+      if (e.stagger) {
+        this.impulse(e, b)
+        continue
+      }
+      if (e.kind === 'hammerBoss') this.judge(e, b, alive)
       else if (e.kind === 'spitter') this.spitter(e, b, waypoint(e, alive, this.via))
       else this.pursue(e, b, alive, this.via)
+      if (!e.falling && !e.height && !e.charge) this.contact(e, b, alive)
     }
     s.enemies = s.enemies.filter((e) => {
       if (e.hp) return true

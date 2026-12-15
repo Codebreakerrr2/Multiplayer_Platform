@@ -213,6 +213,8 @@ test('Die Hafensperre stoppt Dash, Schnitt und Kern. Der Sog reicht nicht durch 
 test('Tiefpunkt zieht auch Gruppen mit mehr als zehn sichtbaren Gegnern an', () => {
   const sim = game(false)
   const s = sim.state
+  // Isolate capture capacity from damage taken while waiting for reinforcements.
+  for (const player of s.players) player.hp = 300
   advance(sim, 5 * HZ) // Wait for the first reinforcements, with real AI state.
   const p = s.players[0]
   Object.assign(p, { x: 8, z: -6 })
@@ -297,16 +299,31 @@ test('Ground attackers wind up on the move and hit on the first contact tick', (
   }
 })
 
-test('A crowd can hit again after seven ticks but never stacks simultaneous hits', () => {
-  const { sim, p, s, targets } = arena([3, -7], [5, -7], [0, -7], [4, -6])
-  const third = targets[3] // The third spawn slot is a ranged spitter.
-  s.enemies = targets.slice(0, 2)
+test('A blocked swing retries on contact after three ticks, once per attacker', () => {
+  const { sim, p } = arena([3, -7], [5, -7])
   assert.equal(sim.step().filter((event) => event.type === 'hurt').length, 1)
   assert.equal(p.hp, 89)
-  advance(sim, 6)
-  s.enemies.push(third)
+  assert.ok(!advance(sim, 2).some((event) => event.type === 'hurt'))
   assert.equal(sim.step().filter((event) => event.type === 'hurt').length, 1)
   assert.equal(p.hp, 78)
+  assert.ok(!advance(sim, 9).some((event) => event.type === 'hurt'))
+})
+
+test('Sprinting straight through a zombie hits on entry, a dash still evades', () => {
+  for (const dash of [false, true]) {
+    const {
+      sim,
+      p,
+      targets: [e],
+    } = arena([2, -7])
+    for (let seq = 1; seq <= 10; seq++) {
+      sim.input(p.id, input(seq, { forward: 1, sprint: true, dash: dash && seq === 1 }))
+      sim.step()
+      if (!dash && distance(p, e) <= 1.26) assert.equal(p.hp, 89)
+    }
+    assert.ok(p.x < e.x)
+    assert.equal(p.hp, dash ? 100 : 89)
+  }
 })
 
 test('Closing into a ready giant triggers a single immediate impact', () => {

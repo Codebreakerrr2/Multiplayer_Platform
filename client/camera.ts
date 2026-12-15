@@ -23,7 +23,7 @@ export function armLength(p: Focus, yaw: number, pitch: number, length: number) 
     const y = (p.y ?? 0) + 1.92 + surface * Math.tan(pitch)
     if (y <= b.height + 0.25) length = near
   }
-  // Only the west roof rises above the lowest camera arm.
+  // Clip against the raised battery and parapet as well as solid walls.
   for (let d = 0.12; d < length; d += 0.12) {
     if (
       Math.abs(p.x + d * x) > HALF_X - 0.15 ||

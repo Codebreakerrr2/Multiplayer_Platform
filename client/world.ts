@@ -6,10 +6,7 @@ import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector'
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder'
-import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import type { Scene } from '@babylonjs/core/scene'
 import { HALF_X, HALF_Z } from '../shared/level'
 import { paving, pierMesh } from './terminalSurface'
@@ -98,43 +95,6 @@ function enamel(scene: Scene) {
   return paint
 }
 
-// Bake the district signage once at native texture resolution.
-function sign(scene: Scene, label: string, width: number, height: number, darkSign = false) {
-  const size = { width: 1024, height: Math.round((1024 * height) / width) }
-  const tex = new DynamicTexture(label, size, scene, true)
-  const ctx = tex.getContext() as CanvasRenderingContext2D,
-    h = size.height
-  const glow = ctx.createLinearGradient(0, 0, 0, h)
-  glow.addColorStop(0, darkSign ? '#4a4540' : '#ae733d')
-  glow.addColorStop(0.62, darkSign ? '#343239' : '#cfa95d')
-  glow.addColorStop(1, darkSign ? '#1c1b20' : '#936136')
-  ctx.fillStyle = glow
-  ctx.fillRect(0, 0, 1024, h)
-  ctx.strokeStyle = darkSign ? '#ac8960' : '#5f4331'
-  ctx.lineWidth = 7
-  ctx.strokeRect(12, 12, 1000, h - 24)
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.font = '900 ' + h * 0.88 + 'px sans-serif'
-  ctx.fillStyle = darkSign ? '#d7c6a9' : '#271d1a'
-  ctx.fillText(label, 512, h * 0.535, 710)
-  for (const x of [88, 936]) {
-    for (let i = -1; i <= 1; i++) ctx.fillRect(x - 41 + i * 8, h / 2 + i * h * 0.13 - 4, 82, 8)
-  }
-  tex.update()
-  const mat = new StandardMaterial(label, scene)
-  mat.disableLighting = true
-  mat.emissiveColor = isViolet ? new Color3(0.7, 0.68, 0.78) : new Color3(0.81, 0.73, 0.68)
-  mat.diffuseTexture = tex
-  return (x: number, y: number, z: number, yaw: number) => {
-    const plane = CreatePlane(label, { width, height }, scene)
-    plane.position.set(x, y, z)
-    plane.rotation.y = yaw
-    plane.material = mat
-    plane.isPickable = false
-  }
-}
-
 export function buildWorld(scene: Scene) {
   const ambient = new HemisphericLight('Wasserlicht', new Vector3(0.1, 1, 0.25), scene)
   ambient.intensity = isViolet ? 0.77 : 0.7
@@ -145,10 +105,7 @@ export function buildWorld(scene: Scene) {
   sunlight.intensity = 0.95
 
   const paint = enamel(scene)
-  buildCity(scene, paint)
-  sign(scene, 'MARKTHALLE', 3, 0.63, true)(0.55, 2.1, 2.91, 0)
-  sign(scene, 'WESTHOF', 3.3, 0.65)(-22, 2.5, -1.12, 0)
-  sign(scene, 'GUSS  /  04', 5, 0.94)(26, 3.8, -11.84, Math.PI)
+  const halos = buildCity(scene, paint)
   const deck = surroundings(scene, 'pier')
   deck.setTexture('actors', castShadows(scene))
   const sky = surroundings(scene, 'sky')
@@ -186,6 +143,7 @@ export function buildWorld(scene: Scene) {
     }
   })
   return (timeSeconds: number) => {
+    halos.setFloat('t', timeSeconds)
     sky.setFloat('t', timeSeconds)
     deck.setFloat('t', timeSeconds)
   }

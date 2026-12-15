@@ -89,7 +89,8 @@ function crossesLedge(a: Point, b: Point, w: (typeof TERRACES)[number], z: numbe
 const corners: Point[] = []
 for (const w of TERRACES)
   for (const x of [w.left - w.ramp - 0.1, w.right + w.ramp + 0.1]) {
-    for (const z of [w.near - 0.1, w.near + 0.1, w.far - 0.1, w.far + 0.1]) corners.push({ x, z })
+    for (const z of [w.near - 0.1, w.near + 0.1, w.far - 0.1, w.far + 0.1])
+      if (walkable({ x, z })) corners.push({ x, z })
   }
 for (const b of BLOCKS) {
   for (const sx of [-1, 1])

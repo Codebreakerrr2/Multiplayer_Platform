@@ -200,70 +200,56 @@ export function paving(scene: Scene, lamps: readonly [number, number, number][] 
     }
   }
 
-  const slabColors = isViolet
-    ? ['#67616a', '#625e67', '#716971', '#666068', '#68636b']
-    : ['#756f66', '#6b655f', '#716a64', '#716d68', '#6f6963']
-  c.fillStyle = ink
-  c.fillRect(-HALF_X, -HALF_Z, HALF_X * 2, HALF_Z * 2)
-  for (let z = -HALF_Z; z < HALF_Z; z += 2.4) {
-    for (let x = -HALF_X - random() * 2.2; x < HALF_X;) {
-      const len = 2.3 + random() * 1.94
-      c.fillStyle = pick(slabColors)
-      c.fillRect(x, z, len, 2.4)
-      line('#2d2929', 0.039, x, z + 2.4, x, z, x + len, z)
-      line(edge + '87', 0.025, x + 0.037, z + 2.4, x + 0.037, z + 0.037, x + len, z + 0.037)
-      wash(x + 0.03, z, 1.42, '#30231d45', 0.45)
-      for (let j = 0; j < 7; j++) {
-        const a = x + random() * len,
-          v = random() ** 3 * 0.13
-        polygon('#3c363462', a, z, a + random() * 0.23, z, a + v * 0.45, z + v)
-      }
-      if (random() < 0.44) crack(x, z, random(), 5, 0.033)
-      x += len
+  const slate = ['#62605d', '#585859', '#666561', '#595858', '#545457', '#655f59']
+  c.fillStyle = '#242123'
+  c.fillRect(-HALF_X, -HALF_Z, 2 * HALF_X, 2 * HALF_Z)
+  for (let z = -HALF_Z; z < HALF_Z; z += 0.42) {
+    for (let x = -HALF_X - random(); x < HALF_X;) {
+      const w = 0.5 + random() * 0.5
+      c.fillStyle = pick(slate)
+      c.fillRect(x + 0.018, z + 0.015, w - 0.03, 0.394)
+      line('#beb2a353', 0.035, x + 0.045, z + 0.35, x + 0.045, z + 0.04, x + w - 0.08, z + 0.04)
+      if (random() < 0.055) crack(x, z, random() * 3, 3, 0.025)
+      x += w
     }
   }
-  // Old oil stains and tyre arcs, under what remains of the boarding paint.
-  for (let i = 0; i < 86; i++) {
-    const x = (random() * 2 - 1) * HALF_X,
-      z = (random() * 2 - 1) * HALF_Z,
-      r = 0.32 + random() * 1.67
-    wash(x, z, r, i % 4 ? '#36231c48' : '#27232965', 0.38 + random() * 0.71)
-    for (let j = 0; j < 6; j++) {
-      const a = x + random() * r - r / 2,
-        b = z + random() * r - r / 2
-      wash(a, b, 0.12 + random() * 0.44, '#3926223c')
+  // Muddy wheel ruts split around the burial pool.
+  for (const side of [-1, 1]) {
+    for (const [offset, width, color] of [
+      [0, 3.1, '#36271f87'],
+      [-0.74, 0.2, '#221b19b0'],
+      [0.74, 0.2, '#221b19b0'],
+    ] as const) {
+      c.beginPath()
+      c.moveTo(-44, -3 + offset)
+      c.lineTo(-21, -3 + offset)
+      c.bezierCurveTo(-15, -3 + offset + side * 6, -8, -3 + offset + side * 6, 1, -3 + offset)
+      c.quadraticCurveTo(13, -3 + offset, 18, offset)
+      c.lineTo(44, offset)
+      c.lineWidth = width
+      c.strokeStyle = color
+      c.stroke()
     }
   }
-  // Quarter-specific street surfaces and worn foundry markings.
-  for (let z = -24; z < 24; z += 0.55)
-    for (let x = -44 + (Math.round(z / 0.55) % 2) * 0.44; x < 18; x += 0.92) {
-      if (Math.abs(z - 15) < 1.9 || Math.abs(z + 12.6) < 1.4) continue
-      line('#231b1852', 0.044, x, z, x + 0.92, z, x + 0.92, z + 0.55)
-    }
-  for (const z of [15, -12.6]) {
-    c.fillStyle = '#2523295e'
-    c.fillRect(-44, z - 1.42, 88, 2.84)
-    for (let x = -44; x < 44; x += 3) line('#caa97780', 0.1, x, z, x + 1.6, z)
-  }
-  for (let x = 19; x < 44; x += 1.2) line('#e1a34b99', 0.24, x, 9, x + 0.65, 9.7)
-  for (const r of [2.4, 2.62, 4.3]) {
-    c.beginPath()
-    c.arc(-9.5, -4, r, 0, Math.PI * 2)
-    c.strokeStyle = '#c9ac82'
-    c.lineWidth = 0.11
-    c.stroke()
-  }
+  for (let n = 0; n < 460; n++)
+    wash(random() * 88 - 44, random() * 48 - 24, 0.3 + random() * 2.2, '#1c151456', 0.65)
   for (const w of TERRACES) {
-    const l = w.left - w.ramp,
-      r = w.right + w.ramp
-    c.fillStyle = '#51473e'
-    c.fillRect(l, w.near, r - l, w.far - w.near)
-    for (let x = l; x < r; x += 0.38) line('#baa48c85', 0.046, x, w.near, x, w.far)
-    for (const z of [w.near + 0.1, w.far - 0.1]) line('#e9b568', 0.14, l, z, r, z)
+    for (const start of [w.left - w.ramp, w.right])
+      for (let x = start; x < start + w.ramp; x += 0.34) {
+        line('#171518', 0.066, x, w.near, x, w.far)
+        line('#d0bfa4aa', 0.048, x + 0.06, w.near, x + 0.06, w.far)
+      }
+    for (const z of [w.near + 0.12, w.far - 0.12])
+      line('#baad94', 0.2, w.left - w.ramp, z, w.right + w.ramp, z)
+  }
+  for (let i = 0; i < 110; i++) {
+    const a = random() * Math.PI * 2,
+      r = 2.7 + random() * 1.08
+    wash(-10 + r * Math.cos(a), -3.75 + r * Math.sin(a), 0.24 + random() * 0.54, '#501f1acf')
   }
   const shade = '#1b1519'
   for (const b of BLOCKS) {
-    if (b.kind === 'breach') continue
+    if (b.kind === 'breach' || b.kind === 'pit') continue
     const x = b.x - b.hx,
       u = b.x + b.hx,
       z = b.z - b.hz,

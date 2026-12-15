@@ -12,10 +12,10 @@ function tint(amber: number, violet: number) {
 }
 
 export const palette = `
-const vec3 fogColor = ${tint(0x736962, 0x746e86)};
-const vec3 horizon = ${tint(0xab8161, 0x93869c)};
+const vec3 fogColor = ${tint(0x39383a, 0x746e86)};
+const vec3 horizon = ${tint(0x514b49, 0x93869c)};
 const vec3 sunColor = ${tint(0xff9a47, 0xccc6fc)};
-const vec3 highLight = ${tint(0xffdf9f, 0xdcdff9)};
+const vec3 highLight = ${tint(0xeee0ca, 0xdcdff9)};
 const vec3 skylight = ${tint(0xaaa7a6, 0x9996bd)};
 const vec3 storm = ${tint(0x292a30, 0x272335)};
 const vec3 lampColor = ${tint(0xff9842, 0xffaa61)};
@@ -141,6 +141,14 @@ void main() {
   float life=fract(.78*t+39.*variation);
   float ring=1.-smoothstep(.002,.021,abs(length(centre)-life*.28));
   stone+=skylight*.33*wet*ring*(1.-life)*(1.-smoothstep(.008,.046,fwidth(p.y)));
+  vec2 abyss=p-vec2(-10.,-3.75);
+  float r=length(abyss);
+  if(r<2.9){
+    float a=atan(abyss.y,abyss.x)+.33*t+r*2.7;
+    float swirl=noise2(vec2(cos(a),sin(a))*r*1.6+t*.17);
+    stone=vec3(.016,.047,.036)+vec3(.18,.61,.32)*pow(swirl,3.)*smoothstep(.2,2.5,r);
+  }
+  stone+=vec3(.05,.17,.08)*exp(-.15*dot(p-vec2(-10.5,5.3),p-vec2(-10.5,5.3)));
   stone*=1.-contactShadow(pos);
   float sun=max(0.,dot(ray.xz,sunDir.xz));
   float reflectionMask=smoothstep(.115,.36,c.r+c.g);
@@ -178,9 +186,19 @@ void main() {
   float dust=hash(floor(sheet*130.));
   float close=1.-smoothstep(12.,42.,dist);
   vec3 dye=tint.rgb*(.945+close*(.16*(wear-.65)+.076*(dust-.5)));
+  if(abs(n.y)<.7 && tint.r>.27 && abs(tint.r-tint.b)<.145){
+    vec2 block=vec2((pos.x+pos.z)*1.11,pos.y*2.38);
+    block.x+=.5*mod(floor(block.y),2.);
+    vec2 joint=min(fract(block),1.-fract(block));
+    float edge=min(joint.x*2.,joint.y);
+    float mortar=smoothstep(.018,.083,edge+.035*(wear-.65));
+    dye*=mix(.48,.82+.29*hash(floor(block)),mortar);
+    dye+=vec3(.055)*(smoothstep(.06,.085,edge)-smoothstep(.085,.15,edge));
+  }
   float rust=smoothstep(.87,1.1,wear)*smoothstep(.12,.33,dye.r);
-  dye=mix(dye,vec3(.30,.154,.096),rust*.55*close);
+  dye=mix(dye,vec3(.30,.154,.096),rust*.21*close);
   dye*=.73+.27*smoothstep(-.06,.49,pos.y-.28*streaks);
+  dye*=.86+.21*noise2(pos.xz*1.26+pos.y*.43);
   float shade=dot(n,normalize(vec3(-1.45,1.,.5)));
   float lit=smoothstep(-.06,.16,shade);
   vec3 bounce=${tint(0xaba8ab, 0x9693c0)};
@@ -190,6 +208,7 @@ void main() {
   float local=${atLamps('sconce')};
   c+=lampColor*local*(.22+.66*dye)*${isViolet ? '.72' : '1.'};
   if(tint.a>.5) c=mix(lampColor,highLight,smoothstep(.53,1.,tint.g))*${isViolet ? '.93' : '1.12'}+.09*tint.rgb;
+  if(tint.a>1.5)c=vec3(.62,1.,.72);
   // Silhouettes fade in layers, with a low bank of sea mist under the cranes.
   float height=1.-smoothstep(.8,8.5,pos.y);
   float nearFog=smoothstep(10.,49.,dist)*(.105+.17*height);

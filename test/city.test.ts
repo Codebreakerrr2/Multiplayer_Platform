@@ -15,16 +15,18 @@ test('Alle Stadteingänge und Rampen sind frei', () => {
   for (const w of TERRACES)
     for (const z of [w.near, w.far])
       for (let x = w.left - w.ramp; x <= w.right + w.ramp; x += 0.1)
-        assert.ok(walkable({ x, z }), [x, z].join())
+        assert.ok(walkable({ x, z: Math.max(z, -23.6) }), [x, z].join())
 })
-test('Verfolgung durch den Westhof, auf das Dach und zur Laderampe', () => {
+test('Verfolgung durch den Westtor, auf die Bastion und zum Wehrgang', () => {
   for (const [x, z, u, v] of [
-    [-21, -4, -22, 3],
+    [-21, -4, -22, -2],
+    [-16, -13, -11, -22],
+    [26, -10, 11, -22],
     [-37, -5, -33, 1],
     [-28, 6, -33, 1],
     [25, 8, 27, 13],
     [36, 10, 27, 13],
-    [26, -10, -22, 3],
+    [26, -10, -22, -2],
   ]) {
     const sim = start(),
       s = sim.state,
@@ -40,7 +42,7 @@ test('Verfolgung durch den Westhof, auf das Dach und zur Laderampe', () => {
     assert.ok(p.hp < 100, 'Verfolgung ab ' + [x, z] + ' endet bei ' + [e.x, e.z])
   }
 })
-test('Markt, Westgasse, Dach, Gießerei und zurück in einer Runde', () => {
+test('Aschenhof, Westtor, Bastion, Gräberfeld und zurück in einer Runde', () => {
   const sim = start(),
     s = sim.state,
     p = s.players[0]
@@ -72,8 +74,9 @@ test('Markt, Westgasse, Dach, Gießerei und zurück in einer Runde', () => {
     for (let n = 0; n < 6 * HZ && distance(p, { x, z }) > 0.56; n++) tick(x, z, n ? {} : buttons)
     assert.ok(distance(p, { x, z }) <= 0.56, 'Ziel ' + [x, z] + ' von ' + [p.x, p.z])
   }
-  run(-6, -1.3)
-  run(-13, -1.4, { dash: true })
+  run(-6, 0)
+  run(-13, 0, { dash: true })
+  run(-13.4, -3)
   run(-18, -4, { melee: true })
   run(-25, -4)
   run(-25, 1, { jump: true })

@@ -20,7 +20,7 @@ export class Scenery {
         ((color >> 16) * light) / 255,
         (((color >> 8) & 255) * light) / 255,
         ((color & 255) * light) / 255,
-        emissive ? 1 : 0,
+        color === 0xaaffc0 ? 2 : emissive ? 1 : 0,
       )
     }
     for (let i = 2; i < points.length; i++) this.indices.push(start, start + i - 1, start + i)

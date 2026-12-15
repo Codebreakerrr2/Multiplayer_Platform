@@ -1,12 +1,10 @@
 # Himmelsflut · Aschenstadt
 
-**60 Sekunden in einer zerstörten Stadt.** Überlebe allein oder zu zweit drei Angriffswellen. Am Markt kannst du die Gruppe um den Brunnen ziehen. Im Westhof bringt dich ein Sprung auf die Dachrampe. Über die Straße hinter der Markthalle erreichst du die Gießerei mit Platz für den Tiefpunkt.
+**Aschenhof** ist ein befestigter Friedhof. Vom Start blickst du auf das Tor zwischen den Rundtürmen. Hinter der ersten Gruppe teilen sich die Wege an der grünen Grube. Rechts geht es am Laternenbaum zur Krypta, links über den erhöhten Weg zum Gräberfeld. Hinter dem Tor liegt die westliche Bastion.
 
-[Stadtteile, Testlauf und Bilder](docs/aschenstadt.md) · [Abendrot](http://localhost:3000/?look=a) · [Mondlicht](http://localhost:3000/?look=b)
+[Übersicht und Spielbilder](docs/aschenhof.md) · [Abendrot](http://localhost:3000/?look=a) · [Mondlicht](http://localhost:3000/?look=b)
 
-![Marktplatz von Aschenstadt](docs/aschenstadt/markt.jpg)
-
-Die früheren Berichte zu [Grafik und Animation](docs/integration.md) und [Lichtvarianten](docs/licht.md) zeigen noch das Fährterminal.
+![Aschenhof](docs/aschenhof/Mauer.jpg)
 
 ## Lokal starten
 
@@ -45,7 +43,7 @@ Jede Figur startet mit 100 Leben und 100 Energie. Pro Sekunde kommen zehn Energi
 
 ### Rundweg durch Aschenstadt
 
-[Route mit Bildern und Testablauf](docs/aschenstadt.md)
+[Route mit Bildern und Testablauf](docs/aschenhof.md)
 
 Unter **Optionen** stellst du Lautstärke, Mausempfindlichkeit und 3D-Auflösung ein. Die Automatik begrenzt auf erkannten Software-Renderern die Pixelzahl stärker. Wenn die Mausfreigabe des Browsers blockiert ist, klicke **Weiterspielen** und drehe die Kamera mit gedrücktem Mausrad. Der Browser speichert den besten Solo- und Koop-Versuch getrennt. Zuerst zählt Überlebenszeit, bei Gleichstand die Zahl besiegter Gegner.
 
@@ -81,7 +79,7 @@ Die Domain muss auf den Host zeigen. Für Caddy müssen die öffentlichen Ports 
 - Der Colyseus-Server simuliert mit 30 Schritten und verschickt 15 Zustände pro Sekunde. Er entscheidet über Bewegung, Treffer, Gegner, Leben, Energie, Abklingzeiten und Runde. Der Client sagt auch Sprung und Dash voraus, gleicht offene Eingaben ab und interpoliert fremde Figuren. Kamera, Skelett, Partikel, Licht und räumliches Audio laufen lokal in Babylon.js.
 - [Leveldaten](shared/level.ts) und [Bewegung](shared/game.ts) verbinden Gelände, Kollisionen und Navigation. Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße. Figuren, Katana, Halle und Wrack sind eigene 3D-Modelle. Die 48 lokalen Tondateien verwenden [externe CC0-Quellen](ASSET_CREDITS.md).
 - [Der Testbericht der vorherigen Fassung](docs/testbericht.md) dokumentiert 33 Tests, eine aufgezeichnete Spielsequenz, zwei SDK-Clients, Koop in zwei Chromium-Prozessen, eine vollständige Solo-Runde und Messwerte. Für den nächsten Spieltest bleiben insbesondere Hardware mit dedizierter GPU, zwei unabhängige Internetanschlüsse und die Beurteilung von Eingabegefühl und Klang durch Menschen offen.
-- Das Spiel umfasst drei verbundene Stadtteile, zwei Gegnertypen und bis zu 16 Gegner allein oder 22 zu zweit. Die Kollisionen folgen vereinfachten Grundrissen. Es gibt keinen Doppelsprung, kein Luftkampfsystem, keine Wiederbelebung und keine rückwirkende Trefferberechnung. Räume leben im Arbeitsspeicher. Alte Clients müssen nach dem Serverwechsel neu laden.
+- Das Spiel umfasst einen befestigten Friedhof mit zwei Außenhöfen, zwei Gegnertypen und bis zu 16 Gegner allein oder 22 zu zweit. Die Kollisionen folgen vereinfachten Grundrissen. Es gibt keinen Doppelsprung, kein Luftkampfsystem, keine Wiederbelebung und keine rückwirkende Trefferberechnung. Räume leben im Arbeitsspeicher. Alte Clients müssen nach dem Serverwechsel neu laden.
 
 ## Ausgangsmaterial
 

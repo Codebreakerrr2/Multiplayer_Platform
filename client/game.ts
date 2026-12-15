@@ -51,6 +51,7 @@ export function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeo
       action = null
       model.fire(gun)
     },
+    cameraDistance: model.cameraDistance,
     bladeTip: model.bladeTip,
     palm: model.palm,
     get ninja() {
@@ -552,6 +553,9 @@ export async function makeGame(send: (input: Input) => void) {
     }
     const view = boom.pose(eye, yaw, pitch, sprint, dt, t)
     camera.position.set(view.x, view.y, view.z)
+    const gap = distance(eye, view)
+    local.cameraDistance(me.hp ? gap : Infinity)
+    other.cameraDistance(me.hp ? Infinity : gap)
     const cores = a.cores
       .filter((c) => !collapsed.has(c.owner))
       .map((c) => {

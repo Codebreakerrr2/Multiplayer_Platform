@@ -1313,7 +1313,7 @@ function cel(scene: Scene) {
       varying vec4 vColor;
       uniform vec3 eye, aura, impulseTint;
       uniform vec4 core0, core1, impulse;
-      uniform float pulse;
+      uniform float pulse, cameraFade;
       const vec3 lamp = ${isViolet ? 'vec3(.92,.9,1.04)' : 'vec3(1.08,.94,.79)'};
       const vec3 sky = ${isViolet ? 'vec3(.68,.69,.87)' : 'vec3(.73,.73,.77)'};
       const vec3 bounce = ${isViolet ? 'vec3(.052,.049,.075)' : 'vec3(.055,.049,.05)'};
@@ -1336,6 +1336,12 @@ function cel(scene: Scene) {
         return .985+.039*stain+grain*.028*(1.-smoothstep(.002,.009,fwidth(st.y)));
       }
       void main() {
+        // Near a wall or under the hero, fade geometry before it fills the view.
+        float depth = 1. / gl_FragCoord.w;
+        if (depth < 1.55 || cameraFade > 0.) {
+          float noise = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))));
+          if (min(1. - cameraFade, smoothstep(.72, 1.55, depth)) <= noise) discard;
+        }
         vec3 n=normalize(vNormal), v=normalize(eye-vPosition);
         vec3 key=normalize(vec3(-.64,.72,-.3));
         float strength=dot(n,key);
@@ -1377,6 +1383,7 @@ function cel(scene: Scene) {
         'world',
         'eye',
         'pulse',
+        'cameraFade',
         'aura',
         'core0',
         'core1',
@@ -1444,6 +1451,11 @@ export function createHero(scene: Scene, partner: boolean) {
 
   return {
     root,
+    cameraDistance(horizontal: number) {
+      // A low camera can look straight through the avatar toward the sky.
+      // Fade the entire silhouette together, including the scarf and weapon.
+      material.setFloat('cameraFade', 1 - ease((horizontal - 1.45) / 0.85))
+    },
     fire(gun: Weapon) {
       lastGun = gun
       fired = 0

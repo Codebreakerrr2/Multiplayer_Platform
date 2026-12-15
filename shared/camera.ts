@@ -1,9 +1,14 @@
 import { HALF_X, HALF_Z, groundAt, BLOCKS, type Point } from './game'
 
-// Clip the camera arm at the first padded building face. When backed into
-// a corner, lift above the hero instead of passing through her head.
+// The camera and the server ray share a fixed pivot. Collision may
+// shorten the distance behind it but never rotates the player's aim.
+export const EYE_HEIGHT = 1.92
+export const MIN_PITCH = -1.42
+export const MAX_PITCH = 0.94
 export type Focus = Point & { y?: number }
 export function armLength(p: Focus, yaw: number, pitch: number, length: number) {
+  const height = (p.y ?? 0) + EYE_HEIGHT
+  const slope = Math.tan(pitch)
   const x = -Math.sin(yaw),
     z = -Math.cos(yaw)
   for (const b of BLOCKS) {
@@ -18,33 +23,33 @@ export function armLength(p: Focus, yaw: number, pitch: number, length: number) 
     const farX = Math.abs(x) < 1e-6 ? Infinity : (sx + Math.sign(x) * rx) / x
     const farZ = Math.abs(z) < 1e-6 ? Infinity : (sz + Math.sign(z) * rz) / z
     const near = Math.max(0, nearX, nearZ)
-    if (near > Math.min(farX, farZ, length)) continue
-    const surface = Math.max(0, Math.min(near, length))
-    const y = (p.y ?? 0) + 1.92 + surface * Math.tan(pitch)
-    if (y <= b.height + 0.25) length = near
+    const far = Math.min(farX, farZ, length)
+    if (near > far) continue
+    const top = b.height + 0.25
+    if (height + near * slope <= top) length = near
+    // Looking up can put the camera through the top of a low wall.
+    else if (slope < 0 && height + far * slope <= top) length = (top - height) / slope
   }
-  // Clip against the raised battery and parapet as well as solid walls.
-  for (let d = 0.12; d < length; d += 0.12) {
+  // Sample the endpoint too. Shorten steps at steep angles to keep the
+  // near plane clear of the ground, including when looking almost straight up.
+  const steps = Math.ceil((length * Math.hypot(1, slope)) / 0.1)
+  for (let i = 1; i <= steps; i++) {
+    const d = (length * i) / steps
+    const floor = groundAt(p.x + d * x, p.z + d * z)
     if (
       Math.abs(p.x + d * x) > HALF_X - 0.15 ||
       Math.abs(p.z + d * z) > HALF_Z - 0.15 ||
-      groundAt(p.x + d * x, p.z + d * z) > (p.y ?? 0) + 1.55 + d * Math.tan(pitch)
-    )
-      return d - 0.12
+      floor + 0.27 > height + d * slope
+    ) {
+      const previous = (length * (i - 1)) / steps
+      if (slope < 0 && floor + 0.27 > height + d * slope)
+        return Math.max(previous, (floor + 0.27 - height) / slope)
+      return previous
+    }
   }
   return length
 }
 
 export function cameraReach(pitch: number, rush: number) {
   return (5.15 + 0.68 * rush) * Math.cos(pitch)
-}
-
-// Center ray for the normal third-person camera, including compressed views near walls.
-export function framing(arm: number, pitch: number, riseDelta = 0) {
-  const close = Math.max(0, 1 - arm / 3.5)
-  const y = Math.max(1.44, 1.92 + Math.tan(pitch) * arm) + close * 3.8
-  // A compressed boom would put the feet behind the ability row.
-  const bottom = Math.atan2(y + riseDelta, arm) - 0.335
-  const focus = Math.atan2(y - (1.92 - 0.42 * close), Math.max(0.05, arm))
-  return { y, pitch: Math.max(bottom, Math.min(1.335, focus)) }
 }

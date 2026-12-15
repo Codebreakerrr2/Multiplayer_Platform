@@ -1,4 +1,5 @@
 import type { Input, Power, Weapon } from '../shared/game'
+import { MIN_PITCH, MAX_PITCH } from '../shared/camera'
 import { mouseScale } from './sound'
 
 export class Controls {
@@ -57,7 +58,7 @@ export class Controls {
     window.addEventListener('mousemove', (e) => {
       if (!this.active || (this.fallback && !(e.buttons & 4))) return
       this.yaw += e.movementX * mouseScale()
-      this.pitch = Math.max(-0.1, Math.min(0.94, this.pitch + e.movementY * mouseScale()))
+      this.pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, this.pitch + e.movementY * mouseScale()))
     })
     canvas.addEventListener('mousedown', (e) => {
       if (!this.active) return

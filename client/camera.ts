@@ -1,11 +1,10 @@
 import type { Point } from '../shared/game'
-import { armLength, cameraReach, framing, type Focus } from '../shared/camera'
+import { armLength, cameraReach, EYE_HEIGHT, type Focus } from '../shared/camera'
 export { armLength } from '../shared/camera'
 
 export class Boom {
   private arm = 5
   private pulse = 0
-  private rise = 0
   private rush = 0
 
   impact(amount: number) {
@@ -14,19 +13,16 @@ export class Boom {
 
   pose(p: Focus, yaw: number, pitch: number, sprint: boolean, dt: number, t: number) {
     const height = p.y ?? 0
-    this.rise += (height - this.rise) * (1 - Math.exp(-14 * dt))
-    this.rise = Math.min(height + 0.28, Math.max(height - 0.28, this.rise))
     this.rush += (Number(sprint) - this.rush) * (1 - Math.exp(-8 * dt))
-    const target = armLength({ ...p, y: this.rise }, yaw, pitch, cameraReach(pitch, this.rush))
+    const target = armLength(p, yaw, pitch, cameraReach(pitch, this.rush))
     this.arm = Math.min(target, this.arm + (target - this.arm) * (1 - Math.exp(-11 * dt)))
-    const frame = framing(this.arm, pitch, this.rise - height)
     this.pulse *= Math.exp(-13 * dt)
     return {
       x: p.x - Math.sin(yaw) * this.arm,
-      y: frame.y + this.rise,
+      y: height + EYE_HEIGHT + this.arm * Math.tan(pitch),
       fov: 1.02 + 0.075 * this.rush,
       z: p.z - Math.cos(yaw) * this.arm,
-      pitch: frame.pitch + Math.sin(t * 68) * this.pulse,
+      pitch: pitch + Math.sin(t * 68) * this.pulse,
       roll: Math.sin(t * 51) * this.pulse * 0.55,
     }
   }

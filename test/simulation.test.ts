@@ -514,12 +514,12 @@ test('Gun rays respect cover, range, falloff and airborne targets', () => {
   e.x = 5
   e.height = 3
   assert.equal(trace(p, 'pistol', targets).size, 0)
-  // At the normal camera's upward limit the high target remains out of view.
   assert.equal(trace({ ...p, pitch: -0.1 }, 'pistol', targets).size, 0)
+  assert.equal(trace({ ...p, pitch: -Math.atan2(2.2, 4) }, 'pistol', targets).get(e)?.zone, 'body')
   e.height = 0.6
   e.x = 1
   assert.equal(trace(p, 'pistol', targets).get(e)?.zone, 'body')
-  p.pitch = -0.085
+  p.pitch = -Math.atan2(0.294, 8)
   assert.equal(trace(p, 'pistol', targets).get(e)?.zone, 'head')
 })
 
@@ -552,4 +552,15 @@ test('Held fire is rifle-only, rate limited and stops on release or absent input
       assert.deepEqual(p.ammo.rifle, { loaded: 30, reserve: 86 })
     }
   }
+})
+
+test('Shots remain centered with the player backed against the eastern ruin', () => {
+  const { p, targets } = arena([9.39, -4])
+  Object.assign(p, { x: 15.39, z: -4, yaw: -Math.PI / 2, pitch: Math.atan2(0.82, 6) })
+  assert.equal(trace(p, 'pistol', targets).get(targets[0])?.zone, 'body')
+  p.pitch = Math.atan2(0.306, 6)
+  assert.equal(trace(p, 'rifle', targets).get(targets[0])?.zone, 'head')
+  p.yaw = Math.PI / 2
+  targets[0].x = 20
+  assert.equal(trace(p, 'pistol', targets).size, 0)
 })

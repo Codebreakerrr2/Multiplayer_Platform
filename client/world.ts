@@ -1,3 +1,4 @@
+import { cinders } from './cinders'
 import '@babylonjs/core/Shaders/default.vertex'
 import '@babylonjs/core/Shaders/default.fragment'
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
@@ -104,6 +105,7 @@ export function buildWorld(scene: Scene) {
   sunlight.diffuse = isViolet ? new Color3(0.86, 0.85, 1) : new Color3(1, 0.78, 0.56)
   sunlight.intensity = 0.95
 
+  const ash = cinders(scene)
   const paint = enamel(scene)
   const { halos, gateMotion } = buildCity(scene, paint)
   const deck = surroundings(scene, 'pier')
@@ -144,6 +146,7 @@ export function buildWorld(scene: Scene) {
   })
   return (timeSeconds: number, run?: import('../shared/survival').Run, tick = 0) => {
     gateMotion(run, tick)
+    ash.setFloat('t', timeSeconds)
     halos.setFloat('t', timeSeconds)
     sky.setFloat('t', timeSeconds)
     deck.setFloat('t', timeSeconds)

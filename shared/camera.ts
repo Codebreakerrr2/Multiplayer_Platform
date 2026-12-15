@@ -1,5 +1,5 @@
 import { gateX } from './survival'
-import { WEST } from './level'
+import { WEST, crossing, farm } from './level'
 import { HALF_X, HALF_Z, groundAt, BLOCKS, type Point } from './game'
 
 // The camera and the server ray share a fixed pivot. Collision may
@@ -38,7 +38,24 @@ export function armLength(p: Focus, yaw: number, pitch: number, length: number) 
   const steps = Math.ceil((length * Math.hypot(1, slope)) / 0.1)
   for (let i = 1; i <= steps; i++) {
     const d = (length * i) / steps
-    const floor = groundAt(p.x + d * x, p.z + d * z)
+    const u = p.x + d * x,
+      v = p.z + d * z
+    const floor = groundAt(u, v)
+    // Keep an elevated boom under the beams at the portals without changing aim.
+    if (height + d * slope > 4.5) {
+      const inCrossing = u > crossing.west - 0.9 && u < crossing.east + 0.9
+      const ceiling =
+        u > 42.85 && u < 49.5 && Math.abs(v) < 5.96
+          ? 4.56
+          : inCrossing && Math.abs(v - crossing.bridge) < 4.4
+            ? 5.39
+            : inCrossing && Math.abs(v - crossing.tunnel) < 4.1
+              ? 3.25 + Math.sqrt(Math.max(0, 15.2 - (v - crossing.tunnel) ** 2))
+              : u > farm.west - 0.5 && u < farm.east + 0.5 && Math.abs(v) < farm.half
+                ? 4.51
+                : Infinity
+      if (height + d * slope >= ceiling) return (length * (i - 1)) / steps
+    }
     if (
       (p.gateLocked && p.x + d * x > gateX - 0.5) ||
       p.x + d * x < WEST + 0.15 ||

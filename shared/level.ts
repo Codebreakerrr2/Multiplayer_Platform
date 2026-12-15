@@ -1,5 +1,5 @@
 // Aschenstadt · fortress cemetery, western gate and eastern burial ground.
-export const HALF_X = 88
+export const HALF_X = 142
 export const WEST = -48
 export const HALF_Z = 28
 export const BODY = 0.4
@@ -70,13 +70,13 @@ export const BLOCKS: Obstacle[] = [
   // Eastern ossuary and processional road.
   block('brick', 21, 31, -16, -15, 4),
   block('tower', 38, 44, -24, -18, 8),
-  block('tower', 38, 44, 5, 11, 8),
+  block('market', 37, 45, 5, 7.7, 3.3),
   block('ruin', 25, 36, 19, 20, 3),
   block('cart', 21, 23, -8, -4, 2.3),
   block('tomb', 28, 32, -8, -5.5, 1.7),
   block('cage', 32, 34, 4, 6, 2.8),
   block('tree', 20, 23, 5, 8, 8),
-  block('tomb', 39, 41, -5, -1, 1.6),
+  block('market', 39, 41, -5, -1, 1.6),
 ]
 // The eastern curtain has a single eight-metre arch. The moving grille is per room.
 export const market = [
@@ -86,15 +86,37 @@ export const market = [
   block('market', 54, 62, 9, 17, 10),
   block('market', 67, 77, -23, -14, 11),
   block('market', 68, 76, 11, 20, 8),
-  block('market', 80, 85, -9, -3, 9),
-  block('market', 80, 85, 4, 15, 12),
+  block('market', 78, 83, -8, -3, 9),
+  block('market', 78, 83, 4, 8, 12),
   block('market', 68, 72, -2, 2, 2.4),
-  block('market', 61, 64, -5, -3, 2.6),
-  block('market', 73, 76, 5, 7, 2.6),
+  block('market', 63, 66, -12, -10, 2.6),
+  block('market', 63, 66, 9, 11, 2.6),
   block('market', 35.5, 36.5, 2, 2.7, 2.6),
   block('market', 56.5, 57.5, 2, 2.7, 2.6),
 ]
-BLOCKS.push(...market)
+// Two eight-metre passages flank the spillway. The barn has doors at both ends.
+export const crossing = { west: 87, east: 104, bridge: 12, tunnel: -12, half: 4 }
+export const farm = { west: 121, east: 135, half: 7, door: 3 }
+const { west: l, east: r, half: k, bridge: b, tunnel: t } = crossing
+const { west: a, east: d, half: f, door: v } = farm
+BLOCKS.push(
+  ...market,
+  block('market', l, r, -28, t - k, 9),
+  block('market', l, r, t + k, b - k, 1.15),
+  block('market', l, r, b + k, 28, 1.15),
+  block('market', a, d, -f, -f + 0.4, 6),
+  block('market', a, d, f - 0.4, f, 6),
+  ...[a, d - 0.4].flatMap((x) => [
+    block('market', x, x + 0.4, -f, -v, 6),
+    block('market', x, x + 0.4, v, f, 6),
+  ]),
+  block('market', 110, 113, 5, 8, 2.1),
+  block('market', 114, 117, -9, -6, 9),
+  block('market', 124, 129, 14, 19, 10),
+  block('market', 119, 132, -23, -16, 5.5),
+  block('market', 106, 113, 17, 21, 2.4),
+  block('market', 135, 140, -15, -11, 2),
+)
 export const TERRACES = [
   { left: 56, right: 69, ramp: 5, near: 21, far: 25, height: 2.4 },
   WALKWAY,

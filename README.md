@@ -1,6 +1,6 @@
 # Himmelsflut · Aschenstadt
 
-**Überlebe fünf Wellen im Aschenhof und am Altmarkt.** Solo und Koop starten auf der Ostseite des Friedhofs. Am Ende jeder Welle bleiben zehn Sekunden für Käufe und einen Positionswechsel. Wer noch steht, erhält bis zu 25 Lebenspunkte zurück. In Welle fünf kommt der Eisenrichter.
+**Überlebe fünf Wellen zwischen Aschenhof und Windhof.** Solo und Koop starten auf der Ostseite des Friedhofs. Am Ende jeder Welle bleiben zehn Sekunden für Käufe und einen Positionswechsel. Wer noch steht, erhält bis zu 25 Lebenspunkte zurück. In Welle fünf kommt der Eisenrichter.
 
 Du startest mit Katana und Pistole. **1** zieht das Katana, **2** die aktuelle Schusswaffe. Der Waffenstand liegt vor dem Tor auf der linken Seite. Ein Kauf ersetzt deine bisherige Schusswaffe. Der Munitionsvorrat gilt pro Waffe für die ganze Partie.
 
@@ -13,18 +13,18 @@ Du startest mit Katana und Pistole. **1** zieht das Katana, **2** die aktuelle S
 
 Jeder Abschuss bringt je nach Gegner 100 bis 1.500 Flutmarken. Ein tödlicher Kopftreffer bringt weitere 35. Wer beim Ausschalten geholfen hat, bekommt 60 % des Grundwerts. Dazu kommen für beide pro Welle 350 plus 50 mal die Wellennummer. Die Revanche setzt Guthaben, Ausrüstung, Tor und Titanherz zurück.
 
-Im Altmarkt führen Gassen zwischen sechs Häusern zu Marktständen, einem Brunnen und einem erhöhten Weg. Die Häuser sind Kulissen. Die Außenwege sind begehbar.
+Im Altmarkt führen Gassen zwischen sechs Häusern zu Marktständen, einem Brunnen und einem erhöhten Weg. Am Brunnen teilt sich die Straße. Links geht es über den gedeckten Nordsteg, rechts durch Stollen 07. Beide Wege führen zum Windhof. Die Scheune hat vorne und hinten ein offenes Tor. Die glühenden Risse im Asphalt sind rein optisch.
 
 [Abnahme der fünf Wellen](docs/ashen-survival-m1.md) · [Übersicht und Spielbilder](docs/aschenhof.md) · [Abendrot](http://localhost:3000/?look=a) · [Mondlicht](http://localhost:3000/?look=b)
 
-![Aschenhof](docs/aschenhof/Mauer.jpg)
+![Vom Nordkai zum Windhof](docs/nordkai.jpg)
 
 ## Lokal starten
 
 Du brauchst Node.js ab 22.12, npm und einen aktuellen Desktop-Browser mit WebGL 2, Maus und Tastatur. Für einen frischen Checkout im Terminal ausführen.
 
 ```sh
-git clone --branch feature/ashen-survival-m1 https://github.com/Codebreakerrr2/Multiplayer_Platform.git
+git clone --branch feature/ashen-overland https://github.com/Codebreakerrr2/Multiplayer_Platform.git
 cd Multiplayer_Platform
 npm ci
 npm run dev

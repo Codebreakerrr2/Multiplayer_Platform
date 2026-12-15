@@ -45,7 +45,15 @@ export function runHud(s: Snapshot, p: Player) {
     )
   }
   const info = [
-    p.x > gateX ? 'ALTMARKT' : 'ASCHENHOF',
+    p.x > 104
+      ? 'WINDHOF'
+      : p.x > 87
+        ? p.z > 0
+          ? 'NORDSTEG'
+          : 'STOLLEN 07'
+        : p.x > gateX
+          ? 'ALTMARKT'
+          : 'ASCHENHOF',
     !run.opened
       ? bearing('gate') + '  ·  ' + offers.gate.price.toLocaleString('de-DE') + ' ◆'
       : p.gateLocked

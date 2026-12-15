@@ -1,3 +1,4 @@
+import { outskirts } from './outskirts'
 import { marketWard } from './market'
 import { WEST } from '../shared/level'
 import { Halos } from './halos'
@@ -244,6 +245,7 @@ export function buildCity(scene: Scene, paint: ShaderMaterial) {
   BLOCKS.forEach((b, i) => {
     if (b.kind !== 'market') prop(sector(b.x, b.z), b, i, halos)
   })
+  outskirts(sector, halos)
   const gateMotion = marketWard(scene, paint, sector, halos)
   for (const w of TERRACES) {
     const g = sector(w.left, w.near)
@@ -402,6 +404,7 @@ export function buildCity(scene: Scene, paint: ShaderMaterial) {
     for (const across of [true, false]) {
       const end = across ? HALF_Z : HALF_X
       for (let i = 0, u = (across ? -end : WEST) + 3; u < end; u += 7, i++) {
+        if ((across && side > 0) || (!across && u > 80)) continue
         const n = (i * 17 + (across ? 3 : 6) + side * 2 + 19) % 13
         const d = (across ? (side < 0 ? -WEST : HALF_X) : HALF_Z) + 8 + (n % 4) * 2
         const x = across ? side * d : u,
@@ -459,6 +462,7 @@ export function buildCity(scene: Scene, paint: ShaderMaterial) {
     for (const across of [true, false]) {
       const end = across ? HALF_Z : HALF_X
       for (let u = (across ? -end : WEST) + 4; u < end; u += 8) {
+        if ((across && side > 0) || (!across && u > 80)) continue
         const x = across ? side * ((side < 0 ? -WEST : HALF_X) + 1) : u,
           z = across ? u : side * (HALF_Z + 1),
           g = sector(x, z)
@@ -481,7 +485,7 @@ export function buildCity(scene: Scene, paint: ShaderMaterial) {
         }
       }
     }
-  for (const x of [WEST, HALF_X])
+  for (const x of [WEST])
     for (const z of [-HALF_Z, HALF_Z])
       tower(sector(x, z), x + Math.sign(x) * 2, z + Math.sign(z) * 2, 3.3, 12)
   for (const [key, g] of chunks) g.finish(scene, paint, 'Aschenstadt ' + key).freezeWorldMatrix()

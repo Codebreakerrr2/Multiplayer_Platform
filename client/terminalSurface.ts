@@ -146,10 +146,10 @@ export const rubble = (() => {
 // Bake the surface in metres, once. Grime, plank grain, debris and wall
 // shadows share one texture. The live shader only has to animate the water.
 export function paving(scene: Scene, lamps: readonly [number, number, number][] = []) {
-  const size = 2048
-  const tex = new DynamicTexture('Fährterminal', size, scene, true)
+  const size = 4096
+  const tex = new DynamicTexture('Fährterminal', { width: size, height: 1536 }, scene, true)
   const c = tex.getContext() as CanvasRenderingContext2D
-  c.scale(size / (HALF_X * 2), size / (HALF_Z * 2))
+  c.scale(size / (HALF_X * 2), 1536 / (HALF_Z * 2))
   c.translate(HALF_X, HALF_Z)
   let seed = 164
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -246,6 +246,69 @@ export function paving(scene: Scene, lamps: readonly [number, number, number][] 
     const a = random() * Math.PI * 2,
       r = 2.7 + random() * 1.08
     wash(-10 + r * Math.cos(a), -3.75 + r * Math.sin(a), 0.24 + random() * 0.54, '#501f1acf')
+  }
+  // Paint the route once, underneath the static occlusion pass.
+  c.save()
+  c.fillStyle = '#483c31'
+  c.fillRect(85, -28, HALF_X - 85, 56)
+  for (let i = 0; i < 2900; i++) {
+    const x = 85 + random() * (HALF_X - 85),
+      z = random() * 56 - 28
+    wash(x, z, 0.15 + random() * 1.5, i % 2 ? '#201b1a99' : '#80734c70', 0.72)
+  }
+  function road(side: number, offset: number, width: number, colour: string, dash: number[] = []) {
+    c.beginPath()
+    c.moveTo(20, offset)
+    c.bezierCurveTo(32, offset - 1, 39, offset, 52, offset)
+    c.bezierCurveTo(63, offset, 65, offset + side * 5.8, 73, offset + side * 6.2)
+    c.bezierCurveTo(78, offset + side * 6.2, 81, offset + side * 12, 87, offset + side * 12)
+    c.lineTo(103, offset + side * 12)
+    c.bezierCurveTo(109, offset + side * 12, 111, offset + side * 1.5, 119, offset)
+    c.lineTo(119.3, offset)
+    c.lineWidth = width
+    c.setLineDash(dash)
+    c.strokeStyle = colour
+    c.stroke()
+  }
+  for (const [width, col] of [
+    [8.9, '#292425'],
+    [8.47, '#796c5d'],
+    [8.27, '#27272c'],
+    [7.94, '#39393e'],
+  ] as const)
+    for (const side of [-1, 1]) road(side, 0, width, col)
+  for (const side of [-1, 1]) {
+    for (const o of [-2.4, -1.38, 1.38, 2.4]) road(side, o, 0.35, '#17182060')
+    road(side, 3.68 * side, 0.088, '#978668')
+    road(side, 0.125 * side, 0.106, '#bf873f', [2.1, 1.76])
+  }
+  c.setLineDash([])
+  for (let i = -5; i <= 5; i++) (c.fillStyle = '#b8aa8a99'), c.fillRect(42.1, i * 0.67, 1.56, 0.31)
+  for (let i = 0; i < 2400; i++) {
+    const x = 18 + random() * 124,
+      z = random() * 35 - 17.5
+    wash(x, z, 0.11 + random() * 0.86, i % 3 ? '#13131a77' : '#a597783d', 0.5)
+  }
+  for (let i = 0; i < 130; i++)
+    crack(
+      21 + random() * 105,
+      random() * 24 - 12,
+      random() * 6,
+      3 + Math.floor(random() * 4),
+      0.02 + random() * 0.065,
+    )
+  c.restore()
+
+  for (let j = 0; j < 1250; j++) {
+    const x = 103 + random() * 39,
+      z = random() * 56 - 28
+    wash(x, z, 0.29 + random() * 2.2, '#48342999', 0.67)
+  }
+  for (let i = 0; i < 44; i++) {
+    const x = 121 + 0.317 * i
+    c.fillStyle = i % 3 ? '#443129' : '#523a2f'
+    c.fillRect(x, -7, 0.314, 14)
+    for (const z of [-4.7, -1.3, 1.3, 4.7]) line('#140e0c96', 0.026, x, z, x + 0.32, z)
   }
   const shade = '#1b1519'
   for (const b of BLOCKS) {

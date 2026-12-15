@@ -61,6 +61,7 @@ export function beginRun(s: Snapshot, spawn: Spawn) {
     p.ammo.shotgun.reserve = 35
     Object.assign(p, atRest(32, -i * 1.6), {
       yaw: Math.PI / 2,
+      pitch: 0.043,
       gateLocked: true,
       wallet: { marks: 0, earned: 0, gun: 'pistol', heart: false },
     })

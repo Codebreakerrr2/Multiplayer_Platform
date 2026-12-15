@@ -9,7 +9,7 @@ export class Halos {
   private positions: number[] = []
   private uv: number[] = []
   private indices: number[] = []
-  add(x: number, y: number, z: number, green = false) {
+  add(x: number, y: number, z: number, green: boolean | 'cyan' = false) {
     const n = this.positions.length / 3
     for (const [u, v] of [
       [-1, -1],
@@ -18,7 +18,7 @@ export class Halos {
       [-1, 1],
     ]) {
       this.positions.push(x, y, z)
-      this.uv.push(u + (green ? 4 : 0), v)
+      this.uv.push(u + (green === 'cyan' ? 8 : green ? 4 : 0), v)
     }
     this.indices.push(n, n + 1, n + 2, n, n + 2, n + 3)
   }
@@ -42,10 +42,10 @@ export class Halos {
    varying vec3 hue;
    void main(){
     float green=step(2.,uv.x);
-    offset=uv-vec2(4.*green,0.);
+    float cyan=step(6.,uv.x); offset=uv-vec2(4.*(green+cyan),0.);
     float f=.94+.09*sin(t*9.+position.x*16.)+.065*sin(t*17.+position.z);
     hue=mix(vec3(1.,.32,.045)*f,vec3(.29,.83,.47)*.73,green);
-    vec4 p=view*vec4(position,1.);
+    hue=mix(hue,vec3(.025,.43,.65),cyan);vec4 p=view*vec4(position,1.);
     p.xy+=offset*mix(1.65*f,1.08,green);
     p.z-=.29;
     gl_Position=projection*p;

@@ -12,8 +12,8 @@ function tint(amber: number, violet: number) {
 }
 
 export const palette = `
-const vec3 fogColor = ${tint(0x39383a, 0x746e86)};
-const vec3 horizon = ${tint(0x514b49, 0x93869c)};
+const vec3 fogColor = ${tint(0x503b3c, 0x514f68)};
+const vec3 horizon = ${tint(0xb7532e, 0x8e809f)};
 const vec3 sunColor = ${tint(0xff9a47, 0xccc6fc)};
 const vec3 highLight = ${tint(0xeee0ca, 0xdcdff9)};
 const vec3 skylight = ${tint(0xaaa7a6, 0x9996bd)};
@@ -81,6 +81,15 @@ void main() {
   ocean+=sunColor*.13*backlight;
   sky=mix(sky,ocean,water);
   sky=mix(fogColor,sky,veil)+sunColor*glow*.037;
+  float dusk=smoothstep(14.,42.,eye.x)*(1.-smoothstep(80.,111.,eye.x));
+  float ash=noise2(bank*1.45+t*.013)*.48+noise2(bank*3.1)*.32+noise2(bank*9.)*.14;
+  vec3 smoke=mix(vec3(.12,.078,.099),vec3(.77,.24,.079),clamp(.84-1.42*h+ash*.58,0.,1.));
+  smoke*=.48+.85*ash;
+  sky=mix(sky,smoke,dusk*.8);
+  vec3 moon=normalize(vec3(.94,.39,-.31));
+  float disk=length(d-moon);
+  sky+=dusk*vec3(1.,.51,.19)*(.35*exp(-disk*7.)+(1.-smoothstep(.056,.059,disk))*(1.-ash*.6));
+  sky=mix(sky,sky*vec3(.71,.74,.98)+vec3(.054,.095,.17)*(1.-smoothstep(.0,.63,h)),smoothstep(89.,120.,eye.x));
   gl_FragColor=vec4(sky,1.);
 }`
 
@@ -149,6 +158,37 @@ void main() {
     stone=vec3(.016,.047,.036)+vec3(.18,.61,.32)*pow(swirl,3.)*smoothstep(.2,2.5,r);
   }
   stone+=vec3(.05,.17,.08)*exp(-.15*dot(p-vec2(-10.5,5.3),p-vec2(-10.5,5.3)));
+  if(p.x>19.){
+    float rock=noise2(p*21.)*.18+noise2(p*3.7)*.4+noise2(p*.83)*.42;
+    stone*=.59+.69*rock;
+    float lane=abs(p.y);
+    float bridge=step(87.,p.x)*step(p.x,104.);
+    if(bridge>.5&&lane>16.||bridge>.5&&lane<8.)stone=vec3(.032,.077,.096)+vec3(.14,.28,.31)*pow(ripple,4.);
+    if(bridge>.5&&p.y< -8.)stone*=.51;
+    if(p.x>104.)stone=mix(stone,stone*vec3(.82,.93,1.14)+vec3(.025,.028,.05)*ripple,.9);
+    vec2 shift=vec2(44.,0.)-p;
+    stone+=vec3(.024,.31,.4)*exp(-abs(shift.x)*.23)*(.3+glint*1.66)*(1.-smoothstep(1.,10.,lane));
+    // Fissures erode into narrow tributaries. The light pools over the wet lip.
+    if(p.x<85.){
+      float erode=abs(noise2(p*.34+rock*.28)+.12*noise2(p*1.58)-.566);
+      float band=abs(p.y-1.66*sin(p.x*.47)-.39*puddle+.81);
+      float reach=smoothstep(23.,31.,p.x)*(1.-smoothstep(43.,49.,p.x))+smoothstep(51.,56.,p.x)*(1.-smoothstep(76.,84.,p.x));
+      float zone=(1.-smoothstep(.35,4.,band)) * reach;
+      float hot=exp(-erode*18.)*zone*(.83+.17*sin(t*2.85+p.x+rock));
+      float seam=1.-smoothstep(.012,.036+fwidth(p.x)*.11,erode);
+      stone*=1.-.77*zone*smoothstep(.15,.55,rock);
+      stone+=vec3(1.,.182,.018)*hot*1.23+vec3(1.,.47,.06)*seam*zone*(.5+rock);
+      stone+=vec3(.38,.063,.01)*zone*(.48+glint);
+    }
+    stone*=1.-.59*step(121.,p.x)*step(p.x,135.)*step(lane,7.);
+  }
+  if(p.x>101.){
+    float gravel=noise2(p*13.9)+.49*noise2(p*35.);
+    float yard=smoothstep(103.,115.,p.x)*(1.-step(121.,p.x)*step(p.x,135.)*step(abs(p.y),7.));
+    stone=mix(stone,vec3(.162,.129,.117)*gravel+vec3(.07,.08,.105)*ripple,yard*.69);
+    stone+=vec3(.11,.12,.17)*smoothstep(6.,29.,length(pos-eye))*yard;
+    stone+=vec3(.39,.17,.044)*exp(-abs(p.x-120.)*.63-abs(abs(p.y)-3.36)*.78)*(.21+glint);
+  }
   stone*=1.-contactShadow(pos);
   float sun=max(0.,dot(ray.xz,sunDir.xz));
   float reflectionMask=smoothstep(.115,.36,c.r+c.g);
@@ -186,7 +226,7 @@ void main() {
   float dust=hash(floor(sheet*130.));
   float close=1.-smoothstep(12.,42.,dist);
   vec3 dye=tint.rgb*(.945+close*(.16*(wear-.65)+.076*(dust-.5)));
-  if(abs(n.y)<.7 && tint.r>.27 && abs(tint.r-tint.b)<.145){
+  if(pos.x<105. && abs(n.y)<.7 && tint.r>.27 && abs(tint.r-tint.b)<.145){
     vec2 block=vec2((pos.x+pos.z)*1.11,pos.y*2.38);
     block.x+=.5*mod(floor(block.y),2.);
     vec2 joint=min(fract(block),1.-fract(block));
@@ -194,6 +234,11 @@ void main() {
     float mortar=smoothstep(.018,.083,edge+.035*(wear-.65));
     dye*=mix(.48,.82+.29*hash(floor(block)),mortar);
     dye+=vec3(.055)*(smoothstep(.06,.085,edge)-smoothstep(.085,.15,edge));
+  }
+  if(pos.x>105. && pos.y<6.2 && abs(n.y)<.4 && tint.r>tint.g*1.45){
+    float fibre=noise2(sheet*vec2(54.,1.5))+.29*noise2(sheet*vec2(88.,3.));
+    dye*=.62+.58*fibre;
+    dye=mix(dye,vec3(.17,.124,.095),smoothstep(.81,1.14,wear+.32*(1.-smoothstep(.0,1.6,pos.y)))*.57);
   }
   float rust=smoothstep(.87,1.1,wear)*smoothstep(.12,.33,dye.r);
   dye=mix(dye,vec3(.30,.154,.096),rust*.21*close);
@@ -207,14 +252,30 @@ void main() {
   c+=magic(pos.xz)*(.18+.43*dye)*(1.-smoothstep(1.8,5.1,pos.y));
   float local=${atLamps('sconce')};
   c+=lampColor*local*(.22+.66*dye)*${isViolet ? '.72' : '1.'};
+  if(pos.x>20.){
+    float rural=smoothstep(83.,113.,pos.x);
+    c*=mix(vec3(.86,.79,.78),vec3(.67,.73,.92),rural);
+    c*=.81+.28*noise2(sheet*.81)+.13*streaks;
+    vec2 ne=abs(vec2(pos.x-46.,pos.y-5.));
+    c+=vec3(.018,.28,.36)*exp(-ne.x*.44-ne.y*.84);
+    c+=vec3(.31,.065,.012)*exp(-pos.y*.91)*(1.-rural)*(.3+.7*wear);
+    c+=vec3(.43,.201,.054)*exp(-.39*abs(pos.x-120.5)-.59*abs(pos.y-4.)-.49*abs(abs(pos.z)-3.36));
+    c*=1.-.48*step(121.,pos.x)*step(pos.x,135.)*step(abs(pos.z),6.82)*step(pos.y,5.9);
+  }
   if(tint.a>.5) c=mix(lampColor,highLight,smoothstep(.53,1.,tint.g))*${isViolet ? '.93' : '1.12'}+.09*tint.rgb;
   if(tint.a>1.5)c=vec3(.62,1.,.72);
+  if(tint.a>2.5)c=vec3(.28,.92,1.);
   // Silhouettes fade in layers, with a low bank of sea mist under the cranes.
   float height=1.-smoothstep(.8,8.5,pos.y);
   float nearFog=smoothstep(10.,49.,dist)*(.105+.17*height);
   float haze=mix(nearFog,.89,smoothstep(30.,95.,dist));
   vec3 mist=fogColor+sunColor*glow*(.18+.21*height);
-  c=mix(c,mist,haze);
+  float east=smoothstep(20.,57.,cameraPosition.x);
+  float night=smoothstep(78.,111.,cameraPosition.x);
+  mist=mix(mist,vec3(.58,.235,.127),east*.69);
+  mist=mix(mist,vec3(.235,.267,.364),night);
+  haze+=east*(.26+.1*height)*smoothstep(12.,64.,dist);
+  c=mix(c,mist,min(.98,haze));
   c+=.045*highLight*glow*smoothstep(22.,35.,dist)*max(0.,n.y);
   c+=highLight*glow*smoothstep(16.,62.,dist)*.053;
   gl_FragColor=vec4(c,1.);

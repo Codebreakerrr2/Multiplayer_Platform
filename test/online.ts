@@ -354,6 +354,21 @@ async function checkAirCut() {
   await Promise.all(pair.map((peer) => peer.room.leave()))
 }
 
+async function checkAcid() {
+  const a = observe(await new Client(endpoint).create('kai'))
+  const b = observe(await new Client(endpoint).joinById(a.room.roomId))
+  for (const peer of [a, b]) peer.room.send('ready')
+  await until('Identischer Saeureflug und Einschlag', () =>
+    [a, b].every((p) => p.events.some((e) => e.type === 'attack' && e.cue === 'sizzle')),
+  )
+  const s = Array.from(a.frames.values()).find((f) => f.acid?.length && b.frames.has(f.tick))!
+  assert.deepEqual(s.acid, b.frames.get(s.tick)!.acid)
+  assert.deepEqual(
+    a.events.filter((e) => e.type === 'attack' && e.cue),
+    b.events.filter((e) => e.type === 'attack' && e.cue),
+  )
+  await Promise.all([a, b].map((peer) => peer.room.leave()))
+}
 async function checkHorde() {
   const a = observe(await new Client(endpoint).create('kai', { horde: true }))
   const b = observe(await new Client(endpoint).joinById(a.room.roomId))
@@ -398,6 +413,7 @@ async function checkHorde() {
   await Promise.all([a, b].map((peer) => peer.room.leave()))
 }
 try {
+  await checkAcid()
   await checkHorde()
   await checkAirCut()
   await checkGuns()

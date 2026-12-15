@@ -598,3 +598,44 @@ test('Upward rifts miss the ground lane and stop at solid cover', () => {
   assert.ok(events.some((e) => e.type === 'cast' && e.range < 2.1))
   assert.ok(!events.some((e) => e.type === 'hit'))
 })
+
+test('Spitter commits to a location, leaves a finite damaging pool and respects escape', () => {
+  const sim = game(),
+    s = sim.state,
+    p = s.players[0]
+  const e = s.enemies.find((e) => e.kind === 'spitter')!
+  s.enemies = [e]
+  advance(sim, 22)
+  assert.ok(e.attacking && e.aim)
+  const locked = { ...e.aim }
+  p.z += 3
+  advance(sim, 36)
+  const a = s.acid![0]
+  assert.deepEqual(a.to, locked)
+  advance(sim, a.start + a.duration - s.tick)
+  assert.equal(p.hp, 100)
+  p.z = locked.z
+  advance(sim, 15)
+  assert.equal(p.hp, 94)
+  p.z += 3
+  advance(sim, 16)
+  assert.equal(p.hp, 94)
+  advance(sim, 90)
+  assert.ok(!s.acid!.includes(a))
+})
+test('Both impulses cancel a committed spit before release', () => {
+  for (const power of ['pull', 'push'] as const) {
+    const sim = game(),
+      s = sim.state,
+      e = s.enemies.find((e) => e.kind === 'spitter')!
+    s.enemies = [e]
+    e.x = 2
+    advance(sim, 25)
+    assert.ok(e.aim)
+    sim.input('west', input(1, { power }))
+    advance(sim, 8)
+    assert.ok(e.stagger && !e.aim && !e.attacking)
+    advance(sim, 25)
+    assert.equal(s.acid!.length, 0)
+  }
+})

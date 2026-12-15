@@ -5,6 +5,7 @@ import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector'
 import { wet } from '../shared/level'
 import { buildWorld } from './world'
 import { createHero } from './hero'
+import { hazards } from './hazards'
 import { crowd } from './crowd'
 import { createEffects } from './effects'
 import { Controls } from './input'
@@ -177,6 +178,7 @@ export async function makeGame(send: (input: Input) => void) {
   const effects = createEffects(scene)
   const local = avatar(scene, false, effects),
     other = avatar(scene, true, effects)
+  const danger = hazards(scene)
   const enemies = crowd(scene, (p) => sound('bodyDrop', p))
   const controls = new Controls(canvas)
   const label = el('partnerTag'),
@@ -243,6 +245,7 @@ export async function makeGame(send: (input: Input) => void) {
     anticipation = 0
     local.reset()
     other.reset()
+    danger.reset()
     enemies.reset()
     label.hidden = el('hud').hidden = true
   }
@@ -290,7 +293,14 @@ export async function makeGame(send: (input: Input) => void) {
   function event(e: GameEvent) {
     if (!running) return
     if (profile) canvas.dispatchEvent(new CustomEvent('game-frame', { detail: e }))
-    if (e.type === 'attack') return sound('attack', e)
+    if (e.type === 'attack') {
+      if (e.cue === 'gurgle') {
+        sound('groan', e)
+        return sound('splash', e)
+      }
+      if (e.cue === 'spit' || e.cue === 'sizzle') return sound('splash', e)
+      return sound('attack', e)
+    }
     const self = e.player === me.id
     if (profile && self) {
       // Only confirmed, local actions are counted in browser acceptance runs.
@@ -607,6 +617,7 @@ export async function makeGame(send: (input: Input) => void) {
         lastImpact = now
       }
     }
+    danger.update(a, a.tick + (b.tick - a.tick) * alpha)
     enemies.update(t, dt, a, b, alpha, eye, view)
     for (const [id, hit] of contacts) {
       const tip = (id === me.id ? local : other).bladeTip()

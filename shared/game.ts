@@ -90,6 +90,7 @@ export interface Enemy extends Position {
   kind: import('./crew').CrewRole
   travel?: number
   catchCycles?: number
+  aim?: Position
   attackStart?: number
   attackTicks?: number
   yaw: number
@@ -124,7 +125,19 @@ export interface Snapshot {
   kills: number
   players: Player[]
   enemies: Enemy[]
+  acid?: Acid[]
   cores: Core[]
+}
+export type Acid = { enemy: number; start: number; duration: number; from: Position; to: Position }
+export const ACID_RADIUS = 1.85
+export const ACID_LIFE = 4 * HZ
+export function acidPoint(a: Acid, tick: number) {
+  const u = Math.min(1, Math.max(0, (tick - a.start) / a.duration))
+  return {
+    x: a.from.x + (a.to.x - a.from.x) * u,
+    z: a.from.z + (a.to.z - a.from.z) * u,
+    y: a.from.y + (a.to.y - a.from.y) * u + 6 * u * (1 - u),
+  }
 }
 export interface Input {
   seq: number
@@ -163,7 +176,7 @@ export type GameEvent = Position &
         yaw: number
       }
     | { type: 'hurt'; player: string }
-    | { type: 'attack'; enemy: number }
+    | { type: 'attack'; enemy: number; cue?: 'gurgle' | 'spit' | 'sizzle' }
     | { type: 'dash'; player: string; yaw: number }
     | { type: 'collapse'; player: string }
   )

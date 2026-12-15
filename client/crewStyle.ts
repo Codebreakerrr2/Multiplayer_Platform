@@ -10,6 +10,7 @@ type Palette = {
   tempo: number
 }
 const palettes: Record<CrewRole, Palette> = {
+  spitter: { walk: ['creep', 'march'], run: ['jog'], stride: 1.21, lean: 0.18, recoil: 1.14, tempo: 0.8 },
   driver: {
     walk: ['walk', 'march', 'creep'],
     run: ['jog', 'sprint'],

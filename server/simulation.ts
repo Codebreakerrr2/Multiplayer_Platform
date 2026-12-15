@@ -33,6 +33,7 @@ import {
 } from '../shared/game'
 
 import { guns, type Gun } from '../shared/game'
+import { ACID_RADIUS, ACID_LIFE, acidPoint } from '../shared/game'
 import { EYE_HEIGHT } from '../shared/camera'
 import { trace, wallDistance, type Impact } from './shots'
 const powers = Object.keys(POWERS) as Power[]
@@ -253,7 +254,7 @@ export class Simulation {
   }
 
   private clearWave() {
-    Object.assign(this.state, { enemies: [], cores: [], left: MATCH, kills: 0 })
+    Object.assign(this.state, { enemies: [], cores: [], acid: [], left: MATCH, kills: 0 })
     this.brains.clear()
     this.controls.clear()
     this.serial = this.gate = 0
@@ -304,7 +305,7 @@ export class Simulation {
         this.spawn(
           1 - (n % 3) * 1.6 - Math.floor(n / 3) * 1.25,
           -6.5 + (n % 3) * 2.15 + Math.floor(n / 3) * 0.65,
-          'driver',
+          n === 2 ? 'spitter' : 'driver',
         )
       }
     this.nextGroup = s.tick + 5 * HZ
@@ -337,7 +338,15 @@ export class Simulation {
       pulled: false,
     }
     this.state.enemies.push(e)
-    this.brains.set(e.id, { vx: 0, vz: 0, vy: 0, recovery: 0, strike: 0, jump: false, owner: '' })
+    this.brains.set(e.id, {
+      vx: 0,
+      vz: 0,
+      vy: 0,
+      recovery: kind === 'spitter' ? 16 : 0,
+      strike: 0,
+      jump: false,
+      owner: '',
+    })
   }
 
   private reinforce() {
@@ -354,7 +363,15 @@ export class Simulation {
         s.enemies.some((e) => distance(e, { x, z }) < 1)
       )
         continue
-      this.spawn(x, z, added === 0 || (stage > 0 && added % 3 === 0) ? 'runner' : 'driver')
+      this.spawn(
+        x,
+        z,
+        added === 1 && !this.horde && !s.enemies.some((e) => e.kind === 'spitter')
+          ? 'spitter'
+          : added === 0 || (stage > 0 && added % 3 === 0)
+            ? 'runner'
+            : 'driver',
+      )
       added++
     }
     this.nextGroup = s.tick + (5 - stage) * HZ
@@ -529,6 +546,7 @@ export class Simulation {
 
   private launch(e: Enemy, owner: string, yaw: number, speed: number, lift: number, ticks: number) {
     const b = this.brains.get(e.id)!
+    e.aim = undefined
     e.falling = false
     e.capturedBy = undefined
     e.stagger = ticks
@@ -672,6 +690,7 @@ export class Simulation {
           b.orbit = towards(core, e) + e.id * 2.399963
           e.falling = false
           if (!e.stagger) b.vx = b.vy = b.vz = 0
+          e.aim = undefined
           e.capturedBy = core.owner
           e.pulled = true
           e.attackStart = e.attackTicks = undefined
@@ -742,6 +761,72 @@ export class Simulation {
     } else if (!--e.stagger) e.height = 0
   }
 
+  private hurt(p: Player, amount: number, grace = 12) {
+    const c = this.controls.get(p.id)!
+    if (!p.hp || c.invulnerable > this.state.tick) return false
+    p.hp = Math.max(0, p.hp - amount)
+    c.invulnerable = this.state.tick + grace
+    this.events.push({ type: 'hurt', player: p.id, ...at(p) })
+    return true
+  }
+
+  private spitter(e: Enemy, b: Brain, target: Point | Player | undefined) {
+    const s = this.state,
+      spec = builds.spitter
+    if (e.aim) {
+      if (--b.strike > 0) return
+      const from = { x: e.x + Math.sin(e.yaw) * 0.5, y: e.y + 1.82, z: e.z + Math.cos(e.yaw) * 0.5 },
+        to = e.aim
+      // Only a clear line at release may create a projectile. Never retarget in flight.
+      if (clear(e, to, 0)) {
+        s.acid!.push({
+          enemy: e.id,
+          start: s.tick,
+          duration: Math.max(16, Math.ceil(distance(from, to) * 2.65)),
+          from,
+          to,
+        })
+        this.events.push({ type: 'attack', enemy: e.id, cue: 'spit', ...from })
+      }
+      e.attacking = false
+      e.aim = e.attackStart = e.attackTicks = undefined
+      b.recovery = spec.recovery
+      return
+    }
+    if (b.recovery) b.recovery--
+    if (!target) return
+    const d = distance(e, target),
+      x = e.x,
+      z = e.z
+    if ('id' in target && d <= 13) {
+      e.yaw = towards(e, target)
+      if (!b.recovery) {
+        e.aim = { x: target.x, z: target.z, y: groundAt(target.x, target.z) }
+        e.attackStart = s.tick
+        e.attackTicks = b.strike = spec.strike
+        e.attacking = true
+        this.events.push({ type: 'attack', enemy: e.id, cue: 'gurgle', ...at(e) })
+      } else if (d < 5.4) approach(e, target, -spec.speed * 0.76)
+      else if (d > 9) approach(e, target, spec.speed)
+    } else approach(e, target, spec.speed)
+    e.travel = (e.travel ?? 0) + distance(e, { x, z })
+  }
+
+  private tickAcid() {
+    const s = this.state
+    for (const a of s.acid!) {
+      const age = s.tick - a.start - a.duration
+      if (age < 0) continue
+      if (age === 0)
+        this.events.push({ type: 'attack', enemy: a.enemy, cue: 'sizzle', ...acidPoint(a, s.tick) })
+      if (age < ACID_LIFE && age % 15 === 0)
+        for (const p of s.players)
+          if (distance(p, a.to) <= ACID_RADIUS && Math.abs(p.y - a.to.y) < 0.58 && clear(p, a.to, 0))
+            this.hurt(p, age ? 6 : 14)
+    }
+    s.acid = s.acid!.filter((a) => s.tick - a.start - a.duration < ACID_LIFE)
+  }
+
   private pursue(e: Enemy, b: Brain, alive: Player[], via: Float64Array) {
     const fast = e.kind === 'runner'
     if (b.strike) {
@@ -802,12 +887,14 @@ export class Simulation {
     this.reinforce()
     for (const p of s.players) this.updatePlayer(p)
     this.gravity()
+    this.tickAcid()
     const alive = s.players.filter((p) => p.hp > 0)
     routes(alive, this.direct, this.via)
     for (const e of s.enemies) {
       if (!e.hp || e.pulled) continue
       const b = this.brains.get(e.id)!
       if (e.stagger) this.impulse(e, b)
+      else if (e.kind === 'spitter') this.spitter(e, b, waypoint(e, alive, this.via))
       else this.pursue(e, b, alive, this.via)
     }
     s.enemies = s.enemies.filter((e) => {

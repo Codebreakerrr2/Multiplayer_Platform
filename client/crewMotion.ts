@@ -80,6 +80,15 @@ const pounce: Pose[] = [
   [1.62, 0.02, 0.14, 0.372, 0.03, 0.046, 0.013, -0.5, -0.83, -0.76, -0.77, 0.274],
 ]
 
+const spit: Pose[] = [
+  [0, 0, 0.1, 0.42, 0.1, 0.1, 0.02, -0.25, -0.68, -0.46, -0.42, 0.51],
+  [0.34, -0.03, 0.22, 0.61, -0.06, -0.12, 0.15, -0.94, -1.23, -0.83, -1.21, 0.2],
+  [0.79, 0.01, 0.04, -0.24, 0.05, 0.1, -0.38, 0.22, -0.92, 0.17, -1, 0.87],
+  [0.91, 0.01, 0.05, -0.21, 0.03, 0.04, -0.28, 0.26, -0.98, 0.14, -1.1, 0.98],
+  [1, 0, 0.18, 0.59, 0, 0, 0.1, 0.6, -0.41, 0.62, -0.48, 0.63],
+  [1.21, 0, 0.2, 0.77, 0.1, 0.12, 0.14, 0.12, -0.63, 0.02, -0.58, 0.49],
+  [1.62, 0, 0.1, 0.44, 0.07, 0.05, 0.07, -0.2, -0.71, -0.37, -0.52, 0.47],
+]
 const heave: Pose[] = [
   [0, 0, 0.08, 0.28, 0, 0, 0, -0.8, -0.4, -0.8, -0.4, 0.24],
   [0.32, -0.06, 0.22, 0.46, 0.13, 0.32, -0.1, -1.34, -1, -1.63, -1, 0.59],
@@ -430,11 +439,19 @@ export class CrewMotion {
       pose[2] += 0.047
       pose[11] += 0.23
     }
+    const acid = p.kind === 'spitter'
+    if (acid) {
+      pose[3] += 0.09 + 0.11 * pose[6]
+      pose[11] += 0.38
+      pose[7] += 0.45
+      pose[9] += 0.37
+      pose[5] += pose[4] * 0.78
+    }
     let armWeight = big ? 0.34 : 0.46
     let attacking = 0
     const attack = death ? 0 : this.attack(p, tick, longJump)
     if (attack) {
-      sample(big ? heave : fast ? pounce : swipe, attack, clip)
+      sample(acid ? spit : big ? heave : fast ? pounce : swipe, attack, clip)
       const weight = ease(attack / 0.29) * (1 - ease((attack - 1.18) / 0.44))
       attacking = weight
       const contact = style.attack === 'jab' ? 0.3 : 10 / 24
@@ -443,7 +460,7 @@ export class CrewMotion {
       clip[5] *= style.attack === 'jab' ? 0.56 : 1.16
       clip[7] += (style.attack === 'jab' ? 0.36 : -0.18) * weight
       layer(pose, clip, weight)
-      armWeight = mix(armWeight, big ? 0.16 : fast ? 0.25 : 0.52, weight)
+      armWeight = mix(armWeight, acid ? 0.09 : big ? 0.16 : fast ? 0.25 : 0.52, weight)
     }
 
     if (this.interrupted) {
@@ -491,6 +508,11 @@ export class CrewMotion {
     pose[9] -= 0.39 * follow * this.twist
     pose[11] += impact[4] * this.power + 0.42 * launch
 
+    if (acid) {
+      pose[3] += 0.36 * follow
+      pose[4] += style.lead * 0.32 * recoil
+      pose[6] -= 0.4 * recoil
+    }
     if (this.heavy) {
       // The shoulders turn first. Weight follows onto the catching leg.
       const catchStep = ease(this.reaction / 0.16) * (1 - ease((this.reaction - 0.18) / 0.27))
@@ -511,7 +533,7 @@ export class CrewMotion {
       const folding = ease(fallAge / 0.26) * (1 - ease((fallAge - 0.35) / 0.42))
       tracks.sample('collapse', collapse, ease(age / 0.19))
       armWeight = mix(armWeight, style.crumple ? 0.78 : 0.38, ease(age / 0.24))
-      if (style.crumple) {
+      if (style.crumple || acid) {
         pose[2] += 0.24 * folding
         pose[3] += 0.54 * folding
         pose[5] += style.lead * 0.56 * folding

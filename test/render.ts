@@ -19,8 +19,9 @@ try {
   await page.click('#solo')
   await page.waitForSelector('#game[data-draws]')
   if (await page.isVisible('#focus')) await page.click('#focus')
-  await page.mouse.down()
   await page.keyboard.press('q')
+  await page.keyboard.down('f')
+  await page.keyboard.press('Space')
   const report = await page.evaluate(async () => {
     const canvas = document.querySelector<HTMLCanvasElement>('#game')!
     const gl = canvas.getContext('webgl2')!
@@ -55,6 +56,7 @@ try {
       kills: document.getElementById('kills')!.innerText,
     }
   })
+  await page.keyboard.up('f')
   console.log(report)
 } finally {
   await browser.close()

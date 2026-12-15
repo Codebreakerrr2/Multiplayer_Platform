@@ -112,14 +112,14 @@ function lobby(s: Snapshot) {
   ready.disabled = !game || (!other && !s.solo) || me.ready
   const info = s.solo
     ? s.phase === 'won'
-      ? 'Der Anleger ist sicher. Besiegst du beim nächsten Mal mehr Gegner?'
-      : 'Weiche mit der Leertaste aus und nutze den Stoß, um dir Platz zu schaffen.'
+      ? 'Der Terminal ist sicher. Besiegst du beim nächsten Mal mehr Gegner?'
+      : 'Weiche mit C aus. Zieh die Gruppe mit dem Sog zusammen und drücke E.'
     : !other
       ? s.disconnected
         ? 'Dein Partner hat die Verbindung getrennt. Der Raum bleibt für einen neuen Beitritt offen.'
         : 'Teile den Link oder den Raumcode mit deinem Partner.'
       : !game
-        ? 'Anleger 7 wird geladen …'
+        ? 'Flutbruch wird geladen …'
         : me.ready
           ? 'Du bist bereit. Warte auf deinen Partner. Esc gibt die Maus frei.'
           : other.ready

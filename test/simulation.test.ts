@@ -31,6 +31,7 @@ function arena(...positions: [number, number][]) {
   const sim = game()
   const s = sim.state
   s.enemies = positions.map(([x, z], i) => Object.assign(s.enemies[i], { x, z }))
+  Object.assign(s.players[0], { x: 4, z: -7 })
   return { sim, s, p: s.players[0], targets: [...s.enemies] }
 }
 
@@ -44,6 +45,8 @@ function input(seq: number, patch: Partial<Input> = {}): Input {
     pitch: 0,
     sprint: false,
     dash: false,
+    jump: false,
+    melee: false,
     power: null,
     ...patch,
   }
@@ -78,7 +81,7 @@ test('Ungültige, alte und fremde Eingaben werden verworfen. Ein Paketstau erhö
 
   for (let seq = 1; seq <= 60; seq++) sim.input(p.id, input(seq, { forward: 1, right: 1, sprint: true }))
   sim.step()
-  assert.ok(Math.abs(distance(p, start) - 7.65 / HZ) < 1e-6)
+  assert.ok(Math.abs(distance(p, start) - 54 / HZ ** 2) < 1e-6)
   advance(sim, 10)
   assert.equal(p.ack, 60)
   const stopped = structuredClone(p)
@@ -134,13 +137,14 @@ test('Zu wenig Energie verhindert Tiefpunkt auch nach Ablauf des Eingabepuffers'
   assert.equal(p.cooldowns.core, 0)
 })
 
-test('Stoß schleudert den Treiber gegen den Kiosk. Erst der Aufprall tötet ihn.', () => {
+test('Stoß schleudert den Treiber gegen die Lagerhalle. Erst der Aufprall tötet ihn.', () => {
   const {
     sim,
     s,
     p,
     targets: [e],
-  } = arena([4, -4.5])
+  } = arena([0, 1.5])
+  Object.assign(p, { x: 0, z: -1 })
   sim.input(p.id, input(1, { power: 'push', yaw: 0 }))
   const events = advance(sim, POWERS.push.windup + 1)
   const hits = events.filter((ev) => ev.type === 'hit')
@@ -148,7 +152,7 @@ test('Stoß schleudert den Treiber gegen den Kiosk. Erst der Aufprall tötet ihn
     hits.map((ev) => [ev.enemy, ev.source, ev.kill]),
     [[e.id, 'push', false]],
   )
-  assert.ok(e.z > -4.5 && e.height > 0 && e.stagger > 0)
+  assert.ok(e.z > 1.5 && e.height > 0 && e.stagger > 0)
   const impact = sim.step().filter((ev) => ev.type === 'hit')
   assert.deepEqual(
     impact.map((ev) => [ev.player, ev.enemy, ev.source, ev.kill]),
@@ -160,7 +164,7 @@ test('Stoß schleudert den Treiber gegen den Kiosk. Erst der Aufprall tötet ihn
 })
 
 test('Raumriss trifft mehrere Gegner entlang der gewählten Bahn und verschont Ziele außerhalb', () => {
-  const { sim, s, p, targets } = arena([1, -7], [-4, -6], [-10, -8], [-3, -4], [8, -7], [-16, -7])
+  const { sim, s, p, targets } = arena([1, -7], [-4, -6], [-10, -7.05], [-3, -4], [8, -7], [-15, -7])
   sim.input(p.id, input(1, { power: 'cut' }))
   sim.input(p.id, input(2, { yaw: 0 }))
   const windup = advance(sim, POWERS.cut.windup)
@@ -185,8 +189,8 @@ test('Die Hafensperre stoppt Dash, Schnitt und Kern. Der Sog reicht nicht durch 
     s,
     p,
     targets: [e],
-  } = arena([12.5, -4])
-  Object.assign(p, { x: 8, z: -4 })
+  } = arena([18.7, -4])
+  Object.assign(p, { x: 13.8, z: -4 })
   const yaw = Math.PI / 2
   sim.input(p.id, input(1, { yaw, dash: true, power: 'cut' }))
   sim.input(p.id, input(2, { yaw, power: 'core' }))
@@ -195,9 +199,9 @@ test('Die Hafensperre stoppt Dash, Schnitt und Kern. Der Sog reicht nicht durch 
     events.flatMap((ev) => (ev.type === 'cast' ? [ev.power] : [])),
     ['cut', 'core'],
   )
-  assert.ok(walkable(p) && p.x < 10)
+  assert.ok(walkable(p) && p.x < 15.8)
   const core = s.cores[0]
-  assert.ok(walkable(core) && core.x < 10)
+  assert.ok(walkable(core) && core.x < 15.8)
   assert.ok(distance(e, core) < RADIUS && !clear(core, e))
   assert.equal(e.hp, 95)
   assert.equal(e.pulled, false)
@@ -253,13 +257,14 @@ test('Tiefpunkt hält drei Sekunden, hebt Gegner an und schleudert sie beim Koll
   assert.deepEqual(sim.step(), [])
 })
 
-test('Treiber umgehen den Kiosk, holen aus und treffen erst in Reichweite', () => {
+test('Treiber umgehen die Hallenwand, holen aus und treffen erst in Reichweite', () => {
   const {
     sim,
     s,
     p,
     targets: [e],
-  } = arena([4, 7])
+  } = arena([0, 7])
+  Object.assign(p, { x: 0, z: -3 })
   assert.ok(!clear(e, p))
   let windup = false
   for (let n = 0; n < HZ * 12 && p.hp === 100; n++) {

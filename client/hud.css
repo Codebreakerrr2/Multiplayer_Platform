@@ -71,3 +71,20 @@ meter::-moz-meter-bar { background:var(--bar,#fff6e3) }
   .skill kbd { font-size:12px }
   #notice {top:92px}
 }
+#skill-blade { --tone:#fee4a7 }
+#skill-blade.chain { background:linear-gradient(115deg,#492f24f7,#0d2637e6);border-color:#ffac59 }
+#combo { font-variant-numeric:tabular-nums }
+@media (max-width:1090px) {
+  .skill { padding:7px;gap:6px;font-size:16px }
+  .skill .glyph {width:23px}
+  .skill .glyph svg {width:21px}
+}
+@media (max-width:910px) {
+  .skill {font-size:15px;gap:4px}
+  .skill .glyph {display:none}
+  .skill kbd {font-size:14px}
+}
+@media (max-width:730px) {
+  .skill {flex-direction:column;font-size:13px}
+  .skill small {font-size:12px}
+}

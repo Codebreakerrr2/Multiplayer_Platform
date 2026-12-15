@@ -6,17 +6,21 @@ export function el<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T
 }
 
-const keys = { push: 'LMT', pull: 'RMT', core: 'Q', cut: 'E', dash: 'Leertaste' }
+const keys = { pull: 'RMT', push: 'F', core: 'Q', cut: 'E', dash: 'Strg' }
 type Ability = Power | 'dash'
 const slots = Object.keys(keys) as Ability[]
-el('skills').innerHTML = slots
-  .map(
-    (k) =>
-      `<div id="skill-${k}" class="skill"><div class="glyph">${icon(k)}</div>
+el('skills').innerHTML =
+  `<div id="skill-blade" class="skill"><div class="glyph">${icon('blade')}</div>
+  <div><b>Katana</b><small id="combo">Bereit</small></div>
+  <kbd>LMT</kbd></div>` +
+  slots
+    .map(
+      (k) =>
+        `<div id="skill-${k}" class="skill"><div class="glyph">${icon(k)}</div>
   <div><b>${k === 'dash' ? 'Dash' : POWERS[k].label}</b><small id="cooldown-${k}"></small></div>
   <kbd>${keys[k]}</kbd></div>`,
-  )
-  .join('')
+    )
+    .join('')
 
 function display(id: string, text: string) {
   const node = el(id)
@@ -31,6 +35,8 @@ export function updateHud(state: Snapshot, me: Player, ally?: Player) {
   el('clock').classList.toggle('last', secs <= 10)
   display('wave', 'Flut 0' + (1 + Math.floor((60 - secs) / 20)))
   display('kills', String(state.kills))
+  display('combo', me.combo ? me.combo + ' / 3' : 'Bereit')
+  el('skill-blade').classList.toggle('chain', me.combo > 0)
   display('hp', String(me.hp))
   display('ep', String(me.energy))
   el<HTMLMeterElement>('health').value = me.hp

@@ -4,16 +4,19 @@ export const MATCH = HZ * 60
 export const DURATION = 3 * HZ
 export const RADIUS = 5.5
 export const MAX_TARGETS = 10
-export const HALF_X = 18
-export const HALF_Z = 11
-export const BODY = 0.4
-export const DASH_TICKS = 6
-export const DASH_COOLDOWN = 42
-export const BLOCKS = [
-  { x: 0, z: 0, hx: 6, hz: 3 },
-  { x: 11, z: -4, hx: 0.65, hz: 2.8 },
-  { x: 15.5, z: 0.5, hx: 2.5, hz: 0.6 },
-]
+export const RUN = 5.4
+export const SPRINT = 9.5
+export const GRAVITY = 24
+export const JUMP = 9.1
+export const DASH_COOLDOWN = 36
+// Short launch, fast middle, planted exit. The displacement is per simulation tick.
+const dashSteps = [0.48, 0.82, 0.96, 0.91, 0.72, 0.5, 0.28]
+export const DASH_TICKS = dashSteps.length
+export const DASH_RANGE = dashSteps.reduce((sum, d) => sum + d, 0)
+export const COYOTE = 3
+const JUMP_BUFFER = 5
+import { HALF_X, HALF_Z, BLOCKS, BODY, groundAt } from './level'
+export { HALF_X, HALF_Z, BLOCKS, BODY, groundAt }
 
 export const POWERS = {
   push: { cost: 0, cooldown: 26, windup: 3, range: 8, label: 'Stoß' },
@@ -21,13 +24,45 @@ export const POWERS = {
   cut: { cost: 22, cooldown: 93, windup: 7, range: 16, label: 'Raumriss' },
   core: { cost: 38, cooldown: 240, windup: 8, range: 12, label: 'Tiefpunkt' },
 }
+export const SLASHES = {
+  1: { windup: 3, duration: 10, range: 3.15, damage: 26 },
+  2: { windup: 4, duration: 11, range: 3.3, damage: 28 },
+  3: { windup: 6, duration: 16, range: 3.65, damage: 49 },
+} as const
+export type Strike = keyof typeof SLASHES
 export type Power = keyof typeof POWERS
 export type Point = { x: number; z: number }
-export interface Motion extends Point {
+export interface Position extends Point {
+  y: number
+}
+export interface Motion extends Position {
+  vx: number
+  vz: number
+  vy: number
+  grounded: boolean
+  coyote: number
+  jumpBuffer: number
   dashLeft: number
   dashYaw: number
   dashCooldown: number
 }
+export function atRest(x: number, z: number): Motion {
+  return {
+    x,
+    z,
+    y: groundAt(x, z),
+    vx: 0,
+    vz: 0,
+    vy: 0,
+    grounded: true,
+    coyote: COYOTE,
+    jumpBuffer: 0,
+    dashLeft: 0,
+    dashYaw: 0,
+    dashCooldown: 0,
+  }
+}
+
 export interface Player extends Motion {
   id: string
   yaw: number
@@ -37,8 +72,9 @@ export interface Player extends Motion {
   cooldowns: Record<Power, number>
   ack: number
   ready: boolean
+  combo: 0 | 1 | 2 | 3
 }
-export interface Enemy extends Point {
+export interface Enemy extends Position {
   id: number
   kind: 'driver' | 'runner'
   yaw: number
@@ -49,7 +85,7 @@ export interface Enemy extends Point {
   stagger: number
   leaping: boolean
 }
-export interface Core extends Point {
+export interface Core extends Position {
   owner: string
   life: number
 }
@@ -74,11 +110,14 @@ export interface Input {
   pitch: number
   sprint: boolean
   dash: boolean
+  jump: boolean
+  melee: boolean
   power: Power | null
 }
-export type DamageSource = Exclude<Power, 'core'> | 'collapse' | 'wall'
-export type GameEvent = Point &
+export type DamageSource = Exclude<Power, 'core'> | 'collapse' | 'wall' | 'katana'
+export type GameEvent = Position &
   (
+    | { type: 'swing' | 'slash'; player: string; step: Strike; yaw: number; range: number }
     | { type: 'windup' | 'cast'; player: string; power: Power; yaw: number; range: number }
     | {
         type: 'hit'
@@ -104,25 +143,21 @@ export function walkable(p: Point, padding = BODY) {
   )
 }
 
-// Segment versus expanded boxes. Parallel rays are handled without dividing by zero.
+// Separating axes for a segment and a padded rectangle. The two box axes
+// discard distant obstacles, then check the normal of the segment itself.
+// No per-block arrays, divisions or special case for parallel edges.
 export function clear(a: Point, b: Point, padding = 0) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z
+  const minX = Math.min(a.x, b.x) - padding,
+    maxX = Math.max(a.x, b.x) + padding
+  const minZ = Math.min(a.z, b.z) - padding,
+    maxZ = Math.max(a.z, b.z) + padding
   for (const box of BLOCKS) {
-    let low = 0,
-      high = 1
-    for (const axis of ['x', 'z'] as const) {
-      const along = b[axis] - a[axis]
-      const extent = (axis === 'x' ? box.hx : box.hz) + padding
-      const center = box[axis] - a[axis]
-      if (Math.abs(along) < 1e-8) {
-        if (Math.abs(center) > extent) low = 2
-      } else {
-        const first = (center - extent) / along
-        const last = (center + extent) / along
-        low = Math.max(low, Math.min(first, last))
-        high = Math.min(high, Math.max(first, last))
-      }
-    }
-    if (low <= high) return false
+    if (box.x + box.hx < minX || box.x - box.hx > maxX || box.z + box.hz < minZ || box.z - box.hz > maxZ)
+      continue
+    const cross = (box.x - a.x) * dz - (box.z - a.z) * dx
+    if (Math.abs(cross) <= Math.abs(dz) * (box.hx + padding) + Math.abs(dx) * (box.hz + padding)) return false
   }
   return true
 }
@@ -138,10 +173,47 @@ export function stride(p: Point, yaw: number, length: number) {
   if (walkable({ x: p.x, z })) p.z = z
 }
 
-// A dash locks one direction for six steps. Splitting each step prevents
-// tunnelling, and keeps both prediction and authoritative collision identical.
+// Walking up the short ends is continuous. The long sides are vertical
+// ledges: a jump must clear them, even if a dash crosses an edge mid-step.
+function canStep(p: Motion, x: number, z: number) {
+  if (!walkable({ x, z })) return false
+  const support = groundAt(x, z)
+  if (support <= p.y + 0.001) return true
+  const rise = support - groundAt(p.x, p.z)
+  return rise <= (p.grounded ? 0.075 : 0)
+}
+
+function translate(p: Motion, dx: number, dz: number) {
+  const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.14))
+  for (let n = 0; n < count; n++) {
+    if (canStep(p, p.x + dx / count, p.z)) p.x += dx / count
+    else p.vx = 0
+    if (canStep(p, p.x, p.z + dz / count)) p.z += dz / count
+    else p.vz = 0
+    if (p.grounded) {
+      const floor = groundAt(p.x, p.z)
+      if (p.y - floor > 0.08) p.grounded = false
+      else p.y = floor
+    }
+  }
+}
+
+function takeOff(p: Motion) {
+  p.vy = JUMP
+  p.grounded = false
+  p.coyote = p.jumpBuffer = 0
+}
+
 export function move(p: Motion, i?: Input) {
   if (p.dashCooldown) p.dashCooldown--
+  if (i?.jump) p.jumpBuffer = JUMP_BUFFER
+  if (p.jumpBuffer && (p.grounded || p.coyote > 0)) takeOff(p)
+  if (!p.grounded) {
+    // Exact ballistic displacement per tick. Resolve landing after translation.
+    p.y += (p.vy - GRAVITY / (2 * HZ)) / HZ
+    p.vy -= GRAVITY / HZ
+    if (p.coyote) p.coyote--
+  }
   const start = !!i?.dash && !p.dashCooldown
   if (start) {
     p.dashLeft = DASH_TICKS
@@ -149,11 +221,33 @@ export function move(p: Motion, i?: Input) {
     p.dashCooldown = DASH_COOLDOWN
   }
   if (p.dashLeft) {
-    p.dashLeft--
-    for (let j = 0; j < 3; j++) stride(p, p.dashYaw, 0.24)
-  } else if (i && (i.forward || i.right)) {
-    stride(p, direction(i), (i.sprint ? 7.65 : 5.25) / HZ)
+    const speed = dashSteps[DASH_TICKS - p.dashLeft--] * HZ
+    p.vx = Math.sin(p.dashYaw) * speed
+    p.vz = Math.cos(p.dashYaw) * speed
+  } else {
+    const amount = i ? Math.min(1, Math.hypot(i.forward, i.right)) : 0
+    const heading = i ? direction(i) : 0
+    const speed = amount * (i?.sprint ? SPRINT : RUN)
+    const vx = Math.sin(heading) * speed,
+      vz = Math.cos(heading) * speed
+    // Approach the target velocity as one vector. Reversals get extra grip,
+    // while airborne movement retains some of the launch momentum.
+    const reverse = p.vx * vx + p.vz * vz < 0
+    const acceleration = p.grounded ? (!amount ? 58 : reverse ? 83 : 54) : amount ? 25 : 10
+    const mix = Math.min(1, acceleration / HZ / Math.max(0.0001, Math.hypot(vx - p.vx, vz - p.vz)))
+    p.vx += (vx - p.vx) * mix
+    p.vz += (vz - p.vz) * mix
   }
+  translate(p, p.vx / HZ, p.vz / HZ)
+  const floor = groundAt(p.x, p.z)
+  if (!p.grounded && p.y <= floor && p.vy <= 0) {
+    p.y = floor
+    p.vy = 0
+    p.grounded = true
+    if (p.jumpBuffer) takeOff(p)
+  }
+  if (p.grounded) p.coyote = COYOTE
+  if (p.jumpBuffer) p.jumpBuffer--
   return start
 }
 
@@ -171,5 +265,6 @@ export function aimPoint(p: Point, yaw: number, range: number, padding = BODY) {
 }
 
 export function coreTarget(p: Pick<Player, 'x' | 'z' | 'pitch' | 'yaw'>) {
-  return aimPoint(p, p.yaw, Math.min(POWERS.core.range, Math.max(2, 11 - 12 * p.pitch)))
+  const point = aimPoint(p, p.yaw, Math.min(POWERS.core.range, Math.max(2, 11 - 12 * p.pitch)))
+  return { ...point, y: groundAt(point.x, point.z) }
 }

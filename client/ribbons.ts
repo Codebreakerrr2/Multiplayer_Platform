@@ -3,6 +3,7 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Scene } from '@babylonjs/core/scene'
 import type { Point } from '../shared/game'
+import { groundAt } from '../shared/level'
 
 const stride = 8
 const capacity = 8192
@@ -19,6 +20,7 @@ export class Trails {
   private count = 0
 
   private x = 0
+  private y = 0
   private z = 0
   private sin = 0
   private cos = 1
@@ -43,11 +45,14 @@ export class Trails {
     const indices = new Uint16Array((capacity - 1) * 6)
     for (let i = 0; i < capacity - 1; i++) {
       const n = i * 2
-      indices.set([n, n+1, n+2, n+2, n+1, n+3], i * 6)
+      indices.set([n, n + 1, n + 2, n + 2, n + 1, n + 3], i * 6)
     }
     this.mesh.setIndices(indices)
-    const shader = new ShaderMaterial('Lichtkante', scene, {
-      vertexSource: `
+    const shader = new ShaderMaterial(
+      'Lichtkante',
+      scene,
+      {
+        vertexSource: `
         precision highp float;
         attribute vec3 position;
         attribute float side;
@@ -60,11 +65,17 @@ export class Trails {
           wing = side;
           gl_Position = worldViewProjection * vec4(position,1.);
         }`,
-      fragmentSource: `
+        fragmentSource: `
         precision highp float;
         varying vec4 color;
         varying float wing;
         void main() {
+          // Mist and dust have a soft painted edge without the bright centre.
+          if (wing > 2.) {
+            float opacity = 1. - smoothstep(.56,1.,abs(wing - 4.));
+            gl_FragColor = vec4(color.rgb, opacity*color.a);
+            return;
+          }
           float d = abs(wing);
           float hot = 1. - smoothstep(.015,.16,d);
           float glow = (1.-d)*(1.-d);
@@ -79,7 +90,13 @@ export class Trails {
           }
           gl_FragColor = vec4(beam, min(1.,a)*abs(color.a));
         }`,
-    }, { attributes: ['position','side','tint'], uniforms: ['worldViewProjection'], needAlphaBlending: true })
+      },
+      {
+        attributes: ['position', 'side', 'tint'],
+        uniforms: ['worldViewProjection'],
+        needAlphaBlending: true,
+      },
+    )
     shader.backFaceCulling = false
     this.mesh.material = shader
     // Start compilation with the scene, before the first short windup.
@@ -96,30 +113,76 @@ export class Trails {
     this.eyeZ = eye.z
   }
 
-  origin(point: Point, yaw = 0) {
+  origin(point: Point & { y?: number }, yaw = 0) {
     this.x = point.x
+    this.y = point.y ?? groundAt(point.x, point.z)
     this.z = point.z
     this.cos = Math.cos(yaw)
     this.sin = Math.sin(yaw)
   }
 
   /** Local +Z is the caster's forward vector. Begin and end each strip with width 0. */
-  point(x: number, y: number, z: number, width: number, color: number, alpha = 1) {
-    if (this.count === capacity) return
+  point(x: number, y: number, z: number, width: number, color: number, alpha = 1, mist = false) {
     const px = this.x + x * this.cos + z * this.sin
     const pz = this.z + z * this.cos - x * this.sin
-    const dx = px - this.lastX, dy = y - this.lastY, dz = pz - this.lastZ
-    const vx = px - this.eyeX, vy = y - this.eyeY, vz = pz - this.eyeZ
-    const nx = dy * vz - dz * vy, ny = dz * vx - dx * vz, nz = dx * vy - dy * vx
-    const size = width / Math.sqrt(1e-10 + nx * nx + ny * ny + nz * nz)
+    this.vertex(px, this.y + y, pz, width, color, alpha, mist)
+  }
+
+  groundY(x: number, z: number) {
+    return groundAt(this.x + x * this.cos + z * this.sin, this.z + z * this.cos - x * this.sin) - this.y
+  }
+
+  /** Follow each ramp, breaking the strip instead of bridging a ledge. */
+  surface(x: number, offset: number, z: number, width: number, color: number, alpha = 1) {
+    const px = this.x + x * this.cos + z * this.sin
+    const pz = this.z + z * this.cos - x * this.sin
+    const y = groundAt(px, pz) + offset
+    if (this.count && Math.abs(y - this.lastY) > 0.42) {
+      this.vertex(this.lastX, this.lastY, this.lastZ, 0, color, alpha)
+      this.vertex(px, y, pz, 0, color, alpha)
+    }
+    this.vertex(px, y, pz, width, color, alpha)
+  }
+
+  private vertex(
+    px: number,
+    y: number,
+    pz: number,
+    width: number,
+    color: number,
+    alpha: number,
+    mist = false,
+  ) {
+    if (this.count === capacity) return
+    // Both endpoints of every spark collapse to a point. Only its centre
+    // needs a normal, so avoid the normalisation work on the other two.
+    const wide = width > 1e-6
+    let nx = 0,
+      ny = 0,
+      nz = 0
+    if (wide) {
+      const dx = px - this.lastX,
+        dy = y - this.lastY,
+        dz = pz - this.lastZ
+      const vx = px - this.eyeX,
+        vy = y - this.eyeY,
+        vz = pz - this.eyeZ
+      nx = dy * vz - dz * vy
+      ny = dz * vx - dx * vz
+      nz = dx * vy - dy * vx
+      const size = width / Math.sqrt(1e-10 + nx * nx + ny * ny + nz * nz)
+      nx *= size
+      ny *= size
+      nz *= size
+    }
     let k = this.count++ * stride * 2
     for (let s = -1; s <= 1; s += 2) {
-      this.data[k++] = px + nx * size * s
-      this.data[k++] = y + ny * size * s
-      this.data[k++] = pz + nz * size * s
-      this.data[k++] = width > 1e-6 ? s : 0
+      this.data[k++] = px + nx * s
+      this.data[k++] = y + ny * s
+      this.data[k++] = pz + nz * s
+      this.data[k++] = (mist ? 4 : 0) + (wide ? s : 0)
       this.data[k++] = (color >> 16) / 255
-      this.data[k++] = (color >> 8 & 255) / 255
+      this.data[k++] = ((color >> 8) & 255) / 255
       this.data[k++] = (color & 255) / 255
       this.data[k++] = alpha
     }
@@ -128,11 +191,29 @@ export class Trails {
     this.lastZ = pz
   }
 
+  /** Feathered fleck or puff, batched into the same stream as the streaks. */
+  puff(x: number, y: number, z: number, radius: number, color: number, alpha: number) {
+    for (let i = -3; i <= 3; i++) {
+      const v = i / 3
+      const edge = Math.sqrt(1 - v * v)
+      this.point(x, y + radius * v, z, radius * edge, color, alpha * edge, true)
+    }
+  }
+
   /** A shard or speed line with a sharp point at both ends. */
-  spark(x: number, y: number, z: number, dx: number, dy: number, dz: number,
-        width: number, color: number, alpha: number) {
+  spark(
+    x: number,
+    y: number,
+    z: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    width: number,
+    color: number,
+    alpha: number,
+  ) {
     this.point(x, y, z, 0, color, 0)
-    this.point(x + dx * .72, y + dy * .72, z + dz * .72, width, color, alpha)
+    this.point(x + dx * 0.72, y + dy * 0.72, z + dz * 0.72, width, color, alpha)
     this.point(x + dx, y + dy, z + dz, 0, color, 0)
   }
 

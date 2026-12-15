@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Himmelsflut · Anleger 7</title>
+  <title>Himmelsflut · Flutbruch</title>
   <meta name="theme-color" content="#061522">
   <link rel="icon" href="/client/mark.svg" type="image/svg+xml">
 </head>
 <body>
-  <canvas id="game" tabindex="0" aria-label="Anleger 7" hidden></canvas>
+  <canvas id="game" tabindex="0" aria-label="Flutbruch" hidden></canvas>
   <div id="hud" hidden>
     <div id="hurt"></div>
     <div id="vitals">
@@ -46,7 +46,7 @@
       <div class="eyebrow"><i></i>Survival <span></span> Solo &amp; Koop</div>
       <h1>Himmels<em>flut</em></h1>
       <div id="home">
-        <div class="place"><span data-icon="pin"></span> Anleger 7 <i>/</i> Luvhafen</div>
+        <div class="place"><span data-icon="pin"></span> Flutbruch <i>/</i> Fährterminal</div>
         <div class="actions">
           <button class="primary" id="solo"><span data-icon="play"></span>Solo starten<span data-icon="arrow"></span></button>
           <button class="secondary" id="create"><span data-icon="plus"></span>Koop-Raum erstellen<span data-icon="arrow"></span></button>
@@ -70,7 +70,7 @@
       <div role="alert" id="error" hidden></div>
     </main>
     <footer><button id="controls"><span data-icon="keyboard"></span>Steuerung</button><button id="settings"><span data-icon="sliders"></span>Optionen</button>
-      <span class="build"><i></i> Alpha &nbsp; 0.2</span>
+      <span class="build"><i></i> Alpha &nbsp; 0.3</span>
     </footer>
   </div>
   <dialog id="dialog">
@@ -81,14 +81,16 @@
         <dt>Bewegen</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd>
         <dt>Umsehen</dt><dd>Maus</dd>
         <dt>Sprinten</dt><dd><kbd>Shift</kbd></dd>
-        <dt>Ausweichen</dt><dd><kbd>Leertaste</kbd></dd>
-        <dt>Stoß</dt><dd>Linke Maustaste</dd>
+        <dt>Springen</dt><dd><kbd>Leertaste</kbd></dd>
+        <dt>Ausweichen</dt><dd><kbd>Strg links</kbd> oder <kbd>C</kbd></dd>
+        <dt>Katana-Kombo</dt><dd>3 × Linksklick</dd>
+        <dt>Stoß</dt><dd><kbd>F</kbd></dd>
         <dt>Sog</dt><dd>Rechte Maustaste</dd>
         <dt>Tiefpunkt</dt><dd><kbd>Q</kbd></dd>
-        <dt>Raumriss</dt><dd><kbd>E</kbd></dd>
+        <dt>Dimensionsschnitt</dt><dd><kbd>E</kbd></dd>
         <dt>Maus freigeben</dt><dd><kbd>Esc</kbd></dd>
       </dl>
-      <p>Überlebe 60 Sekunden. Zieh die Gruppe mit dem Sog zusammen, dann stoße sie gegen eine Wand. Der Stoß kostet keine Energie. Der Blick zum Boden platziert den Tiefpunkt näher.</p>
+      <p>Überlebe 60 Sekunden. Zieh die Gruppe mit dem Sog zusammen und schließe mit drei schnellen Klicks oder einem Dimensionsschnitt ab. Mit F hältst du dir den Rücken frei. Der Blick zum Boden platziert den Tiefpunkt näher.</p>
     </section>
     <section id="prefs">
       <h2>Optionen</h2>

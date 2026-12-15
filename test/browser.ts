@@ -1,8 +1,10 @@
 import { strict as assert } from 'node:assert'
 import { chromium, type Browser, type Page } from 'playwright-core'
+import { WALKWAY } from '../shared/level'
 
 // No shared browser profile, injected game state or test-only server commands.
-const url = process.argv[2] ?? 'http://127.0.0.1:3000/'
+const url = new URL(process.argv[2] ?? 'http://127.0.0.1:3000/')
+url.searchParams.set('stats', '1')
 const browsers: Browser[] = []
 const errors: string[] = []
 
@@ -16,7 +18,7 @@ async function openClient() {
   const page = await browser.newPage({ viewport: { width: 900, height: 540 } })
   page.on('pageerror', (err) => errors.push(err.message))
   page.setDefaultTimeout(25000)
-  await page.goto(url)
+  await page.goto(url.href)
   return page
 }
 
@@ -73,8 +75,7 @@ async function fight(a: Page) {
   await a.mouse.up({ button: 'right' })
   await cooldown(a, 'pull')
   await a.waitForTimeout(500)
-  await a.mouse.down()
-  await a.mouse.up()
+  await a.keyboard.press('f')
   await cooldown(a, 'push')
   await a.waitForTimeout(400)
   await a.keyboard.press('e')
@@ -83,11 +84,47 @@ async function fight(a: Page) {
   await a.keyboard.down('Shift')
   await a.keyboard.down('w')
   await a.mouse.move(60, 35)
-  await a.keyboard.press('Space')
+  await a.keyboard.press('ControlLeft')
   await cooldown(a, 'dash')
   await a.keyboard.up('w')
   await a.keyboard.up('Shift')
   await defeat(a)
+}
+
+async function jumpAndFight(page: Page) {
+  // Read the server-confirmed position from the stats view. Drive only keyboard and mouse.
+  await page.keyboard.down('Shift')
+  await page.keyboard.down('a')
+  await page.waitForFunction(() => Number(document.getElementById('game')!.dataset.z) < -4.25)
+  await page.keyboard.press('Space')
+  await page.waitForFunction((edge) => {
+    const { z, grounded } = document.getElementById('game')!.dataset
+    return grounded === 'false' && Number(z) < edge
+  }, WALKWAY.far)
+  await page.keyboard.up('a')
+  await page.waitForFunction((level) => {
+    const { y, grounded } = document.getElementById('game')!.dataset
+    return grounded === 'true' && Math.abs(Number(y) - level) < 0.05
+  }, WALKWAY.height)
+  await page.keyboard.down('d')
+  await page.waitForFunction(() => Number(document.getElementById('game')!.dataset.z) > -5)
+  await page.keyboard.up('d')
+  await page.keyboard.up('Shift')
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.up({ button: 'right' })
+  await cooldown(page, 'pull')
+  await page.waitForTimeout(500)
+  for (const step of [1, 2, 3]) {
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.waitForFunction(
+      (stage) => document.getElementById('combo')?.textContent === stage,
+      step + ' / 3',
+      { timeout: 3000 },
+    )
+    await page.waitForTimeout(140)
+  }
+  await page.waitForFunction(() => Number(document.getElementById('kills')?.textContent) > 0)
 }
 
 try {
@@ -95,10 +132,12 @@ try {
   await start(a, '#solo')
   await Promise.all([fight(a), reportFrameRate(a)])
   await start(a)
+  await jumpAndFight(a)
   await a.keyboard.press('Escape')
   await a.click('#quit')
   await a.waitForSelector('#home')
-  console.log('✓ Solo, Pull, Push, Raumriss, Dash, Niederlage und Neustart')
+  console.log('✓ Solo, Pull, Push, Dimensionsschnitt, Dash, Niederlage und Neustart')
+  console.log('✓ Sprint, Sprung auf den Laufweg, Landung und dreistufige Katana-Kombo')
 
   const b = await openClient()
   await a.click('#create')

@@ -1,5 +1,5 @@
 import type { Scene } from '@babylonjs/core/scene'
-import { distance, stride, type GameEvent, type Snapshot, type Point } from '../shared/game'
+import { SLASHES, distance, stride, type GameEvent, type Snapshot, type Point } from '../shared/game'
 import { createActor } from './actors'
 import { blend } from './timeline'
 import { visibility } from './camera'
@@ -31,7 +31,7 @@ export function crowd(scene: Scene) {
           actor = { ...createActor(scene, enemy.kind), age: 0, height: 0 }
           bodies.set(enemy.id, actor)
         }
-        actor.root.position.set(pose.x, 0, pose.z)
+        actor.root.position.set(pose.x, pose.y, pose.z)
         actor.root.rotation.y = pose.yaw
         actor.opacity(visibility(pose, hero, camera))
         actor.height = enemy.height + ((after?.height ?? enemy.height) - enemy.height) * alpha
@@ -55,7 +55,10 @@ export function crowd(scene: Scene) {
         if (hit?.kill && body.age < 0.58) {
           body.death = hit
           const u = body.age / 0.58
-          const flying = hit.source === 'push' || hit.source === 'collapse'
+          const flying =
+            hit.source === 'push' ||
+            hit.source === 'collapse' ||
+            (hit.source === 'katana' && hit.damage === SLASHES[3].damage)
           const speed = flying ? 10 : hit.source === 'wall' ? -1.5 : 2
           stride(body.root.position, hit.yaw, speed * (1 - u) ** 2 * dt)
           if (hit.source === 'cut') body.root.rotation.y += dt * 5

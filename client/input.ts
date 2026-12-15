@@ -6,7 +6,8 @@ export class Controls {
   pitch = 0.23
   active = false
   private keys = new Set<string>()
-  private held = false
+  private jump = false
+  private taps = 0
   private dash = false
   private queued: Power[] = []
   private fallback = false
@@ -28,9 +29,17 @@ export class Controls {
       if (!this.active || e.repeat) return
       if (e.code === 'Escape') return this.release()
       if (e.code === 'Space') {
+        this.jump = true
+        e.preventDefault()
+      }
+      if (e.code === 'ControlLeft' || e.code === 'KeyC') {
         this.dash = true
         e.preventDefault()
       }
+      // Do not let Ctrl+W (dash while moving) close the game. C is an
+      // alternative in browsers that reserve system shortcuts.
+      if (e.ctrlKey) e.preventDefault()
+      if (e.code === 'KeyF') this.queued.push('push')
       if (e.code === 'KeyE') this.queued.push('cut')
       if (e.code === 'KeyQ') this.queued.push('core')
       this.keys.add(e.code)
@@ -44,14 +53,8 @@ export class Controls {
     canvas.addEventListener('mousedown', (e) => {
       if (!this.active) return
       e.preventDefault()
-      if (e.button === 0) {
-        this.held = true
-        this.queued.push('push')
-      }
+      if (e.button === 0) this.taps = Math.min(this.taps + 1, 3)
       if (e.button === 2) this.queued.push('pull')
-    })
-    window.addEventListener('mouseup', (e) => {
-      if (!e.button) this.held = false
     })
     canvas.oncontextmenu = (e) => e.preventDefault()
   }
@@ -74,7 +77,8 @@ export class Controls {
   release() {
     this.keys.clear()
     this.queued.length = 0
-    this.active = this.fallback = this.held = this.dash = false
+    this.taps = 0
+    this.active = this.fallback = this.jump = this.dash = false
     if (document.pointerLockElement === this.canvas) document.exitPointerLock()
   }
 
@@ -88,12 +92,15 @@ export class Controls {
       forward: key('KeyW') - key('KeyS'),
       right: key('KeyD') - key('KeyA'),
       sprint: !!(key('ShiftLeft') || key('ShiftRight')),
-      power: this.queued[0] ?? (this.held ? 'push' : null),
+      power: this.queued[0] ?? (this.keys.has('KeyF') ? 'push' : null),
       dash: this.dash,
+      jump: this.jump,
+      melee: this.taps > 0,
     }
     if (consume) {
       this.queued.shift()
-      this.dash = false
+      this.dash = this.jump = false
+      if (this.taps) this.taps--
     }
     return input
   }

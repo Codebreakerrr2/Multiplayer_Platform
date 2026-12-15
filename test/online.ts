@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Client, ErrorCode, type Room } from '@colyseus/sdk'
-import { HZ, MATCH, distance, type GameEvent, type Input, type Snapshot } from '../shared/game'
+import { HZ, MATCH, RUN, distance, type GameEvent, type Input, type Snapshot } from '../shared/game'
+import { WALKWAY } from '../shared/level'
 
 // Run against a normal server. Both clients see only messages sent over the wire.
 const endpoint = process.argv[2] ?? 'http://127.0.0.1:3000'
@@ -88,29 +89,32 @@ async function checkDuo() {
   b.room.send('ready')
   const start = await both('Gemeinsamer Start', (s) => s.phase === 'playing' && s.enemies.length > 0)
 
-  function control(peer: typeof a) {
+  function control(peer: typeof a, state: Snapshot = start) {
     let seq = 0
+    const player = state.players.find((p) => p.id === peer.room.sessionId)!
     return (changes: Partial<Input>) =>
       peer.room.send('input', {
         seq: ++seq,
-        round: start.round,
+        round: state.round,
         forward: 0,
         right: 0,
-        yaw: me(start).yaw,
-        pitch: 0,
+        yaw: player.yaw,
+        pitch: player.pitch,
         sprint: false,
         dash: false,
+        jump: false,
+        melee: false,
         power: null,
         ...changes,
       } satisfies Input)
   }
   const input = control(a),
     partner = control(b)
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 7; i++) {
     input({ forward: 1, sprint: true })
     await sleep(1000 / HZ)
   }
-  const moved = await both('Sprint', (s) => me(s).ack >= 4)
+  const moved = await both('Sprint', (s) => me(s).ack >= 5 && -me(s).vx > RUN)
   assert.ok(distance(me(moved), me(start)) > 0.6)
   input({ power: 'pull' })
   await both(
@@ -128,10 +132,10 @@ async function checkDuo() {
   input({ power: 'push' })
   await both(
     'Push schleudert Gegner hoch',
-    (s) => me(s).cooldowns.push > 0 && s.enemies.some((e) => e.height > 0.1),
+    (s) => me(s).cooldowns.push > 0 && s.enemies.some((e) => e.height > 0.4),
   )
   const ally = start.players.find((p) => p.id === b.room.sessionId)!
-  partner({ power: 'core', pitch: 0.23, yaw: Math.atan2(-8, moved.players[0].z - ally.z) })
+  partner({ power: 'core', yaw: Math.atan2(-8, me(moved).z - ally.z) })
   await both(
     'Identische Gruppe im Sog des Partners',
     (s) => s.cores[0]?.owner === b.room.sessionId && s.enemies.filter((e) => e.pulled).length >= 2,
@@ -163,6 +167,60 @@ async function checkDuo() {
   )
   assert.equal(fresh.kills, 0)
   assert.equal(fresh.cores.length, 0)
+  assert.ok(fresh.players.every((p) => p.combo === 0 && p.grounded && p.vy === 0))
+
+  // Move left from the plaza, clear the ledge, then run back down towards the group.
+  const run = control(a, fresh)
+  for (let i = 0; i < 16; i++) {
+    run({ right: -1, sprint: true, jump: i === 3 })
+    await sleep(1000 / HZ)
+  }
+  await both('Absprung', (s) => !me(s).grounded && me(s).vy > 0 && me(s).y > 0)
+  await both('Sinkflug', (s) => me(s).vy < 0 && me(s).y > WALKWAY.height)
+  await both('Landung auf dem Laufweg', (s) => me(s).grounded && Math.abs(me(s).y - WALKWAY.height) < 0.001)
+  for (let i = 0; i < 16; i++) {
+    run({ right: 1, sprint: true })
+    await sleep(1000 / HZ)
+  }
+  await both('Zurück auf dem Terminal', (s) => me(s).grounded && me(s).y === 0)
+  run({ power: 'pull' })
+  await both(
+    'Gruppe in Nahkampfreichweite',
+    (s) => me(s).cooldowns.pull > 0 && s.enemies.filter((e) => distance(e, me(s)) < 3).length >= 2,
+  )
+  for (const step of [1, 2, 3]) {
+    await sleep(150)
+    run({ melee: true })
+    await both('Katana-Stufe ' + step, (s) => me(s).combo === step)
+  }
+  await until('Dritter Schnitt für beide', () =>
+    [a, b].every((peer) => peer.events.some((e) => e.type === 'slash' && e.step === 3)),
+  )
+  run({ dash: true, right: 1 })
+  await both('Seitlicher Dash nach der Kombo', (s) => me(s).dashCooldown > 0 && me(s).vz > RUN)
+  const sword = (peer: typeof a) =>
+    peer.events.filter(
+      (e) => e.type === 'swing' || e.type === 'slash' || (e.type === 'hit' && e.source === 'katana'),
+    )
+  const events = sword(a)
+  assert.deepEqual(sword(b), events)
+  const phases: string[] = []
+  const hits: Set<number>[] = []
+  for (const event of events) {
+    if (event.type === 'swing' || event.type === 'slash') phases.push(event.type + event.step)
+    if (event.type === 'slash') hits.push(new Set())
+    if (event.type === 'hit') {
+      const targets = hits.at(-1)
+      assert.equal(event.player, owner)
+      assert.equal(phases.at(-1), 'slash' + hits.length)
+      assert.ok(targets && event.damage > 0 && !targets.has(event.enemy))
+      targets.add(event.enemy)
+    }
+  }
+  assert.deepEqual(phases, ['swing1', 'slash1', 'swing2', 'slash2', 'swing3', 'slash3'])
+  assert.ok(hits.every((targets) => targets.size > 0) && hits.some((targets) => targets.size > 1))
+  console.log('✓ Drei synchronisierte Schnitte, mehrere Ziele und kein Doppeltreffer pro Schwung')
+
   await b.room.leave(false)
   await until('Verbindungsabbruch und Rückkehr in die Lobby', () =>
     Array.from(a.frames.values()).some(

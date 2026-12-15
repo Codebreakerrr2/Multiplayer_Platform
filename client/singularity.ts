@@ -5,7 +5,8 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Scene } from '@babylonjs/core/scene'
-import { DURATION, RADIUS, HZ, clear, walkable, type Core, type Point } from '../shared/game'
+import { DURATION, RADIUS, HZ, type Core, type Point } from '../shared/game'
+import { BLOCKS, HALF_X, HALF_Z, groundAt } from '../shared/level'
 import type { Trails } from './ribbons'
 
 const tau = Math.PI * 2
@@ -20,6 +21,8 @@ uniform float time;
 void main(){
   float tilt = .3 + .08 * sin(time * 2.);
   vec2 q = mat2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt))*p;
+  // Skip the transparent corners before evaluating noise, rays and lensing.
+  if (dot(q,q) > .64 && abs(q.y) > .28) discard;
   float r = length(q);
   float a = atan(q.y,q.x);
   float ring = .258 + .004*sin(6.*a+time*5.);
@@ -53,41 +56,51 @@ void main(){
   gl_FragColor = vec4(color, max(alpha,min(1.,disk)));
 }`
 
-/** Keep the projected indicator inside walls. Only recompute the boundary
- * when the player aims at a different position. */
+const count = 96
+const circle = Array.from({ length: count }, (_, i) => {
+  const dx = Math.sin((tau * i) / count),
+    dz = Math.cos((tau * i) / count)
+  return { dx, dz, invX: 1 / (Math.abs(dx) < 1e-8 ? 1e-8 : dx), invZ: 1 / (Math.abs(dz) < 1e-8 ? 1e-8 : dz) }
+})
+
+/** Clip a projected ring against the same walls as the simulation. One slab
+ * intersection per wall and ray replaces repeated walkability/vision tests. */
+function reach(x: number, z: number, invX: number, invZ: number) {
+  let r = Math.min(RADIUS, (Math.sign(invX) * HALF_X - x) * invX, (Math.sign(invZ) * HALF_Z - z) * invZ)
+  for (const b of BLOCKS) {
+    const tx = (b.x - x) * invX,
+      rx = Math.abs(b.hx * invX)
+    if (tx - rx > r || tx + rx < 0) continue
+    const tz = (b.z - z) * invZ,
+      rz = Math.abs(b.hz * invZ)
+    const enter = Math.max(0, tx - rx, tz - rz)
+    if (enter <= Math.min(r, tx + rx, tz + rz)) r = enter
+  }
+  return r
+}
+
 export function contour() {
-  const count = 96
   const radii = new Float32Array(count)
-  let x = Infinity, z = Infinity
+  let x = Infinity,
+    z = Infinity
   return (lines: Trails, center: Point, preview: boolean) => {
     lines.origin(center)
     if (x !== center.x || z !== center.z) {
       x = center.x
       z = center.z
-      const end = { x, z }
       for (let i = 0; i < count; i++) {
-        const angle = tau * i / count
-        const dx = Math.sin(angle), dz = Math.cos(angle)
-        let low = 0, high = RADIUS
-        for (let j = 0; j < 8; j++) {
-          const r = j ? (low + high) * .5 : RADIUS
-          end.x = x + dx * r
-          end.z = z + dz * r
-          if (walkable(end, 0) && clear(center, end)) {
-            low = r
-            if (j === 0) break
-          } else high = r
-        }
-        radii[i] = low
+        const { invX, invZ } = circle[i]
+        radii[i] = reach(x, z, invX, invZ)
       }
     }
     const slices = preview ? 4 : 16
     for (let k = 0; k < count; k += slices) {
       for (let j = 0; j <= slices; j++) {
-        const i = k + j
-        const r = radii[i % count]
-        const width = j && j < slices ? (preview ? .048 : .082) : 0
-        lines.point(r*Math.sin(tau*i/count), .055, r*Math.cos(tau*i/count), width, cyan, .8)
+        const i = (k + j) % count
+        const { dx, dz } = circle[i]
+        const r = radii[i]
+        const width = j && j < slices ? (preview ? 0.048 : 0.082) : 0
+        lines.surface(r * dx, 0.055, r * dz, width, cyan, 0.8)
       }
     }
   }
@@ -99,8 +112,11 @@ export function singularity(scene: Scene) {
   disk.setEnabled(false)
   disk.alphaIndex = 1
   disk.isPickable = false
-  const shader = new ShaderMaterial('Ereignishorizont', scene, {
-    vertexSource: `
+  const shader = new ShaderMaterial(
+    'Ereignishorizont',
+    scene,
+    {
+      vertexSource: `
       precision highp float;
       attribute vec3 position;
       uniform mat4 worldViewProjection;
@@ -109,8 +125,10 @@ export function singularity(scene: Scene) {
         gl_Position = worldViewProjection * vec4(position,1.);
         p = position.xy * 2.;
       }`,
-    fragmentSource: lens,
-  }, { attributes: ['position'], uniforms: ['worldViewProjection','time'], needAlphaBlending: true })
+      fragmentSource: lens,
+    },
+    { attributes: ['position'], uniforms: ['worldViewProjection', 'time'], needAlphaBlending: true },
+  )
   shader.backFaceCulling = false
   disk.material = shader
   shader.isReadyForSubMesh(disk, disk.subMeshes[0])
@@ -128,9 +146,9 @@ export function singularity(scene: Scene) {
     }
     const size = Math.min(1, (DURATION - core.life + 2) / 5, core.life / 5)
     // Keep the lens above the heads of enemies gathered beneath it.
-    const y = 2.62 + .085 * Math.sin(t * 5)
+    const y = 2.62 + 0.085 * Math.sin(t * 5)
     shader.setFloat('time', t)
-    disk.position.set(core.x, y, core.z)
+    disk.position.set(core.x, (core.y ?? groundAt(core.x, core.z)) + y, core.z)
     const eye = scene.activeCamera?.position
     const near = eye ? Math.min(1, Vector3.Distance(eye, disk.position) / 3.5) : 1
     disk.scaling.setAll(5.9 * size * near)
@@ -140,30 +158,50 @@ export function singularity(scene: Scene) {
 
     // Three differently inclined streams follow a helical path up from the floor.
     for (let j = 0; j < 3; j++) {
-      const phase = tau * j / 3 + t * 1.8
+      const phase = (tau * j) / 3 + t * 1.8
       for (let i = 0; i <= 48; i++) {
-        const u = i / 48, angle = phase + 4.8*u
+        const u = i / 48,
+          angle = phase + 4.8 * u
         const envelope = Math.sin(Math.PI * u)
-        const r = (.52 + (RADIUS - .8) * (1-u)**1.5) * size
-        lines.point(Math.cos(angle)*r, .12 + (y-.12)*u + .4*envelope*Math.sin(2*angle),
-          Math.sin(angle)*r, .124*envelope, j === 0 ? 0x397bff : cyan, .78*envelope)
+        const r = (0.52 + (RADIUS - 0.8) * (1 - u) ** 1.5) * size
+        const x = Math.cos(angle) * r,
+          z = Math.sin(angle) * r
+        const rise = 0.12 + (y - 0.12) * u + 0.4 * envelope * Math.sin(2 * angle)
+        lines.point(
+          x,
+          rise + (1 - u) * lines.groundY(x, z),
+          z,
+          0.124 * envelope,
+          j === 0 ? 0x397bff : cyan,
+          0.78 * envelope,
+        )
       }
     }
     for (let i = 0; i < 54; i++) {
-      const u = (t*.98 + i*.38197) % 1
-      const angle = i*8.13 + u*6
-      const r = (.58 + (1-u)**2 * (RADIUS-.64)) * size
-      const altitude = y + (1-u) * Math.sin(i*2.6) * 1.95
-      const x = r*Math.cos(angle), z = r*Math.sin(angle)
-      const wave = Math.sin(u*Math.PI)
-      lines.spark(x, altitude, z, -.16*z-.1*x, (y-altitude)*.12, .16*x-.1*z,
-        (.04 + .03*(i%3))*wave, i%3 ? cyan : 0xcdfbff, wave)
+      const u = (t * 0.98 + i * 0.38197) % 1
+      const angle = i * 8.13 + u * 6
+      const r = (0.58 + (1 - u) ** 2 * (RADIUS - 0.64)) * size
+      const altitude = y + (1 - u) * Math.sin(i * 2.6) * 1.95
+      const x = r * Math.cos(angle),
+        z = r * Math.sin(angle)
+      const wave = Math.sin(u * Math.PI)
+      lines.spark(
+        x,
+        altitude,
+        z,
+        -0.16 * z - 0.1 * x,
+        (y - altitude) * 0.12,
+        0.16 * x - 0.1 * z,
+        (0.04 + 0.03 * (i % 3)) * wave,
+        i % 3 ? cyan : 0xcdfbff,
+        wave,
+      )
     }
     // A shrinking timer at the base lets players anticipate the collapse.
     for (let j = 0; j < Math.ceil(core.life / HZ); j++) {
       for (let i = 0; i <= 12; i++) {
-        const a = j*tau/3 + 1.98*i/12 + t
-        lines.point(1.2*Math.cos(a), .085, 1.2*Math.sin(a), i && i < 12 ? .12 : 0, cyan)
+        const a = (j * tau) / 3 + (1.98 * i) / 12 + t
+        lines.surface(1.2 * Math.cos(a), 0.085, 1.2 * Math.sin(a), i && i < 12 ? 0.12 : 0, cyan)
       }
     }
   }

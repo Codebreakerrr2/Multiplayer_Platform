@@ -1,9 +1,18 @@
-import { HZ, move, type Snapshot, type Input, type Player, type Point, type Motion } from '../shared/game'
+import {
+  HZ,
+  atRest,
+  move,
+  type Snapshot,
+  type Input,
+  type Player,
+  type Position,
+  type Motion,
+} from '../shared/game'
 
 // Re-run only the local steps the server has not yet acknowledged.
 export class Prediction {
   private pending: Input[] = []
-  position: Motion = { x: 0, z: 0, dashLeft: 0, dashCooldown: 0, dashYaw: 0 }
+  position: Motion = atRest(0, 0)
 
   push(input: Input) {
     this.pending.push(input)
@@ -15,6 +24,10 @@ export class Prediction {
     const next = { ...this.position }
     move(next, input)
     return {
+      ...this.position,
+      y: this.position.y + (next.y - this.position.y) * alpha,
+      vx: this.position.vx + (next.vx - this.position.vx) * alpha,
+      vz: this.position.vz + (next.vz - this.position.vz) * alpha,
       x: this.position.x + (next.x - this.position.x) * alpha,
       z: this.position.z + (next.z - this.position.z) * alpha,
     }
@@ -22,7 +35,8 @@ export class Prediction {
 
   reconcile(player: Player) {
     this.pending = player.hp ? this.pending.filter((i) => i.seq > player.ack) : []
-    this.position = { ...player }
+    const { x, y, z, vx, vy, vz, dashLeft, dashCooldown, dashYaw, jumpBuffer, coyote, grounded } = player
+    this.position = { x, y, z, vx, vy, vz, dashLeft, dashCooldown, dashYaw, jumpBuffer, coyote, grounded }
     for (const i of this.pending) move(this.position, i)
   }
 }
@@ -51,13 +65,22 @@ export class Timeline {
   }
 }
 
-export function blend<T extends Point & { yaw: number }>(from: T, to: T | undefined, t: number) {
+export function blend<T extends Position & { yaw: number }>(from: T, to: T | undefined, t: number) {
   if (!to) return from
   const angle = to.yaw - from.yaw
   return {
     ...from,
+    y: from.y + t * (to.y - from.y),
     x: from.x + t * (to.x - from.x),
     z: from.z + t * (to.z - from.z),
     yaw: from.yaw + t * Math.atan2(Math.sin(angle), Math.cos(angle)),
   }
+}
+
+export function blendPlayer(from: Player, to: Player, t: number) {
+  const p = blend(from, to, t)
+  p.vx = from.vx + t * (to.vx - from.vx)
+  p.vy = from.vy + t * (to.vy - from.vy)
+  p.vz = from.vz + t * (to.vz - from.vz)
+  return p
 }

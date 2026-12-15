@@ -1,5 +1,11 @@
+import { WALKWAY } from '../shared/level'
 import {
   BLOCKS,
+  SLASHES,
+  type Strike,
+  groundAt,
+  atRest,
+  type Position,
   BODY,
   DURATION,
   HZ,
@@ -25,24 +31,27 @@ import {
 
 const powers = Object.keys(POWERS) as Power[]
 const towards = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
-const at = (p: Point) => ({ x: p.x, z: p.z })
+const at = (p: Position) => ({ x: p.x, y: p.y, z: p.z })
 const gates = [
-  [-16, -8],
-  [-14, -5],
-  [-15, -10],
-  [-12, -7],
-  [16, -8],
+  [-15, -5],
+  [-12, -9],
+  [-15.5, -12],
+  [-11, -1.5],
+  [19, -8],
   [13, 9],
   [0, 9],
   [-14, 9],
-  [15, -4],
+  [15, -1],
+  [1, -14],
+  [6, -6.7],
+  [-8, 0.5],
 ]
 
 function newPlayer(id: string, index: number): Player {
   return {
     id,
-    x: 4,
-    z: -7 + index * 1.8,
+    ...atRest(8, -4 + index * 1.8),
+    combo: 0,
     yaw: -Math.PI / 2,
     pitch: 0.23,
     hp: 100,
@@ -50,9 +59,6 @@ function newPlayer(id: string, index: number): Player {
     cooldowns: { push: 0, pull: 0, core: 0, cut: 0 },
     ack: 0,
     ready: false,
-    dashLeft: 0,
-    dashCooldown: 0,
-    dashYaw: 0,
   }
 }
 
@@ -70,14 +76,33 @@ function valid(i: Input) {
     Math.abs(i.pitch) <= Math.PI / 2 &&
     typeof i.sprint === 'boolean' &&
     typeof i.dash === 'boolean' &&
+    typeof i.jump === 'boolean' &&
+    typeof i.melee === 'boolean' &&
     (i.power === null || powers.includes(i.power))
   )
 }
 
-// Visibility graph of the expanded kiosk and barriers. Precompute distances once.
+// Visibility graph of the expanded terminal walls, ramps and collapsed sections. Precompute distances once.
 // A small tolerance lets an actor walk away from a wall it is touching.
 const visiblePath = (a: Point, b: Point) => clear(a, b, BODY - 0.0001)
+// Crossing a vertical side would instantly lift a pursuer. Both ramps are
+// part of the navigation graph and must be reachable from the wet quay.
+const w = WALKWAY
+function traverse(a: Point, b: Point) {
+  if (a.z < w.near !== b.z < w.near && crossesLedge(a, b, w.near)) return false
+  if (a.z > w.far !== b.z > w.far && crossesLedge(a, b, w.far)) return false
+  return visiblePath(a, b)
+}
+
+function crossesLedge(a: Point, b: Point, z: number) {
+  const x = a.x + ((b.x - a.x) * (z - a.z)) / (b.z - a.z)
+  return x > w.left - w.ramp && x < w.right + w.ramp
+}
+
 const corners: Point[] = []
+for (const x of [w.left - w.ramp - 0.1, w.right + w.ramp + 0.1]) {
+  for (const z of [w.near - 0.1, w.near + 0.1, w.far - 0.1, w.far + 0.1]) corners.push({ x, z })
+}
 for (const b of BLOCKS) {
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
@@ -85,7 +110,7 @@ for (const b of BLOCKS) {
       if (walkable(p)) corners.push(p)
     }
 }
-const costs = corners.map((a) => corners.map((b) => (visiblePath(a, b) ? distance(a, b) : Infinity)))
+const costs = corners.map((a) => corners.map((b) => (traverse(a, b) ? distance(a, b) : Infinity)))
 for (const k of costs.keys())
   for (const row of costs)
     for (const j of costs.keys()) {
@@ -93,27 +118,36 @@ for (const k of costs.keys())
     }
 
 // The shortest route to any living player, measured from each corner.
-function routes(players: Player[]) {
-  const direct = corners.map((a) =>
-    Math.min(...players.map((p) => (visiblePath(a, p) ? distance(a, p) : Infinity))),
-  )
-  return costs.map((row) => Math.min(...row.map((d, j) => d + direct[j])))
+function routes(players: Player[], direct: Float64Array, via: Float64Array) {
+  direct.fill(Infinity)
+  via.fill(Infinity)
+  for (let i = 0; i < corners.length; i++) {
+    const a = corners[i]
+    for (const p of players) if (traverse(a, p)) direct[i] = Math.min(direct[i], distance(a, p))
+  }
+  for (let i = 0; i < costs.length; i++) {
+    const row = costs[i]
+    let best = Infinity
+    for (let j = 0; j < row.length; j++) best = Math.min(best, row[j] + direct[j])
+    via[i] = best
+  }
 }
 
-function waypoint(e: Enemy, players: Player[], via: number[]) {
+function waypoint(e: Enemy, players: Player[], via: Float64Array) {
   let nearest = Infinity
   let next: Point | Player | undefined
   for (const p of players) {
     const d = distance(e, p)
-    if (p.hp > 0 && d < nearest && visiblePath(e, p)) {
+    if (p.hp > 0 && d < nearest && traverse(e, p)) {
       nearest = d
       next = p
     }
   }
+  if (next) return next
   for (let j = 0; j < corners.length; j++) {
     const d = distance(e, corners[j])
     // At a corner, take the next visible edge instead of selecting the same node again.
-    if (d > 0.001 && d + via[j] < nearest && visiblePath(e, corners[j])) {
+    if (d > 0.001 && d + via[j] < nearest && traverse(e, corners[j])) {
       nearest = d + via[j]
       next = corners[j]
     }
@@ -144,13 +178,17 @@ function separate(enemies: Enemy[]) {
       const dz = force * (d ? (a.z - b.z) / d : 0)
       const left = { x: a.x + dx, z: a.z + dz },
         right = { x: b.x - dx, z: b.z - dz }
-      if (walkable(left)) Object.assign(a, left)
-      if (walkable(right)) Object.assign(b, right)
+      if (walkable(left) && traverse(a, left)) Object.assign(a, left)
+      if (walkable(right) && traverse(b, right)) Object.assign(b, right)
     }
 }
 
 interface Controls {
   queue: Input[]
+  taps: number[]
+  swing?: { due: number; step: Strike; yaw: number }
+  recover: number
+  comboUntil: number
   invulnerable: number
   cast?: { power: Power; due: number; yaw: number; pitch: number }
   buffer?: { power: Power; until: number }
@@ -182,6 +220,8 @@ export class Simulation {
   }
   private controls = new Map<string, Controls>()
   private brains = new Map<number, Brain>()
+  private direct = new Float64Array(corners.length)
+  private via = new Float64Array(corners.length)
   private serial = 0
   private gate = 0
   private nextGroup = 0
@@ -221,15 +261,16 @@ export class Simulation {
     if (s.players.length !== (s.solo ? 1 : 2) || !s.players.every((p) => p.ready)) return
     this.clearWave()
     s.players = s.players.map((p, index) => newPlayer(p.id, index))
-    for (const p of s.players) this.controls.set(p.id, { queue: [], invulnerable: 0 })
+    for (const p of s.players)
+      this.controls.set(p.id, { queue: [], taps: [], recover: 0, comboUntil: 0, invulnerable: 0 })
     s.phase = 'playing'
     s.disconnected = false
     s.round++
     // A fan of targets in front of the camera lets the very first pull connect.
     for (let n = 0; n < (s.solo ? 6 : 8); n++) {
       this.spawn(
-        -3 - (n % 3) * 1.9 - Math.floor(n / 3),
-        -9.5 + (n % 3) * 2.45 + Math.floor(n / 3) * 0.65,
+        1 - (n % 3) * 1.6 - Math.floor(n / 3) * 1.25,
+        -6.5 + (n % 3) * 2.15 + Math.floor(n / 3) * 0.65,
         false,
       )
     }
@@ -250,6 +291,7 @@ export class Simulation {
     const e: Enemy = {
       x,
       z,
+      y: groundAt(x, z),
       id: ++this.serial,
       kind: fast ? 'runner' : 'driver',
       yaw: towards({ x, z }, this.state.players[0]),
@@ -290,34 +332,84 @@ export class Simulation {
     const i = c.queue.shift()
     for (const key of powers) if (p.cooldowns[key]) p.cooldowns[key]--
     if (s.tick % 3 === 0) p.energy = Math.min(100, p.energy + 1)
+    if (s.tick > c.comboUntil) p.combo = 0
     if (i) {
+      if (i.melee) {
+        if (c.taps.length < 2) c.taps.push(s.tick + 26)
+        // Held F may request another push each tick. Don't let it starve clicks.
+        if (c.buffer?.power === 'push') c.buffer = undefined
+      }
       p.ack = i.seq
       p.yaw = i.yaw
       p.pitch = i.pitch
-      if (i.power && (!c.buffer || i.power !== 'push')) c.buffer = { power: i.power, until: s.tick + 7 }
+      if (i.power && (i.power !== 'push' || (!c.buffer && !c.taps.length && !c.swing)))
+        c.buffer = { power: i.power, until: s.tick + 7 }
     }
     if (move(p, i)) {
+      // A dodge cancels pending contact and any buffered follow-through.
+      c.taps.length = 0
+      c.swing = undefined
+      c.recover = c.comboUntil = 0
+      p.combo = 0
       c.invulnerable = Math.max(c.invulnerable, s.tick + 7)
       this.events.push({ type: 'dash', player: p.id, yaw: p.dashYaw, ...at(p) })
     }
 
+    if (c.swing && c.swing.due <= s.tick) {
+      this.slash(p, c.swing.step, c.swing.yaw)
+      c.swing = undefined
+    }
     if (c.cast && c.cast.due <= s.tick) {
       this.resolve(p, c.cast.power, c.cast.yaw, c.cast.pitch)
       c.cast = undefined
     }
-    if (c.cast || !c.buffer) return
-    if (s.tick > c.buffer.until) {
-      c.buffer = undefined
+    if (c.cast || c.swing) return
+    if (c.buffer && s.tick > c.buffer.until) c.buffer = undefined
+    while (c.taps.length && c.taps[0] < s.tick) c.taps.shift()
+    // One active swing, two buffered presses. Movement is never locked.
+    if (c.taps.length && s.tick >= c.recover && !p.dashLeft && !c.buffer) {
+      c.taps.shift()
+      const step: Strike = p.combo === 1 ? 2 : p.combo === 2 ? 3 : 1
+      const { windup, duration, range } = SLASHES[step]
+      p.combo = step
+      c.recover = s.tick + duration
+      c.comboUntil = c.recover + (step === 3 ? 0 : 12)
+      c.swing = { step, due: s.tick + windup, yaw: p.yaw }
+      this.events.push({ type: 'swing', player: p.id, step, yaw: p.yaw, range, ...at(p) })
       return
     }
+    if (!c.buffer) return
     const key = c.buffer.power
     const spec = POWERS[key]
     if (p.cooldowns[key] || p.energy < spec.cost) return
     c.buffer = undefined
+    c.comboUntil = c.recover = p.combo = 0
     p.cooldowns[key] = spec.cooldown
     p.energy -= spec.cost
     c.cast = { power: key, due: s.tick + spec.windup, yaw: p.yaw, pitch: p.pitch }
     this.events.push({ type: 'windup', player: p.id, power: key, yaw: p.yaw, range: spec.range, ...at(p) })
+  }
+
+  // One authoritative overlap pass at the contact tick, using the current
+  // position and committed facing. No enemy ID can be dealt damage twice.
+  private slash(p: Player, step: Strike, yaw: number) {
+    const spec = SLASHES[step]
+    const end = aimPoint(p, yaw, spec.range, 0)
+    this.events.push({ type: 'slash', player: p.id, step, yaw, range: distance(p, end), ...at(p) })
+    const dx = Math.sin(yaw),
+      dz = Math.cos(yaw)
+    let hits = 0
+    for (const e of this.state.enemies) {
+      if (!e.hp || !clear(p, e) || Math.abs(p.y - (e.y + e.height)) > 1.45) continue
+      const d = distance(p, e)
+      const ahead = (e.x - p.x) * dx + (e.z - p.z) * dz
+      if (d > spec.range || ahead < d * (step === 3 ? -0.12 : 0.12) - 0.4) continue
+      const angle = towards(p, e)
+      this.launch(e, p.id, angle, step === 3 ? 19 : 1.15, step === 3 ? 5.4 : 1.55, step === 3 ? 20 : 8)
+      this.damage(e, p.id, 'katana', spec.damage, angle)
+      hits++
+    }
+    p.energy = Math.min(100, p.energy + Math.min(10, hits * 3))
   }
 
   private damage(e: Enemy, owner: string, source: DamageSource, damage: number, yaw: number) {
@@ -349,12 +441,12 @@ export class Simulation {
     const end = key === 'core' ? coreTarget({ ...p, yaw, pitch }) : aimPoint(p, yaw, range, 0)
     this.events.push({ type: 'cast', player: p.id, power: key, yaw, range: distance(p, end), ...at(p) })
     if (key === 'core') {
-      s.cores.push({ ...end, owner: p.id, life: DURATION })
+      s.cores.push({ ...end, y: groundAt(end.x, end.z), owner: p.id, life: DURATION })
       return
     }
     const dx = Math.sin(yaw),
       dz = Math.cos(yaw)
-    const focus = aimPoint(p, yaw, 2.7)
+    const focus = aimPoint(p, yaw, 2.45)
     let hits = 0
     for (const e of s.enemies) {
       if (!e.hp || !clear(p, e)) continue
@@ -434,20 +526,27 @@ export class Simulation {
     if (!--e.stagger) e.height = 0
   }
 
-  private pursue(e: Enemy, b: Brain, alive: Player[], via: number[]) {
+  private pursue(e: Enemy, b: Brain, alive: Player[], via: Float64Array) {
     const fast = e.kind === 'runner'
     if (b.strike) {
       // The lunge follows the telegraphed direction, so a sidestep really evades it.
       if (b.jump && b.strike <= 8) {
         e.leaping = true
         const to = { x: e.x + Math.sin(e.yaw) * 0.34, z: e.z + Math.cos(e.yaw) * 0.34 }
-        if (walkable(to) && visiblePath(e, to)) Object.assign(e, to)
+        if (walkable(to) && traverse(e, to)) Object.assign(e, to)
         e.height = 0.7 * Math.sin((Math.PI * b.strike) / 8)
       }
       if (--b.strike) return
       for (const p of alive) {
         const c = this.controls.get(p.id)!
-        if (!p.hp || c.invulnerable > this.state.tick || distance(p, e) > 1.7 || !clear(p, e)) continue
+        if (
+          !p.hp ||
+          c.invulnerable > this.state.tick ||
+          distance(p, e) > 1.7 ||
+          Math.abs(p.y - groundAt(e.x, e.z)) > 1.18 ||
+          !traverse(p, e)
+        )
+          continue
         p.hp = Math.max(0, p.hp - (fast ? 14 : 11))
         c.invulnerable = this.state.tick + 16
         this.events.push({ type: 'hurt', player: p.id, ...at(p) })
@@ -480,12 +579,12 @@ export class Simulation {
     for (const p of s.players) this.updatePlayer(p)
     this.gravity()
     const alive = s.players.filter((p) => p.hp > 0)
-    const via = routes(alive)
+    routes(alive, this.direct, this.via)
     for (const e of s.enemies) {
       if (!e.hp || e.pulled) continue
       const b = this.brains.get(e.id)!
       if (e.stagger) this.impulse(e, b)
-      else this.pursue(e, b, alive, via)
+      else this.pursue(e, b, alive, this.via)
     }
     s.enemies = s.enemies.filter((e) => {
       if (e.hp) return true
@@ -493,6 +592,7 @@ export class Simulation {
       return false
     })
     separate(s.enemies)
+    for (const e of s.enemies) e.y = groundAt(e.x, e.z)
     s.left--
     if (!s.players.some((p) => p.hp)) s.phase = 'lost'
     else if (!s.left) s.phase = 'won'

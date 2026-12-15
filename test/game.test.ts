@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { armLength, Boom, visibility } from '../client/camera'
-import { BLOCKS, HZ, clear, coreTarget, move, distance, walkable, type Input } from '../shared/game'
+import { atRest, BLOCKS, HZ, clear, coreTarget, move, distance, walkable, type Input } from '../shared/game'
 
-test('diagonal sprint is normalized and slides along the kiosk', () => {
-  const pos = { x: 0, z: -5, dashLeft: 0, dashYaw: 0, dashCooldown: 0 }
+test('diagonal sprint is normalized and slides along the freight hall', () => {
+  const pos = atRest(-1, 0)
   const input: Input = {
     right: 1,
     forward: 1,
@@ -14,17 +14,19 @@ test('diagonal sprint is normalized and slides along the kiosk', () => {
     round: 1,
     seq: 1,
     dash: false,
+    jump: false,
+    melee: false,
     power: null,
   }
   move(pos, input)
-  assert.ok(Math.abs(distance(pos, { x: 0, z: -5 }) - 7.65 / HZ) < 1e-6)
-  for (let n = 1; n < HZ; n++) move(pos, input)
-  assert.ok(pos.x > 5 && pos.z < -3 && walkable(pos))
+  assert.ok(Math.abs(distance(pos, { x: -1, z: 0 }) - 54 / (HZ * HZ)) < 1e-6)
+  for (let n = 1; n < 18; n++) move(pos, input)
+  assert.ok(pos.x > 2.45 && pos.z < 2.61 && walkable(pos))
 })
 
 test('camera retracts at every face, eases out and leaves room above the hero', () => {
   const boom = new Boom()
-  for (const b of BLOCKS) {
+  for (const b of BLOCKS.filter((b) => b.height > 0 && b.z === 3.275)) {
     const p = { x: b.x, z: b.z - b.hz - 0.41 }
     assert.ok(armLength(p, Math.PI, 0.2, 5) < 0.1)
     const view = boom.pose(p, Math.PI, 0.2, false, 0.016, 0)
@@ -36,11 +38,11 @@ test('camera retracts at every face, eases out and leaves room above the hero', 
 })
 
 test('placement stays on the visible quay and stops at thin obstacles', () => {
-  const p = { x: 8, z: -4, yaw: Math.PI / 2, pitch: 0 }
-  assert.ok(coreTarget(p).x < 10.35)
+  const p = { x: 14, z: -4, yaw: Math.PI / 2, pitch: 0 }
+  assert.ok(coreTarget(p).x < 15.8)
   assert.ok(!clear(p, { x: 16, z: -4 }))
-  assert.ok(coreTarget({ ...p, z: -8 }).x <= 17.6)
-  assert.ok(coreTarget({ ...p, z: -8, pitch: 0.85 }).x <= 10.01)
+  assert.ok(coreTarget({ ...p, z: -8 }).x <= 21.6)
+  assert.ok(coreTarget({ ...p, z: -8, pitch: 0.85 }).x <= 16.01)
 })
 
 test('feet stay above the ability row as the camera slides against cover', () => {

@@ -8,7 +8,8 @@ for (const solo of [true, false]) {
   const { state: s } = sim
   const samples: number[] = []
   let peak = 0,
-    full = 0
+    full = 0,
+    finishers = 0
   sim.add('a')
   if (!solo) sim.add('b')
   const cycle: Power[] = ['pull', 'push', 'core', 'cut']
@@ -17,12 +18,16 @@ for (const solo of [true, false]) {
     for (let i = 0; i < MATCH; i++) {
       for (const p of s.players) {
         p.hp = 100
-        const power = i % 60 || i % 480 > 240 ? null : cycle[(i / 60) % 4]
+        const attacking = i % 480 < 240
+        const beat = i % 60
+        const power = attacking && !beat ? cycle[(i / 60) % 4] : null
         sim.input(p.id, {
           round: s.round,
           seq: i + 1,
-          sprint: false,
+          sprint: i % 180 < 90,
+          jump: i % 73 === 15,
           dash: i % 103 === 0,
+          melee: attacking && (beat === 13 || beat === 22 || beat === 31),
           power,
           yaw: i * 0.008,
           pitch: 0.3,
@@ -31,9 +36,10 @@ for (const solo of [true, false]) {
         })
       }
       const start = performance.now()
-      sim.step()
+      const events = sim.step()
       if (round) {
         samples.push(performance.now() - start)
+        for (const e of events) if (e.type === 'slash' && e.step === 3) finishers++
         peak = Math.max(peak, s.enemies.length)
         if (s.enemies.length === (solo ? 16 : 22)) full++
       }
@@ -46,6 +52,7 @@ for (const solo of [true, false]) {
     ticks: samples.length,
     peak,
     full,
+    finishers,
     p50: percentile(0.5),
     p95: percentile(0.95),
     p99: percentile(0.99),

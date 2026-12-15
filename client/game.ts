@@ -2,21 +2,28 @@ import { Engine } from '@babylonjs/core/Engines/engine'
 import { Scene } from '@babylonjs/core/scene'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector'
+import { wet } from '../shared/level'
 import { buildWorld } from './world'
 import { createHero } from './hero'
 import { crowd } from './crowd'
 import { createEffects } from './effects'
 import { Controls } from './input'
 import { Boom } from './camera'
-import { Prediction, Timeline, blend } from './timeline'
+import { Prediction, Timeline, blendPlayer } from './timeline'
 import { el, feedback, updateHud } from './hud'
 import { sound, ambience, listener } from './sound'
 import {
   HZ,
   MATCH,
   POWERS,
+  SLASHES,
+  type Strike,
   coreTarget,
-  direction,
+  DASH_RANGE,
+  DASH_TICKS,
+  RUN,
+  groundAt,
+  type Motion,
   distance,
   type Player,
   type Point,
@@ -25,39 +32,103 @@ import {
   type Snapshot,
 } from '../shared/game'
 
-function avatar(scene: Scene, partner: boolean) {
+function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeof createEffects>) {
   const model = createHero(scene, partner)
   const { root } = model
   let action: Parameters<typeof model.update>[3] = null
   let age = 0,
     facing = 0,
-    first = true
+    first = true,
+    grounded = true,
+    prevSpeed = 0,
+    land = 0,
+    brake = 0,
+    step = 0
   return {
     root,
     reset() {
       action = null
-      first = true
+      first = grounded = true
+      prevSpeed = land = brake = step = 0
       root.setEnabled(false)
     },
     play(move: typeof action, yaw = root.rotation.y) {
+      if (move === 'hurt' && age < 0.32 && (action?.startsWith('slash') || action === 'cut')) return
       action = move
       facing = yaw
       age = 0
     },
-    pose(p: Point, hp: number, yaw: number, speed: number, t: number, dt: number) {
+    align(move: typeof action, yaw: number) {
+      // Preserve the local anticipation, align its contact to the server.
+      if (action === move && age < 0.3) {
+        facing = yaw
+        age = Math.min(age, 0.03)
+      } else this.play(move, yaw)
+    },
+    pose(p: Motion, hp: number, yaw: number, t: number, dt: number, anticipating = false) {
       if (!hp && action !== 'dead') this.play('dead')
       root.setEnabled(action !== 'dead' || age < 0.75)
       if (!root.isEnabled()) return
       if (first) root.rotation.y = yaw
+      const speed = hp ? Math.hypot(p.vx, p.vz) : 0
+      const sprint = speed > RUN + 0.7 && !p.dashLeft
+      const where = partner ? p : undefined
+      const water = wet(p.x, p.z)
+      const floor = groundAt(p.x, p.z)
+      if (!first && hp) {
+        if (p.grounded && !grounded) {
+          land = 1
+          sound('land', where)
+          if (water) sound('splash', where)
+          effects.burst('land', p, yaw, 1)
+          step = t + 0.16
+        } else if (!p.grounded && grounded && p.vy > 0) {
+          sound('jump', where)
+          effects.burst('jump', { ...p, y: floor }, yaw, 1)
+        }
+        if (p.grounded && speed > 1.3 && !p.dashLeft && t >= step) {
+          sound(water ? 'splash' : sprint ? 'sprint' : 'step', where)
+          effects.burst(water ? 'splash' : 'step', p, Math.atan2(p.vx, p.vz), sprint ? 1 : 0.5)
+          step = t + 1 / (2 * (1.38 + 0.106 * speed))
+        }
+      }
+      grounded = p.grounded
       first = false
       if (action && action !== 'dead' && age > 0.65) action = null
-      const angle = action && age < 0.32 ? facing : speed > 0.1 ? yaw : root.rotation.y
-      const delta = angle - root.rotation.y
-      root.rotation.y +=
-        Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-(action ? 32 : 17) * dt))
-      root.position.set(p.x, 0, p.z)
-      model.update(t, dt, hp ? speed : 0, action, age)
-      age += dt
+      // Jog and dodge facing the camera heading. Turn into a forward sprint
+      // but retain the windup's facing through the contact frame.
+      const moving = speed > 0.25
+      const heading = Math.atan2(p.vx, p.vz)
+      const angle =
+        action && age < 0.32
+          ? facing
+          : sprint && Math.cos(heading - yaw) > 0.2
+            ? heading
+            : moving
+              ? yaw
+              : root.rotation.y
+      const diff = angle - root.rotation.y
+      const turn = Math.atan2(Math.sin(diff), Math.cos(diff))
+      root.rotation.y += turn * (1 - Math.exp(-(action ? 32 : 17) * dt))
+      root.position.set(p.x, p.y, p.z)
+      const rel = heading - root.rotation.y
+      if (speed < prevSpeed - 0.3 && !p.dashLeft)
+        brake = Math.max(brake, Math.min(1, (prevSpeed - speed) / 2))
+      model.update(t, dt, speed, action, age, {
+        grounded: p.grounded,
+        vy: p.vy,
+        land,
+        brake,
+        height: Math.max(0, p.y - floor),
+        forward: moving ? Math.cos(rel) : 0,
+        right: moving ? Math.sin(rel) : 0,
+        turn: Math.max(-1, Math.min(1, turn * 1.25)),
+      })
+      land = Math.max(0, land - dt * 4.8)
+      brake = Math.max(0, brake - dt * 5.6)
+      // Hold the opening pose until the swing arrives, even on a slow link.
+      age = anticipating && action === 'slash1' ? Math.min(0.03, age + dt) : age + dt
+      prevSpeed = speed
     },
   }
 }
@@ -83,15 +154,15 @@ export async function makeGame(send: (input: Input) => void) {
     powerPreference: 'high-performance',
   })
   const scene = new Scene(engine)
-  const camera = new FreeCamera('Anleger', new Vector3(9, 3, -7), scene)
+  const camera = new FreeCamera('Flutbruch', new Vector3(13, 3, -4), scene)
   camera.rotation.set(0.23, -Math.PI / 2, 0)
   camera.minZ = 0.04
   camera.maxZ = 190
   camera.fov = 1.02
   const environment = buildWorld(scene)
   const effects = createEffects(scene)
-  const local = avatar(scene, false),
-    other = avatar(scene, true)
+  const local = avatar(scene, false, effects),
+    other = avatar(scene, true, effects)
   const enemies = crowd(scene)
   const controls = new Controls(canvas)
   const label = el('partnerTag'),
@@ -104,7 +175,6 @@ export async function makeGame(send: (input: Input) => void) {
     seq = 0,
     debt = 0,
     lastRender = 0,
-    nextStep = 0,
     nextGroan = 0
   let showHint = true,
     reminder = 0,
@@ -113,6 +183,8 @@ export async function makeGame(send: (input: Input) => void) {
     wave = 0,
     lastImpact = 0,
     kick = 0
+  let anticipation = 0
+  const bladeAudio = new Map<string, { due: number; step: Strike; where?: Point }>()
   let lastInput = 0,
     timer = 0
   let state: Snapshot, me: Player, ally: Player | undefined
@@ -142,6 +214,8 @@ export async function makeGame(send: (input: Input) => void) {
     controls.release()
     ambience(false)
     effects.reset()
+    bladeAudio.clear()
+    anticipation = 0
     local.reset()
     other.reset()
     enemies.reset()
@@ -158,7 +232,11 @@ export async function makeGame(send: (input: Input) => void) {
       boom = new Boom()
       controls.yaw = me.yaw
       controls.pitch = me.pitch
-      seq = debt = reminder = nextGroan = nextStep = wave = streak = lastHit = kick = 0
+      seq = debt = reminder = nextGroan = wave = streak = lastHit = kick = 0
+      if (profile) {
+        for (const key of ['slash', 'bladeHits', 'pullHits', 'cutHits', 'pushHits', 'dodge'])
+          canvas.dataset[key] = '0'
+      }
       showHint = true
       notice.textContent = ''
       other.reset()
@@ -167,6 +245,7 @@ export async function makeGame(send: (input: Input) => void) {
       el('hud').hidden = false
       resize()
       ambience(true)
+      sound('draw')
       lastInput = lastRender = performance.now()
       timer = window.setInterval(pump, 1000 / HZ)
       engine.runRenderLoop(render)
@@ -185,14 +264,57 @@ export async function makeGame(send: (input: Input) => void) {
     if (!running) return
     if (e.type === 'attack') return sound('attack', e)
     const self = e.player === me.id
+    if (profile && self) {
+      // Only confirmed, local actions are counted in browser acceptance runs.
+      const d = canvas.dataset
+      if (e.type === 'slash') d.slash = String(e.step)
+      if (e.type === 'dash') {
+        d.dodge = String(Number(d.dodge) + 1)
+        d.evaded = String(state.enemies.some((enemy) => enemy.attacking))
+      }
+      if (e.type === 'hit') {
+        const key = e.source === 'katana' ? 'bladeHits' : e.source + 'Hits'
+        d[key] = String(Number(d[key] ?? 0) + 1)
+      }
+    }
     const actor = self ? local : other
     const where = self ? undefined : e
     const now = performance.now()
     switch (e.type) {
+      case 'swing': {
+        const name = `slash${e.step}` as const
+        if (self) {
+          showHint = false
+          anticipation = 0
+        }
+        actor.align(name, e.yaw)
+        effects.windup(name, actor.root.position, e.yaw)
+        bladeAudio.set(e.player, {
+          due: now + (1000 * SLASHES[e.step].windup) / HZ - 50,
+          step: e.step,
+          where,
+        })
+        break
+      }
+      case 'slash': {
+        const name = `slash${e.step}` as const
+        if (bladeAudio.delete(e.player)) sound(name, where)
+        effects.burst(name, e, e.yaw, e.range)
+        if (e.range < SLASHES[e.step].range - 0.16) {
+          const wall = { x: e.x + Math.sin(e.yaw) * e.range, y: e.y + 1, z: e.z + Math.cos(e.yaw) * e.range }
+          effects.burst('wall', wall, e.yaw, 1)
+          sound('clang', wall)
+        }
+        if (self) {
+          kick = e.step === 3 ? 0.067 : 0.024
+          boom.impact(e.step === 3 ? 0.022 : 0.008)
+        }
+        break
+      }
       case 'windup':
         if (self) showHint = false
         actor.play(e.power, e.yaw)
-        effects.windup(e.power, e, e.yaw)
+        effects.windup(e.power, actor.root.position, e.yaw)
         if (e.power === 'cut') sound('charge', where)
         break
       case 'cast':
@@ -209,10 +331,12 @@ export async function makeGame(send: (input: Input) => void) {
         }
         break
       case 'dash':
-        actor.play('dash', e.yaw)
-        effects.burst('dash', e, e.yaw, 4.32)
-        sound('dash', where)
-        if (self) kick = 0.12
+        bladeAudio.delete(e.player)
+        if (!self) {
+          actor.play('dash', ally?.yaw)
+          effects.burst('dash', e, e.yaw, DASH_RANGE)
+          sound('dash', e)
+        }
         break
       case 'collapse':
         sound('collapse', e)
@@ -223,9 +347,10 @@ export async function makeGame(send: (input: Input) => void) {
         enemies.hit(e)
         const kind = e.source === 'wall' ? 'wall' : e.kill ? 'kill' : 'hit'
         const height = state.enemies.find((enemy) => enemy.id === e.enemy)?.height ?? 0
-        effects.burst(kind, { ...e, y: 1 + height }, e.yaw, 1)
+        effects.burst(kind, { ...e, y: e.y + 1 + height }, e.yaw, 1)
         if (now - lastImpact > 42) {
-          sound(kind, e)
+          if (e.source === 'katana') sound('bladeHit', e)
+          if (!(e.source === 'katana' && !e.kill)) sound(kind, e)
           lastImpact = now
         }
         if (!self) break
@@ -258,6 +383,22 @@ export async function makeGame(send: (input: Input) => void) {
     const input = controls.read(state.round, ++seq)
     send(input)
     prediction.push(input)
+    if (
+      input.melee &&
+      !input.dash &&
+      !me.combo &&
+      !prediction.position.dashLeft &&
+      performance.now() > anticipation
+    ) {
+      local.play('slash1', input.yaw)
+      anticipation = performance.now() + 280
+    }
+    if (input.dash && prediction.position.dashLeft === DASH_TICKS - 1) {
+      local.play('dash', input.yaw)
+      effects.burst('dash', prediction.position, prediction.position.dashYaw, DASH_RANGE)
+      sound('dash')
+      kick = 0.12
+    }
     if (input.power && me.energy < POWERS[input.power].cost) reminder = performance.now() + 800
     if (input.power === 'core' && !me.cooldowns.core && me.energy >= POWERS.core.cost) {
       effects.preview(coreTarget({ ...prediction.position, ...input }))
@@ -308,26 +449,25 @@ export async function makeGame(send: (input: Input) => void) {
     lastRender = now
     const t = now / 1000
     pump()
+    for (const [id, clip] of bladeAudio) {
+      if (clip.due > now) continue
+      sound(`slash${clip.step}`, clip.where)
+      bladeAudio.delete(id)
+    }
     el('resume').hidden = controls.active
     const { a, b, alpha } = timeline.sample(dt)
     const input = controls.read(state.round, seq + 1, false)
     const hero = me.hp ? prediction.sample(input, debt) : me
-    const moving =
-      !!me.hp &&
-      !!(input.forward || input.right) &&
-      distance(prediction.position, prediction.sample(input, 1)) > 0.002
-    const sprint = moving && input.sprint
-    local.pose(hero, me.hp, direction(input), moving ? (sprint ? 7.65 : 5.25) : 0, t, dt)
+    const sprint = hero.grounded && !hero.dashLeft && Math.hypot(hero.vx, hero.vz) > RUN + 0.7
+    local.pose(hero, me.hp, controls.yaw, t, dt, now < anticipation)
     let eye = hero,
       yaw = controls.yaw,
       pitch = controls.pitch
     if (ally) {
       const before = a.players.find((p) => p.id === ally!.id)!
       const after = b.players.find((p) => p.id === ally!.id)!
-      const partner = blend(before, after, alpha)
-      const speed = (distance(before, after) * HZ) / Math.max(1, b.tick - a.tick)
-      const heading = speed > 0.1 ? Math.atan2(after.x - before.x, after.z - before.z) : partner.yaw
-      other.pose(partner, ally.hp, heading, Math.min(speed, 8), t, dt)
+      const partner = blendPlayer(before, after, alpha)
+      other.pose(partner, ally.hp, partner.yaw, t, dt)
       if (!me.hp) {
         eye = partner
         yaw = partner.yaw
@@ -338,12 +478,8 @@ export async function makeGame(send: (input: Input) => void) {
     camera.position.set(view.x, view.y, view.z)
     camera.rotation.set(view.pitch, yaw, view.roll)
     kick *= Math.exp(-8 * dt)
-    camera.fov = 1.02 + kick
+    camera.fov = view.fov + kick
     listener(eye, yaw)
-    if (moving && t > nextStep && !prediction.position.dashLeft) {
-      sound(sprint ? 'sprint' : 'step')
-      nextStep = t + (sprint ? 0.23 : 0.26)
-    }
     warning(eye, yaw, t)
     enemies.update(t, dt, a, b, alpha, eye, view)
     effects.update(t, dt, a.cores)
@@ -354,14 +490,25 @@ export async function makeGame(send: (input: Input) => void) {
         : controls.dragMode
           ? 'Kamera mit gedrücktem Mausrad drehen'
           : state.left > MATCH - 4 * HZ && showHint
-            ? 'RMT  ·  Gruppe heranziehen'
+            ? 'Sog mit RMT  ·  Dann 3 × Linksklick'
             : ''
     if (notice.textContent !== message) notice.textContent = message
     if (profile) engine._drawCalls.fetchNewFrame()
     scene.render()
     if (profile) {
+      canvas.dataset.x = String(me.x)
+      canvas.dataset.z = String(me.z)
+      canvas.dataset.y = String(me.y)
+      canvas.dataset.grounded = String(me.grounded)
       canvas.dataset.draws = String(engine._drawCalls.current)
       canvas.dataset.enemies = String(state.enemies.length)
+      canvas.dataset.nearest = String(Math.min(...state.enemies.map((e) => distance(me, e))))
+      canvas.dataset.life = String(me.hp)
+      canvas.dataset.threats = String(
+        state.enemies.filter(
+          (e) => e.attacking && (e.x - me.x) * Math.sin(me.yaw) + (e.z - me.z) * Math.cos(me.yaw) > 0,
+        ).length,
+      )
       canvas.dataset.triangles = String(scene.getActiveIndices() / 3)
     }
     label.hidden = true

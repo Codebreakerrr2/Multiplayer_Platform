@@ -1,0 +1,125 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Simulation } from '../server/simulation'
+import { POWERS, SLASHES, type Input, type GameEvent } from '../shared/game'
+
+function duel() {
+  const sim = new Simulation(true)
+  sim.add('a')
+  sim.ready('a')
+  const s = sim.state,
+    p = s.players[0]
+  s.enemies.length = 2
+  for (const [n, e] of s.enemies.entries()) Object.assign(e, { x: p.x - 2.1, z: p.z + (n ? -0.5 : 0.5) })
+  const targets = [...s.enemies]
+  const events: GameEvent[] = []
+  function tick(patch: Partial<Input> = {}) {
+    sim.input('a', {
+      seq: s.tick + 1,
+      round: s.round,
+      power: null,
+      dash: false,
+      sprint: false,
+      forward: 0,
+      right: 0,
+      melee: false,
+      jump: false,
+      pitch: p.pitch,
+      yaw: p.yaw,
+      ...patch,
+    })
+    const replies = sim.step()
+    events.push(...replies)
+    return replies
+  }
+  return { sim, s, p, tick, targets, events }
+}
+
+test('Drei schnelle Klicks erzeugen drei getrennte Trefferfenster mit je einem Treffer pro Ziel', () => {
+  const { s, tick, events, targets } = duel()
+  const windows: number[] = []
+  for (let n = 0; n < 36; n++) {
+    const reply = tick({ melee: n < 3 })
+    if (reply.some((e) => e.type === 'slash')) {
+      windows.push(n)
+      const hits = reply.filter((e) => e.type === 'hit')
+      assert.deepEqual(
+        hits.map((e) => e.enemy),
+        targets.map((e) => e.id),
+      )
+      assert.ok(hits.every((e) => e.source === 'katana' && e.kill === (n === 27)))
+    } else assert.ok(!reply.some((e) => e.type === 'hit'))
+  }
+  assert.deepEqual(windows, [3, 14, 27])
+  assert.deepEqual(
+    events.flatMap((e) => (e.type === 'swing' ? [e.step] : [])),
+    [1, 2, 3],
+  )
+  assert.equal(s.kills, 2)
+})
+
+test('Das Ausweichen bricht den noch nicht bestätigten Schwung und die vorgemerkte Kombo ab', () => {
+  const { tick, events, p } = duel()
+  tick({ melee: true })
+  tick({ melee: true })
+  tick({ dash: true, right: 1 })
+  for (let n = 0; n < 24; n++) tick()
+  assert.ok(!events.some((e) => e.type === 'slash'))
+  assert.equal(p.combo, 0)
+})
+
+test('Eine Pause startet wieder mit Stufe 1, während eines Angriffs bleibt Bewegung möglich', () => {
+  const { tick, p, events } = duel()
+  const start = p.x
+  tick({ melee: true, forward: 1 })
+  tick({ forward: 1 })
+  tick({ forward: 1 })
+  assert.ok(p.x < start)
+  for (let n = 0; n < 24; n++) tick()
+  assert.equal(p.combo, 0)
+  tick({ melee: true })
+  assert.deepEqual(
+    events.flatMap((e) => (e.type === 'swing' ? [e.step] : [])),
+    [1, 1],
+  )
+})
+
+test('Hallenwand und Höhenabstand sperren Treffer. Der Client kann keine Treffer oder Stufen vorgeben.', () => {
+  const { tick, p, events, targets } = duel()
+  Object.assign(p, { x: 0, z: 2.55, yaw: 0 })
+  Object.assign(targets[0], { x: 0, z: 4.1 })
+  Object.assign(targets[1], { x: 1, z: 2.4, height: 3, stagger: 12 })
+  const forged = { melee: true, step: 3, damage: 10000 }
+  tick(forged)
+  for (let n = 0; n < SLASHES[1].windup; n++) tick()
+  assert.ok(events.some((e) => e.type === 'slash' && e.step === 1))
+  assert.ok(targets.every((e) => e.hp === 95))
+})
+
+test('Auch gehaltenes F blockiert die gepufferten Katanaschnitte nicht', () => {
+  const { tick, events } = duel()
+  for (let n = 0; n < 32; n++) tick({ power: 'push', melee: n < 3 })
+  assert.deepEqual(
+    events.flatMap((e) => (e.type === 'slash' ? [e.step] : [])),
+    [1, 2, 3],
+  )
+  assert.ok(events.some((e) => e.type === 'windup' && e.power === 'push'))
+})
+
+test('Raumriss trifft nach dem Aufladen und lässt Bewegung vor und nach dem Kontakt zu', () => {
+  const { tick, events, p, targets } = duel()
+  const x = p.x
+  tick({ power: 'cut', forward: 1 })
+  for (let n = 1; n < POWERS.cut.windup; n++) tick({ forward: 1 })
+  assert.ok(p.x < x)
+  assert.ok(events.some((e) => e.type === 'windup' && e.power === 'cut'))
+  assert.ok(!events.some((e) => e.type === 'hit'))
+  const hit = tick({ forward: 1 })
+  assert.deepEqual(
+    hit.flatMap((e) => (e.type === 'hit' && e.source === 'cut' ? [e.enemy] : [])),
+    targets.map((t) => t.id),
+  )
+  const contact = p.x
+  tick({ forward: 1 })
+  assert.ok(p.x < contact)
+})

@@ -1,9 +1,19 @@
 import { icon } from './icons'
 import type { Point } from '../shared/game'
+import { BLOCKS } from '../shared/level'
 
 // Dry gain, priority, maximum simultaneous voices, number of recorded takes.
 const mix = {
   click: [0.44, 2, 1, 1],
+  draw: [0.52, 3, 1, 1],
+  slash1: [0.48, 3, 2, 1],
+  slash2: [0.48, 3, 2, 1],
+  slash3: [0.63, 3, 2, 1],
+  bladeHit: [0.51, 3, 2, 2],
+  clang: [0.45, 2, 2, 1],
+  jump: [0.38, 2, 2, 1],
+  land: [0.44, 2, 2, 1],
+  splash: [0.28, 1, 2, 3],
   step: [0.19, 0, 2, 3],
   sprint: [0.23, 0, 2, 3],
   groan: [0.28, 1, 3, 3],
@@ -27,10 +37,10 @@ export type SoundKey = keyof typeof mix
 type Track = {
   source: AudioBufferSourceNode
   gain: GainNode
+  panner?: PannerNode
 }
 type Voice = Track & {
   key: SoundKey
-  panner?: PannerNode
   priority: number
 }
 
@@ -41,7 +51,8 @@ let audio: AudioContext | undefined
 let output: GainNode
 let bus: DynamicsCompressorNode
 let playing = false
-let harbour: Track | undefined
+const wreck = BLOCKS.find((block) => block.kind === 'wreck')
+const loops = new Map<string, Track>()
 let listenerX = 0,
   listenerZ = 0
 
@@ -86,7 +97,7 @@ async function load(context: AudioContext, name: string) {
     const response = await fetch('/audio/' + name + '.mp3')
     if (!response.ok) throw new Error(String(response.status))
     buffers.set(name, await context.decodeAudioData(await response.arrayBuffer()))
-    if (name === 'harbour' && playing) ambience(true)
+    if (playing && (name === 'harbour' || name === 'wreck')) ambience(true)
   } catch (error) {
     console.warn('Ton konnte nicht geladen werden', name, error)
   }
@@ -108,6 +119,7 @@ function unlock() {
       for (let i = 0; i < mix[key][3]; i++) void load(audio, filename(key, i))
     }
     void load(audio, 'harbour')
+    if (wreck) void load(audio, 'wreck')
   }
   if (audio.state === 'suspended') void audio.resume()
 }
@@ -132,6 +144,28 @@ export function listener(position: Point, yaw: number) {
 function fade(track: Track, now: number, duration: number) {
   track.gain.gain.setTargetAtTime(0, now, duration / 6)
   track.source.stop(now + duration)
+}
+
+function route(track: Track, position?: Point, radius = 4) {
+  const { source, gain } = track
+  source.connect(gain)
+  if (!position) {
+    gain.connect(bus)
+    return
+  }
+  const panner = source.context.createPanner()
+  panner.panningModel = 'equalpower'
+  panner.refDistance = radius
+  panner.positionX.value = position.x
+  panner.positionZ.value = -position.z
+  track.panner = panner
+  gain.connect(panner).connect(bus)
+}
+
+function disconnect(track: Track) {
+  track.source.disconnect()
+  track.gain.disconnect()
+  track.panner?.disconnect()
 }
 
 export function sound(key: SoundKey, position?: Point) {
@@ -168,24 +202,29 @@ export function sound(key: SoundKey, position?: Point) {
   const gain = audio.createGain()
   gain.gain.value = level
   const voice: Voice = { key, source, gain, priority }
-  source.connect(gain)
-  if (position) {
-    const panner = audio.createPanner()
-    panner.panningModel = 'equalpower'
-    panner.refDistance = key === 'core' || key === 'collapse' ? 10 : 4
-    panner.positionX.value = position.x
-    panner.positionZ.value = -position.z
-    voice.panner = panner
-    gain.connect(panner).connect(bus)
-  } else gain.connect(bus)
+  route(voice, position, key === 'core' || key === 'collapse' ? 10 : 4)
   voices.add(voice)
   source.onended = () => {
     voices.delete(voice)
-    source.disconnect()
-    gain.disconnect()
-    voice.panner?.disconnect()
+    disconnect(voice)
   }
   source.start()
+}
+
+function loop(name: string, level: number, position?: Point) {
+  const buffer = buffers.get(name)
+  if (!audio || !buffer || loops.has(name)) return
+  const source = audio.createBufferSource()
+  source.buffer = buffer
+  source.loop = true
+  const gain = audio.createGain()
+  gain.gain.value = 0
+  gain.gain.setTargetAtTime(level, audio.currentTime, 0.25)
+  const track = { source, gain }
+  route(track, position)
+  source.onended = () => disconnect(track)
+  source.start()
+  loops.set(name, track)
 }
 
 export function ambience(enabled: boolean) {
@@ -198,23 +237,10 @@ export function ambience(enabled: boolean) {
       voices.delete(voice)
       fade(voice, now, 0.08)
     }
-    if (harbour) fade(harbour, now, 0.25)
-    harbour = undefined
+    for (const track of loops.values()) fade(track, now, 0.25)
+    loops.clear()
     return
   }
-  const buffer = buffers.get('harbour')
-  if (!buffer || harbour) return
-  const source = audio.createBufferSource()
-  source.buffer = buffer
-  source.loop = true
-  const gain = audio.createGain()
-  gain.gain.value = 0
-  gain.gain.setTargetAtTime(0.17, now, 0.25)
-  source.connect(gain).connect(bus)
-  source.onended = () => {
-    source.disconnect()
-    gain.disconnect()
-  }
-  source.start()
-  harbour = { source, gain }
+  loop('harbour', 0.17)
+  if (wreck) loop('wreck', 0.28, wreck)
 }

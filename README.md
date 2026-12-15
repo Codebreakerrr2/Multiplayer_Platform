@@ -1,17 +1,17 @@
-# Himmelsflut · Anleger 7
+# Himmelsflut · Flutbruch
 
-**60 Sekunden gegen die Flut.** Spiele allein oder zu zweit im PC-Browser. Über dem Hafen hängt ein zweites Meer. Zwischen Kiosk, Sperren und Reling verfolgen dich ertrunkene Hafenarbeiter und schnelle Springer. Überlebe drei zunehmend dichte Angriffswellen und übertriff deinen letzten Versuch.
+**60 Sekunden am zerstörten Fährterminal.** Überlebe allein oder zu zweit drei Angriffswellen. Vom erhöhten Steg siehst du die ganze Gruppe. In der Lagerhalle kannst du Gegner durch einen der vier Zugänge auf eine Linie ziehen. Wenn dir ein Läufer den Weg abschneidet, spring über die Kante oder weiche seitlich aus.
 
-![Die Heldin bündelt mehrere Gegner mit Tiefpunkt unter dem schwebenden Kutter.](docs/rework/tiefpunkt.jpg)
+![Tiefpunkt hält die erste Gruppe zwischen Laufsteg und Fährhalle vor dem schrägen Wrack fest.](docs/flutbruch/tiefpunkt.jpg)
 
-[Spielansicht](docs/rework/anleger.jpg) · [Sog](docs/rework/sog.jpg) · [Stoß](docs/rework/stoss.jpg) · [Raumriss](docs/rework/raumriss.jpg) · [Blick über den Hafen](docs/rework/luvhafen.jpg) · [Testbericht](docs/testbericht.md) · [Quellen und Lizenzen](ASSET_CREDITS.md)
+[Browseraufnahme mit Spielton](docs/flutbruch/abnahme.mp4) · [Laufsteg](docs/flutbruch/sprung.jpg) · [Überfluteter Kai](docs/flutbruch/kai.jpg) · [Lagerhalle](docs/flutbruch/halle.jpg) · [Katana](docs/flutbruch/katana.jpg) · [Dimensionsschnitt](docs/flutbruch/raumriss.jpg) · [Testbericht](docs/testbericht.md) · [Quellen und Lizenzen](ASSET_CREDITS.md)
 
 ## Lokal starten
 
 Du brauchst Node.js ab 22.12, npm und einen aktuellen Desktop-Browser mit WebGL 2, Maus und Tastatur. Für einen frischen Checkout im Terminal ausführen.
 
 ```sh
-git clone --branch rework/anime-survival https://github.com/Codebreakerrr2/Multiplayer_Platform.git
+git clone --branch feature/flutbruch https://github.com/Codebreakerrr2/Multiplayer_Platform.git
 cd Multiplayer_Platform
 npm ci
 npm run dev
@@ -21,20 +21,29 @@ Im vorhandenen Checkout genügen auf diesem Branch die letzten beiden Befehle. �
 
 ## Der erste Versuch
 
-Drücke **rechts**, wenn die erste Gruppe auf dich zuläuft. Warte, bis sie sich unmittelbar vor dir sammelt. Drücke **links**, um die Gegner wegzuschleudern. Ziele beim nächsten Stoß auf eine feste Wand, damit der Aufprall zusätzlichen Schaden verursacht. Mit **E** triffst du eine ganze Reihe. Mit **Q** hältst du eine zweite Gruppe fest. Die roten Läufer springen in ihre beim Ausholen gewählte Richtung. Ein seitlicher Dash bringt dich aus ihrer Bahn.
+Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustaste** zusammen. Klicke **dreimal links**. Der dritte Schnitt schleudert die Gegner zurück. Sobald ein Läufer ausholt, halte eine Richtung und drücke **C**. Richte die Kamera auf die nächste Gruppe und drücke **E** für den Dimensionsschnitt. Du kannst dabei weiterlaufen.
 
 | Eingabe | Aktion | Energie | Wieder bereit nach |
 | --- | --- | ---: | ---: |
-| Maus und WASD | Frei umsehen und relativ zur Kamera laufen | – | – |
-| Umschalt halten | Sprinten | – | – |
-| Leertaste | 4,32 m Dash in Bewegungsrichtung, im Stand nach vorn | 0 | 1,4 s |
-| Linke Maustaste | **Stoß** bis 8 m. Gedrückt halten für weitere Stöße. | 0 | 0,87 s |
-| Rechte Maustaste | **Sog** zieht Gegner aus bis zu 13 m vor dir zusammen. | 12 | 2,5 s |
-| Q | **Tiefpunkt** bis 12 m entfernt. Blick zum Boden setzt den Kern näher. | 38 | 8 s |
-| E | **Raumriss** schneidet eine 3,7 m breite Bahn bis 16 m weit. | 22 | 3,1 s |
+| Maus und WASD | Umsehen und relativ zur Kamera laufen | – | – |
+| Shift halten | Sprinten bis 9,5 m/s | – | – |
+| Leertaste | Springen, in der Luft mit WASD nachsteuern | – | bei Bodenkontakt |
+| Strg links oder C | Dash in Bewegungsrichtung, im Stand nach vorn | 0 | 1,2 s |
+| Linksklick | Katana, bis zu drei schnelle Klicks pro Kombo | 0 | je nach Schlag |
+| Rechtsklick | **Sog** zieht Gegner aus bis zu 13 m vor dir zusammen | 12 | 2,5 s |
+| F | **Stoß** bis 8 m, zum Wiederholen halten | 0 | 0,87 s |
+| Q | **Tiefpunkt** bis 12 m entfernt, mit Blick zum Boden näher platzieren | 38 | 8 s |
+| E | **Raumriss** führt den Dimensionsschnitt durch eine 3,7 m breite Bahn bis 16 m weit | 22 | 3,1 s |
 | Esc | Maus lösen, weiterspielen oder verlassen. Der Timer läuft weiter. | – | – |
 
-Jede Figur startet mit 100 Leben und 100 Energie. Pro Sekunde kommen zehn Energie zurück. Stoß, Sog und Raumriss erstatten drei Punkte pro getroffenem Gegner, maximal zwölf pro Einsatz. Tiefpunkt erfasst drei Sekunden lang bis zu zehn Gegner im Umkreis von 5,5 m. Dann kollabiert er und schleudert sie nach außen. Der Kiosk und beide Sperren blockieren Kräfte und Bewegung. Ein roter Pfeil warnt vor nahen Gegnern außerhalb der Blickrichtung.
+**C** ist bei Vorwärtsbewegung die verlässlichere Wahl, weil manche Browser Strg+W zum Schließen des Tabs reservieren. Ein Dash kann einen laufenden Katanaschwung vor dem Treffer abbrechen. Die Anzeige am unteren Rand zeigt Kombostufe und Abklingzeiten. Ein roter Pfeil warnt vor Gegnern außerhalb des Blickfelds.
+
+Jede Figur startet mit 100 Leben und 100 Energie. Pro Sekunde kommen zehn Energie zurück. Katana-Treffer erstatten bis zu zehn Punkte pro Schlag, Stoß, Sog und Raumriss bis zu zwölf pro Einsatz. Tiefpunkt erfasst drei Sekunden lang bis zu zehn Gegner im Umkreis von 5,5 m. Dann kollabiert er und schleudert sie nach außen. Ein harter Aufprall an einer Wand verursacht zusätzlichen Schaden.
+
+### Zwei Wege durch den Terminal
+
+- **Am Wasser** führt vom Start links ein Sprung auf den 1,35 m hohen Steg. Lauf zum Wrack, nimm die Rampe zurück auf den Vorplatz und kehre zwischen Halle und Steg zurück. Über die andere Seite erreichst du den überfluteten Kai. Beide Rampen sind auch für Gegner passierbar.
+- **An der Halle** führt vom Start rechts ein Seiteneingang zwischen die Stahlträger. Lauf an der Fracht vorbei zum gegenüberliegenden Ausgang und außen über den Vorplatz zurück. Zwei große Öffnungen zur Platzseite verkürzen den Weg, falls dir die Gruppe zu nahe kommt.
 
 Unter **Optionen** stellst du Lautstärke, Mausempfindlichkeit und 3D-Auflösung ein. Die Automatik begrenzt auf erkannten Software-Renderern die Pixelzahl stärker. Wenn die Mausfreigabe des Browsers blockiert ist, klicke **Weiterspielen** und drehe die Kamera mit gedrücktem Mausrad. Der Browser speichert den besten Solo- und Koop-Versuch getrennt. Zuerst zählt Überlebenszeit, bei Gleichstand die Zahl besiegter Gegner.
 
@@ -65,12 +74,12 @@ spiel.example.org {
 
 Die Domain muss auf den Host zeigen. Für Caddy müssen die öffentlichen Ports 80 und 443 erreichbar sein. Den internen Spielport auf dem Host belassen. `/__healthcheck` sollte `OK` liefern. Beide Spieler öffnen die HTTPS-Adresse, damit auch der Einladungslink auf diesen Host verweist. Der Client verwendet dann WSS.
 
-## Technik und Umfang
+## Technik und aktueller Stand
 
-- TypeScript und Colyseus simulieren mit 30 Schritten und senden 15 Zustände pro Sekunde. Eingaben enthalten Bewegung, Blick und gewünschte Aktionen. Der Server entscheidet über Treffer, Bewegung, Gegner, Energie, Abklingzeiten und Runde. Der Client sagt eigene Schritte und Dash voraus, gleicht sie mit Bestätigungen ab und interpoliert fremde Figuren. Kamera, Animation, Licht, Partikel und räumliches Audio laufen lokal.
-- Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße über vier versionierte Manifeste. Die frei drehbaren Modelle, Gelenke und Hafengeometrie entstehen in Babylon.js. Vier Tonquellen stammen aus der dortigen Bibliothek. Der Build benötigt keinen Zugriff auf das Filmprojekt.
-- Der Prototyp umfasst eine ebene Arena, zwei Gegnertypen, höchstens 16 Gegner allein oder 22 zu zweit und drei Kraftarten mit vier Aktionen. Vierergruppen, weitere Kräfte, Wiederbelebung und ein Steam-Client bleiben offen. Räume leben im Arbeitsspeicher. Es gibt keine Konten, fortsetzbaren Sitzungen oder rückwirkende Trefferberechnung bei hoher Latenz.
-- [Testbericht und Messwerte](docs/testbericht.md) dokumentieren Build, 20 Tests, zwei SDK-Clients, getrennte Chromium-Prozesse, Audio und die Sichtprüfung der Spielaufnahmen. Ein menschlicher Spiel- und Hörtest, ein Test auf einem Gaming-PC und zwei physische Rechner über getrennte Internetanschlüsse stehen aus.
+- Der Colyseus-Server simuliert mit 30 Schritten und verschickt 15 Zustände pro Sekunde. Er entscheidet über Bewegung, Treffer, Gegner, Leben, Energie, Abklingzeiten und Runde. Der Client sagt auch Sprung und Dash voraus, gleicht offene Eingaben ab und interpoliert fremde Figuren. Kamera, Skelett, Partikel, Licht und räumliches Audio laufen lokal in Babylon.js.
+- [Leveldaten](shared/level.ts) und [Bewegung](shared/game.ts) verbinden Gelände, Kollisionen und Navigation. Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße. Figuren, Katana, Halle und Wrack sind eigene 3D-Modelle. Die 42 lokalen Tondateien verwenden [externe CC0-Quellen](ASSET_CREDITS.md).
+- [Der Testbericht](docs/testbericht.md) dokumentiert 33 Tests, eine aufgezeichnete Spielsequenz, zwei SDK-Clients, Koop in zwei Chromium-Prozessen, eine vollständige Solo-Runde und Messwerte. Für den nächsten Spieltest bleiben insbesondere Hardware mit dedizierter GPU, zwei unabhängige Internetanschlüsse und die Beurteilung von Eingabegefühl und Klang durch Menschen offen.
+- Das Spiel umfasst eine Arena, zwei Gegnertypen und bis zu 16 Gegner allein oder 22 zu zweit. Die Kollisionen folgen vereinfachten Grundrissen. Das Wasser ist begehbar. Es gibt keinen Doppelsprung, kein Luftkampfsystem, keine Wiederbelebung und keine rückwirkende Trefferberechnung. Räume leben im Arbeitsspeicher. Alte Clients müssen nach dem Serverwechsel neu laden.
 
 ## Ausgangsmaterial
 

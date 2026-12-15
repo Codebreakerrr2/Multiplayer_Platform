@@ -1,88 +1,74 @@
-# Testbericht · Himmelsflut 0.2
+# Testbericht · Flutbruch 0.3
 
-Stand 15. Dezember 2026, Branch `rework/anime-survival`. Alle Läufe fanden auf derselben Linux-Cloud-Maschine mit Node 24.22.3 statt. Für die Browserprüfungen lief Chromium 156.0.8078.79 ohne sichtbares Fenster mit WebGL 2 und SwiftShader.
+Stand 15. Dezember 2026. Branch `feature/flutbruch` ab [9b68fcb](https://github.com/Codebreakerrr2/Multiplayer_Platform/commit/9b68fcbaa8e4c3d9a78830a48a903110da95222a) auf `rework/anime-survival`. Alle Läufe fanden auf einer Linux-Cloud-Maschine mit Node 24.22.3 und Chromium 156.0.8078.79 statt. WebGL 2 lief über SwiftShader auf der CPU.
 
-## Änderungen gegenüber dem bisherigen Prototyp
+## Aufgezeichnete Abnahme
 
-Ausgangspunkt war Commit `24f300e`. Die Browser-Architektur konnte bleiben. Der größte Umbau betraf Kamera, Eingaben, Kampf und Spielzustand.
+[12 Sekunden im Browser mit Spielton](flutbruch/abnahme.mp4) · [Steg](flutbruch/sprung.jpg) · [Katana](flutbruch/katana.jpg) · [Raumriss](flutbruch/raumriss.jpg) · [Halle](flutbruch/halle.jpg) · [Kai](flutbruch/kai.jpg)
 
-| Bereich | Übernommen | Geändert |
-| --- | --- | --- |
-| Client und Netzwerk | Babylon.js, Colyseus, private Raumcodes, Bereitschaft und die Interpolation gepufferter Zustände | Solomodus, Rundenzähler, Kräfte und neue Ereignisse, Vorhersage des Dashs, getrennte Eingabe- und Zeichenfrequenz |
-| Server | Feste Simulationsschritte, Wege um Hindernisse und Kollisionen | 60 Sekunden in drei Phasen, zwei Gegnertypen, Ausholen, Sprung, Treffer, Impulse, Wandaufprall und Kollaps |
-| Kamera und Figuren | Maßstab und Grundriss von Anleger 7 | Schwenkbare Kamera, animierte 3D-Heldin mit 24 Gelenken und zwei Farbvarianten, zwei Gegnerformen mit eigenen Bewegungen und kurzen lokalen Todesanimationen |
-| Gestaltung | Hafenmotiv, Kiosk und schwebendes Meer | Überarbeitete Gebäude, Brücke, Kutter, Wetter, Licht und gebündelte Effektgeometrie. [Import aus der Cartoon Engine](cartoon-engine.md) |
-| Audio | Lautstärke- und Mauseinstellungen | 29 lokale Audiodateien, räumliche Wiedergabe mit bis zu 16 priorisierten Stimmen plus Hafenatmosphäre. [Lizenznachweise](../ASSET_CREDITS.md) |
+[Der Test](../test/sequence.ts) steuert den Produktionsclient per Maus und Tastatur. Er liest Serverbestätigungen über `?stats=1`. Es gibt keine Sonderbefehle an den Server, keine veränderten Gegner und keine angehaltene Spielzeit. Die Tabelle bezieht sich auf den im Video gezeigten Versuch.
 
-Die gemeinsame Kraftentabelle definiert Kosten, Abklingzeit, Vorbereitung und Reichweite. Bewegung, Auslösen und Trefferauswertung liegen auf dem Server. Die Clients bekommen bestätigte Ereignisse und spielen hierzu Posen, Licht, Kamerabewegung, Ton und Partikel ab. Gegenüber dem älteren Prototyp hat sich das Nachrichtenformat geändert. Client und Server gemeinsam aktualisieren.
-
-## Installation und Build
-
-- `npm ci --include=dev` in einem frischen Verzeichnis mit Kopie der Quelldateien und Lockdatei verlief erfolgreich.
-- `npm run build` im Arbeitsverzeichnis bestand einschließlich `tsc --noEmit`. Vite meldet den großen, beim Betreten nachgeladenen 3D-Block mit rund 1,30 MB bzw. 327 kB gzip. Das kann den Erststart auf langsamen Anschlüssen verzögern.
-- Die Produktionsinstanz lieferte auf der Netzwerkschnittstelle des Rechners unter Port 3000 das neue HTML und unter `/__healthcheck` den Status `OK`. Der SDK-Test lief über diese Adresse. Der Browserablauf lief auch gegen den Entwicklungsserver mit frischem Vite-Cache.
-
-## Automatisierte Tests
-
-| Prüfung | Beobachtung |
+| Schritt | Beobachtung |
 | --- | --- |
-| `npm test` | 20 Tests bestanden. Darunter normalisierte Bewegung, Kameraabstand und Sicht, Hindernisse, Vorhersage, Interpolation, ungültige Pakete, Kosten, Begrenzung der Ziele, Sog, Aufprall, Mehrfachtreffer, Kollaps, Gegnerwege, Sprung und Ausweichen, Zeitlimit und Revanche. Der isolierte Zeitlimittest setzt die Lebenspunkte pro Schritt zurück. |
-| `npm run test:online` | Solo und zwei getrennte SDK-Clients bestanden. Ungelisteter Raum, abgewiesener dritter Beitritt, gleicher Zustand bei übereinstimmenden Ticks, gleiche Ereignisfolge und Treffer, identische Gegner im Sog, gemeinsamer Tod eines Gegners, Niederlage, zwei Stimmen zur Revanche, Abbruch und Wiedereinstieg mit demselben Code. |
-| Lokaler HTTPS/WSS-Proxy | Zusätzlicher SDK-Lauf mit künstlich verzögerten Nachrichten, zuletzt 120 ms pro Richtung. Auch hier stimmten beide Sichtweisen überein. Kein Test mit realem Paketverlust oder unabhängigen Internetanschlüssen. |
-| `npm run test:browser` | Zwei Chromium-Prozesse mit getrennten Profilen bestanden Solo, Sog, Stoß, Schnitt, Dash, Niederlage, Neustart, Verlassen, falschen und gültigen Code, Einladungslink, Abbruch vor dem Start, Koop mit Tiefpunkt, gemeinsamen Abschuss, gleiches Ergebnis, Revanche und Partnerverlust. |
-| `npm run test:survival` | Ein SDK-Client überlebte alle drei Phasen der vollständigen Minute mit 86 Leben und 71 besiegten Gegnern. Er blieb stehen, wählte das nächste sichtbare Ziel automatisch und schickte reguläre Eingaben. Hier wurden keine Lebenspunkte oder Gegner manipuliert. Die automatische Zielwahl ist kein Maß für die Schwierigkeit für Menschen. |
-| Isolierte Audioprüfung | Chromium dekodierte alle 29 Dateien. Geprüft wurden das Auslösen der Einzelklänge, Kanalpegel bei Drehung und Distanzänderung, drei Sekunden Kernklang, Stimmenlimit, Stummschalten und Freigabe am Rundenende. |
-| Isolierte Grafikprüfungen | Beide Outfits, Lauf und Sprint, Kräfte, Dash, Treffer und Niederlage gerendert. Ein Effekttest mit zehn Gegnern und zwei aktiven Kernen zeigte über die geprüften Aktionen konstante Anzahlen an Meshes, Materialien und Lichtern. |
+| Sprint, Absprung, Landung | Vom Vorplatz bei X 8 und Z −4 auf den 1,35 m hohen Steg gesprungen. Der Server meldete Bodenkontakt bei Z −10,22. |
+| Annäherung und drei Klicks | Zurück auf dem Platz lag der nächste Gegner 2,5 m entfernt. Die Kombo erreichte Stufe 3 und erzielte insgesamt 16 Kontakte mit der Gruppe. |
+| Ausweichen | Ein Läufer holte in 4 m Entfernung aus. Der bestätigte Rückwärts-Dash brachte die Figur von X −0,55 auf 4,78. Sie behielt während des Angriffs alle 100 Lebenspunkte. Beim erneuten Zulaufen verlor sie anschließend 25. |
+| Sog und Dimensionsschnitt | Vier bestätigte Sogtreffer, vier bestätigte Treffer mit Raumriss. |
+| Weiterlaufen | Direkt nach der Bestätigung wurde W gedrückt. Die nächste geprüfte Position lag 0,54 m weiter vorn. Ein separater Simulationstest prüft Bewegung im ersten Schritt nach dem Treffer. |
 
-Die Integrationstests erwarten einen laufenden Server. Chrome wird lokal benötigt. Für Chromium unter Linux kann man die ausführbare Datei explizit setzen. Die URL nach `--` ist optional und lässt sich durch die eigene Serveradresse ersetzen.
+Die Aufnahme stammt aus dem Chromium-Screencast mit Zeitmarken und der Web-Audio-Ausgabe derselben Seite. Die Ladephase ist gekürzt. H.264 mit 30 Ausgabebildern pro Sekunde enthält wiederholte Bilder. Aufnahme und Ton können durch die Softwaregrafik leicht versetzt sein. Der MP4-Export wurde vollständig dekodiert. Die Screenshots stammen aus mehreren Spieldurchläufen.
+
+Bei den Probeläufen verfehlte der Sog einmal die Gruppe am Rand des Sichtfelds. Bei spätem Loslassen lief die Figur über den Steg hinaus. Ein weiterer Dash kam nach dem Treffer an. Der Test lässt die Sprintbewegung früher auslaufen und liest die Angriffsankündigung vor dem Dash in einer einzigen Browserabfrage. Zwei Wiederholungen ohne Aufnahme bestanden mit 18 bzw. 17 Katana-Kontakten und vier bzw. drei Gegnern in Sog und Raumriss. Unter hoher Last bleibt dieser Echtzeittest timingabhängig.
+
+## Technische Prüfungen
+
+| Bereich | Ergebnis |
+| --- | --- |
+| Bewegung und Animation | Derselbe 30-Hz-Schritt läuft auf Server und Client. Die Vorhersage spielt unbestätigte Eingaben nach. Getestet wurden Beschleunigung, Bremsen, Richtungswechsel, Luftsteuerung, drei Schritte Absprungtoleranz, fünf Schritte Eingabepuffer, Kanten, Dash und Partnerinterpolation. Die Skelettanimation fixiert den Standfuß und berechnet die Knieposition aus Hüfte und Fußziel. |
+| Katana | Treffer nach 3, 4 und 6 Schritten ab Beginn des jeweiligen Schlags, bei schneller Folge also nach 3, 14 und 27 Schritten ab dem ersten Klick. Der Server prüft pro Schlag einmal die aktuelle Position, Blickrichtung beim Ausholen, Höhe, Reichweite und freie Sicht. Tests decken mehrere Ziele, Abbruch, zwei gepufferte Folgeeingaben, gehaltenes F und die Aufladezeit von E ab. |
+| Level | 140.800 Stichproben im 10-cm-Raster vergleichen die tatsächliche Babylon-Bodengeometrie mit den Serverhöhen und den fünf Aussparungen. Die Verfolgung über beide Seiten des Stegs ist getestet. Die Sichtprüfung umfasste auch die Halle, die überflutete Spur und die Kamerafahrt an den Wänden. |
+| Koop | Zwei getrennte SDK-Clients erhielten bei gleichen Simulationsschritten identische Zustände und Trefferfolgen, auch beim Sprung, beim Tod eines Gegners und bei allen drei Katanaschlägen. Der Lauf bestand direkt sowie über einen lokalen HTTPS/WSS-Proxy mit 120 ms zusätzlicher Verzögerung je Richtung. |
+| Browser | Zwei Chromium-Prozesse mit getrennten Profilen bestanden Solo, Sprung, Kombo, Kräfte, Niederlage, Raumcode, Einladungslink, gemeinsames Ergebnis, Revanche und Partnerverlust. Ein zweiter SDK-Client konnte nach einem Abbruch mit demselben Code wieder beitreten. |
+| Volle Minute | Ein SDK-Client mit automatischer Zielwahl siegte mit 86 Leben, 69 besiegten Gegnern und sechs Katana-Treffern. Er sendete reguläre Eingaben. Seine sofortige Zielwahl begünstigt ihn gegenüber Menschen. |
+| Ton | Chromium dekodierte alle 42 lokalen MP3-Dateien. Die isolierte Prüfung umfasste Entfernung, Stereoposition, Stummschaltung, Stimmenlimit und beide Umgebungsschleifen. [Quellen und Lizenzen](../ASSET_CREDITS.md). |
+
+## Reproduzieren
+
+`npm ci --include=dev`, `npm run build` einschließlich TypeScript und alle 33 Tests bestanden auch in einem frischen Verzeichnis. Vite warnt vor dem nachgeladenen 3D-Paket mit 1,34 MB und rund 343 kB gzip. Die Produktionsinstanz lieferte auf Port 3000 das gebaute HTML und unter `/__healthcheck` den Status `OK`.
+
+Für die Integrationstests den [Spielserver starten](../README.md#lokal-starten). Standardadresse ist `http://127.0.0.1:3000`. Bei Chrome kann die Umgebungsvariable für den Chromium-Pfad entfallen.
 
 ```sh
 npm test
-npm run test:online -- http://127.0.0.1:3000
-npm run test:survival -- http://127.0.0.1:3000
-CHROMIUM_PATH=/usr/bin/chromium npm run test:browser -- http://127.0.0.1:3000
+npm run bench
+npm run test:online
+npm run test:survival
+export CHROMIUM_PATH=/usr/bin/chromium
+npm run test:browser
+npm run test:sequence
+npm run bench:browser
 ```
 
-## Leistung
-
-### Serversimulation
-
-`npm run bench` misst pro Modus nach einer Aufwärmrunde zehn vollständige Runden mit je 1.800 Schritten. Der Lasttest füllt die Lebenspunkte vor jedem Schritt auf, damit die maximale Gegneranzahl erreicht wird. Die Zeiten umfassen den Aufruf von `Simulation.step()` ohne Netzwerk, Serialisierung und Browser. Für einen Schritt bei 30 Hz stehen 33,33 ms zur Verfügung.
-
-| Modus | Gegnermaximum | Schritte am Limit | Median | 95. Perzentil | 99. Perzentil |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Solo | 16 | 11.970 von 18.000 | 0,019 ms | 0,046 ms | 0,138 ms |
-| Koop | 22 | 11.440 von 18.000 | 0,032 ms | 0,071 ms | 0,186 ms |
-
-### Browser
-
-Zwei getrennte Messläufe im Produktionsbuild. Das Browserfenster war jeweils 1.280 × 720 Pixel groß. Nach dem ersten Spielbild hielt der Test den Stoß und löste Tiefpunkt aus. In beiden Durchläufen waren bis zu acht Gegner aktiv, sieben wurden besiegt. Die Messung erfasst `requestAnimationFrame` über jeweils rund zwölf Sekunden. Die Werte hängen von der Auslastung der Cloud-Maschine ab.
-
-| Einstellung | Interne 3D-Auflösung | Bilder | Ø Bilder/s | 95. Perzentil der Bildzeit | Max. Draw Calls pro Bild |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Hoch | 1280 × 720 | 73 | 6,1 | 266,6 ms | 25 |
-| Automatisch | 768 × 432 | 222 | 18,4 | 100,1 ms | 24 |
+Optional erzeugt `CAPTURE_DIR=/tmp/flutbruch npm run test:sequence` Einzelbilder, eine FFmpeg-Schnittliste, den Seitenklang und dessen Startversatz. Ein neues Verzeichnis pro Versuch verwenden. Beispiel für den vollständigen Export ab dem Menü mit FFmpeg.
 
 ```sh
-CHROMIUM_PATH=/usr/bin/chromium npm run bench:browser -- http://127.0.0.1:3000 high
-CHROMIUM_PATH=/usr/bin/chromium npm run bench:browser -- http://127.0.0.1:3000
+cd /tmp/flutbruch
+ffmpeg -f concat -safe 0 -i frames.txt -itsoffset "$(cat offset.txt)" -i audio.webm \
+  -vf fps=30 -c:v libx264 -pix_fmt yuv420p -crf 21 -c:a aac -b:a 160k \
+  -shortest -movflags +faststart abnahme.mp4
 ```
 
-Auf SwiftShader kosteten hohe Pixelzahl und Mehrfachabtastung viel Zeit. Die Automatik reduziert dort die Auflösung und deaktiviert die Mehrfachabtastung beim Erzeugen des WebGL-Kontexts. Das HUD bleibt in Fensterauflösung. Die Eingaben laufen zusätzlich zum Zeichnen mit eigenem Takt. Auf Hardware-Grafik setzt die Automatik eine Obergrenze von rund 2,1 Millionen Pixeln. Umgebungsteile sind zusammengefasst, Gegner teilen Geometriedaten, kurzlebige Effektspuren nutzen gemeinsame Puffer.
+## Leistung und Spielgefühl
 
-**18,4 Bilder/s bleiben für ein schnelles Actionspiel niedrig.** Es gibt keinen gemessenen Wert für eine dedizierte Grafikkarte. Die Browserläufe mit acht Gegnern decken die maximale Horde beim Rendering nicht ab.
+Pro Modus wurden nach einer Aufwärmrunde 18.000 Aufrufe von `Simulation.step()` ohne Netzwerk und Serialisierung gemessen. Nur für diesen Lasttest wurden die Leben vor jedem Schritt aufgefüllt.
 
-## Interaktive Sichtprüfung und manuelle Spieltests
+| Modus | Höchstzahl Gegner | Median | 95. Perzentil | 99. Perzentil |
+| --- | ---: | ---: | ---: | ---: |
+| Solo | 16 | 0,040 ms | 0,118 ms | 0,276 ms |
+| Koop | 22 | 0,055 ms | 0,198 ms | 0,570 ms |
 
-In einer zusätzlichen Runde habe ich die Befehle schrittweise anhand von Bildschirmaufnahmen gewählt und über Playwright an Chromium geschickt. Mit gehaltenem Stoß, Sog, Raumriss, Tiefpunkt, Sprint, Blickwechsel und Dash erreichte die Figur Flut 03. Der Ergebnisbildschirm zeigte 56 Sekunden und 63 besiegte Gegner. Die [Aufnahmen im Repository](rework/) stammen aus laufenden Browserpartien.
+Die Simulation blieb im 99. Perzentil weit unter den verfügbaren 33,33 ms. Im Browser lagen über 12,08 Sekunden bei 1.280 × 720 Fenstergröße und automatisch gewählten 768 × 432 Renderpixeln **15,15 Bilder/s** an. Das 95. Perzentil der Bildzeiten lag bei 116,7 ms. Spitzenwerte waren 30 Zeichenaufrufe, 99.020 Dreiecke und acht aktive Gegner im Messlauf. Der Test deckt keine volle Koop-Gruppe mit 22 Gegnern auf echter Grafikhardware ab.
 
-Dabei und in den gesonderten Aufnahmen fielen verdeckte Figuren, der steile Blick am Kiosk und eine kurz auf 0,0 Sekunden gerundete Restzeit auf. Gegner direkt zwischen Kamera und Figur werden jetzt durchsichtig. Die Kamera hebt sich an engen Stellen und begrenzt den Neigungswinkel. Der Hinweis zum Sog steht unter der Uhr. Eine erneute Aufnahme beim Dash gegen den Kiosk zeigte die Figur frei zwischen Uhr und Aktionsleiste. Abklingzeiten runden auf die nächste Zehntelsekunde auf.
+**Kritische Einschätzung aus Aufnahme und Messwerten.** Der Sprung verändert tatsächlich die Route. Die Landung geht ohne erzwungenen Stillstand in den Rückweg über. In der Aufnahme sind die drei Trefferimpulse, das Zurückweichen und die lange violette Schnittlinie unterscheidbar. Bei dicht gedrängten Gegnern verdecken die Trefferblitze zeitweise die Klinge. Auf dem Software-Renderer kann eine einzige Bildzeit das gesamte Ausholen des ersten Schlags beanspruchen. Das erschwert gezieltes Ausweichen.
 
-**Ein menschlicher Spiel- und Hörtest steht aus.** Die schrittweise Bedienung erlaubt keine verlässliche Beurteilung von Reaktionsgefühl, Audiomischung, Lesbarkeit unter Zeitdruck oder Wiederspielwert. Zwei Menschen an getrennten PCs sollten die erste Minute ohne Hilfen versuchen, dieselbe Gruppe im Sog und nach einem Treffer vergleichen, gemeinsam neu starten und danach einen Client trennen.
-
-## Beobachtete Probleme und Grenzen
-
-- Während der Entwicklung löste ein neuer Babylon-Import eine Vite-Neuoptimierung samt Reload aus. Bei zwei gleichzeitigen Entwicklungsservern kollidierte außerdem der Vite-WebSocket auf Port 24678. Beide Chromium-Prozesse meldeten dabei einen WebSocket-Fehler. Der Ablauf mit einem einzelnen Entwicklungsserver, leerem Cache und frischer Installation bestand ebenso wie der Produktionslauf.
-- Bei Ausstieg oder Verbindungsverlust wird die Runde abgebrochen. Neubeitritt startet keinen gespeicherten Spielstand. Ein Raum ohne Spieler verschwindet.
-- Die Karte verwendet ebene Kollisionen und kontrollierte Flugkurven. Eine vollständige Ragdoll-Physik, Höhenwege, Wiederbelebung und zeitliche Rückrechnung von Treffern bei hoher Latenz fehlen.
-- Der Test über zwei physische Rechner, ein öffentlicher Serverbetrieb, vier gleichzeitige Spieler und eine Messung mit Gaming-GPU sind offen. Die Cloud-Vorschau ist eine persönliche, zeitlich begrenzte Testmöglichkeit.
+Für die nächste Abstimmung sind kurze Richtungswechsel auf Rampen, die Sicht auf die Klinge in großen Gruppen und der Abstand zwischen lokalem Ausholen und bestätigtem Treffer besonders interessant. Die Lichtspur folgt einer angenäherten Bahn. Beim Lösen des Standfußes kann es noch zu kurzem Gleiten kommen. Fracht und Mauerreste verwenden vereinfachte Sperrflächen, kleine Trümmer bleiben Dekoration. Menschliche Spiel- und Hörtests, eine Messung auf einer Gaming-GPU sowie zwei physische Rechner über unabhängige Internetanschlüsse stehen aus.

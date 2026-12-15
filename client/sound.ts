@@ -1,6 +1,6 @@
 import { icon } from './icons'
 import type { Point } from '../shared/game'
-import { BLOCKS } from '../shared/level'
+import { BLOCKS, groundAt, wet } from '../shared/level'
 
 // Dry gain, priority, maximum simultaneous voices, number of recorded takes.
 const mix = {
@@ -16,6 +16,8 @@ const mix = {
   splash: [0.28, 1, 2, 3],
   step: [0.19, 0, 2, 3],
   sprint: [0.23, 0, 2, 3],
+  steelStep: [0.19, 0, 2, 3],
+  steelSprint: [0.23, 0, 2, 3],
   groan: [0.28, 1, 3, 3],
   attack: [0.37, 3, 3, 2],
   hit: [0.47, 2, 2, 2],
@@ -166,6 +168,13 @@ function disconnect(track: Track) {
   track.source.disconnect()
   track.gain.disconnect()
   track.panner?.disconnect()
+}
+
+// Sample the surface at foot contact. Only remote players need spatial audio.
+export function footstep({ x, z }: Point, sprint: boolean, where?: Point) {
+  if (wet(x, z)) return sound('splash', where)
+  if (groundAt(x, z) > 0) return sound(sprint ? 'steelSprint' : 'steelStep', where)
+  sound(sprint ? 'sprint' : 'step', where)
 }
 
 export function sound(key: SoundKey, position?: Point) {

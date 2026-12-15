@@ -22,7 +22,7 @@ export const POWERS = {
   push: { cost: 0, cooldown: 26, windup: 3, range: 8, label: 'Stoß' },
   pull: { cost: 12, cooldown: 75, windup: 4, range: 13, label: 'Sog' },
   cut: { cost: 22, cooldown: 93, windup: 7, range: 16, label: 'Raumriss' },
-  core: { cost: 38, cooldown: 240, windup: 8, range: 12, label: 'Tiefpunkt' },
+  core: { cost: 38, cooldown: 240, windup: 21, range: 12, label: 'Tiefpunkt' },
 }
 export const SLASHES = {
   1: { windup: 3, duration: 10, range: 3.15, damage: 26 },
@@ -80,12 +80,21 @@ export interface Enemy extends Position {
   yaw: number
   hp: number
   attacking: boolean
+  falling?: boolean
+  capturedBy?: string
   pulled: boolean
   height: number
   stagger: number
   leaping: boolean
 }
+export const ASCENT = 65
+export const ALTITUDE = 14
 export interface Core extends Position {
+  origin: Position
+  target: Point
+  vx: number
+  vy: number
+  vz: number
   owner: string
   life: number
 }

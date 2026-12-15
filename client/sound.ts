@@ -51,6 +51,7 @@ const buffers = new Map<string, AudioBuffer>()
 const takes = new Map<SoundKey, number>()
 let audio: AudioContext | undefined
 let output: GainNode
+let gravityMix: GainNode
 let bus: DynamicsCompressorNode
 let playing = false
 const wreck = BLOCKS.find((block) => block.kind === 'wreck')
@@ -116,7 +117,8 @@ function unlock() {
     bus.knee.value = 9
     bus.ratio.value = 5
     bus.release.value = 0.17
-    bus.connect(output).connect(audio.destination)
+    gravityMix = audio.createGain()
+    bus.connect(gravityMix).connect(output).connect(audio.destination)
     for (const key of Object.keys(mix) as SoundKey[]) {
       for (let i = 0; i < mix[key][3]; i++) void load(audio, filename(key, i))
     }
@@ -177,7 +179,7 @@ export function footstep({ x, z }: Point, sprint: boolean, where?: Point) {
   sound(sprint ? 'sprint' : 'step', where)
 }
 
-export function sound(key: SoundKey, position?: Point) {
+export function sound(key: SoundKey, position?: Point, rising = false) {
   if (!audio || muted || !Number(volume.value)) return
   const [level, rank, limit, count] = mix[key]
   const distance = position ? Math.hypot(position.x - listenerX, position.z - listenerZ) : 0
@@ -217,7 +219,29 @@ export function sound(key: SoundKey, position?: Point) {
     voices.delete(voice)
     disconnect(voice)
   }
+  if (rising) {
+    const now = audio.currentTime
+    source.playbackRate.setValueAtTime(0.57, now)
+    source.playbackRate.exponentialRampToValueAtTime(1.17, now + 0.68)
+  }
+  if (key === 'core') {
+    const now = audio.currentTime
+    // Briefly duck the entire mix, including rain, before the server impact.
+    const levelBus = gravityMix.gain
+    levelBus.setValueAtTime(1, now + 2.78)
+    levelBus.linearRampToValueAtTime(0.14, now + 2.88)
+    levelBus.setValueAtTime(0.14, now + 2.965)
+    levelBus.linearRampToValueAtTime(1, now + 2.995)
+    source.loop = true
+    source.playbackRate.setValueAtTime(0.78, now)
+    source.playbackRate.linearRampToValueAtTime(1.13, now + 2.42)
+    source.playbackRate.linearRampToValueAtTime(0.52, now + 2.86)
+    gain.gain.setValueAtTime(level, now + 2.35)
+    gain.gain.linearRampToValueAtTime(level * 1.34, now + 2.68)
+    gain.gain.linearRampToValueAtTime(0, now + 2.86)
+  }
   source.start()
+  if (key === 'core') source.stop(audio.currentTime + 2.92)
 }
 
 function loop(name: string, level: number, position?: Point) {
@@ -241,6 +265,8 @@ export function ambience(enabled: boolean) {
   if (!audio) return
   const now = audio.currentTime
   if (!enabled) {
+    gravityMix.gain.cancelScheduledValues(now)
+    gravityMix.gain.setValueAtTime(1, now)
     for (const voice of voices) {
       if (voice.key === 'lost' || voice.key === 'won' || voice.key === 'click') continue
       voices.delete(voice)

@@ -364,3 +364,58 @@ test('Nach Niederlage warten beide auf den Neustart. Alte Pakete und abgebrochen
   assert.equal(s.round, 3)
   assert.equal(s.disconnected, false)
 })
+
+test('Aufstieg erfasst später erreichte Ziele, hält sie oben und lässt sie ballistisch landen', () => {
+  const {
+    sim,
+    s,
+    p,
+    targets: [e],
+  } = arena([-5, -5])
+  Object.assign(p, { x: 8, z: -4 })
+  sim.input(p.id, input(1, { power: 'core', pitch: 0.19 }))
+  advance(sim, POWERS.core.windup + 1)
+  const core = s.cores[0]
+  assert.ok(!e.pulled && core.y > 1.8 && distance(p, core) < 1)
+  let previous = e.height,
+    peak = 0,
+    capture = 0
+  for (let n = 1; n <= DURATION; n++) {
+    sim.step()
+    if (e.pulled && !capture) capture = n
+    peak = Math.max(peak, e.height)
+    assert.ok(Math.abs(e.height - previous) < 0.75)
+    previous = e.height
+    if (n === 75) assert.ok(core.y === 14 && core.vy === 0 && e.pulled)
+  }
+  assert.ok(capture > 1 && capture < 30 && peak > 10)
+  assert.ok(e.falling && !e.pulled && e.height > 9)
+  const pos = { x: e.x, z: e.z }
+  advance(sim, 8)
+  assert.ok(distance(pos, e) > 1 && e.height > 6)
+  advance(sim, 45)
+  assert.ok(!e.falling && e.height === 0)
+})
+
+test('Zwei gleichzeitige Kerne teilen sich kein Opfer und kollabieren genau einmal je Besitzer', () => {
+  const sim = game(false),
+    s = sim.state
+  for (const p of s.players) sim.input(p.id, input(1, { power: 'core', pitch: 0.23 }))
+  const events = advance(sim, POWERS.core.windup + 1)
+  assert.equal(s.cores.length, 2)
+  const owners = new Map<number, string>()
+  for (let n = 0; n < DURATION; n++) {
+    for (const e of s.enemies) {
+      if (!e.capturedBy) continue
+      if (owners.has(e.id)) assert.equal(e.capturedBy, owners.get(e.id))
+      owners.set(e.id, e.capturedBy)
+    }
+    events.push(...sim.step())
+  }
+  assert.ok(owners.size >= 6)
+  assert.equal(events.filter((e) => e.type === 'collapse').length, 2)
+  const hits = events.filter((e) => e.type === 'hit' && e.source === 'collapse')
+  assert.equal(hits.length, owners.size)
+  for (const hit of hits) if (hit.type === 'hit') assert.equal(hit.player, owners.get(hit.enemy))
+  assert.equal(s.cores.length, 0)
+})

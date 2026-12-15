@@ -7,7 +7,9 @@ import { Trails } from './ribbons'
 import { dodge, footfall } from './footprints'
 import { bladeTrail, strikes } from './bladeTrails'
 import type { Slash } from './heroBlade'
-import { contour, singularity } from './singularity'
+import { createLens, type Field } from './lens'
+import { DURATION } from '../shared/game'
+import { contour, singularity, pressureWave } from './singularity'
 
 const tau = 2 * Math.PI
 const orange = 0xff733e,
@@ -234,7 +236,7 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
     death = kind === 'kill'
   const color = big ? cyan : wall ? orange : death ? blue : amber
   const speed = 1 - (1 - u) ** 2
-  const size = big ? RADIUS : wall ? 1.35 : death ? 0.96 : 0.7
+  const size = big ? RADIUS * 1.65 : wall ? 1.35 : death ? 0.96 : 0.7
   const count = big ? 40 : wall ? 15 : death ? 11 : 7
   // Keep the contact flash narrow and short, even on group hits. The blade
   // remains readable as the sparks leave the middle of the stroke.
@@ -253,10 +255,10 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
   }
   if (big) {
     const r = size * speed
-    for (let j = 0; j < 4; j++) {
+    for (let j = 0; j < 2; j++) {
       orbit(
         lines,
-        0.14 + j * 0.48,
+        j * 0.34,
         r,
         0.18 * Math.sin(j),
         j * 2 + u,
@@ -264,7 +266,7 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
         0.42 * (1 - u),
         j % 2 ? violet : cyan,
         1 - u,
-        j === 0,
+        false,
       )
     }
   }
@@ -292,6 +294,8 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
 
 export function createEffects(scene: Scene) {
   const lines = new Trails(scene)
+  const lens = createLens(scene)
+  const shells = [pressureWave(scene), pressureWave(scene)]
   const fields = [singularity(scene), singularity(scene)]
   const impulse = new PointLight('Impulslicht', new Vector3(), scene)
   impulse.range = 5.2
@@ -340,6 +344,7 @@ export function createEffects(scene: Scene) {
       enqueue({ kind }, point, yaw, range, duration[kind])
     },
     windup(action: Power | Slash, point: Contact, yaw: number) {
+      if (action === 'core') return
       const move =
         action === 'slash1' || action === 'slash2' || action === 'slash3' ? strikes[action] : POWERS[action]
       enqueue({ kind: 'windup', action, follow: point }, point, yaw, move.range, move.windup / HZ)
@@ -349,7 +354,7 @@ export function createEffects(scene: Scene) {
       // Expire the prediction even if the server rejects an overlapping cast.
       previewTime = 0.85
     },
-    update(t: number, dt: number, cores: readonly Core[]) {
+    update(t: number, dt: number, cores: readonly Core[], hands: Field[] = []) {
       lines.begin()
       impulse.intensity = 0
       if (target) {
@@ -358,7 +363,21 @@ export function createEffects(scene: Scene) {
         previewTime -= dt
         if (previewTime <= 0) target = null
       }
-      for (let i = 0; i < fields.length; i++) fields[i](lines, t, cores[i])
+      const live: Field[] = cores.map((c) => {
+        const compression = Math.max(0, 1 - c.life / 17)
+        return {
+          ...c,
+          compression,
+          radius: (0.23 + 1.21 * Math.min(1, (DURATION - c.life) / 46)) * (1 - 0.62 * compression ** 3),
+        }
+      })
+      live.push(...hands)
+      for (let i = 0; i < fields.length; i++) fields[i](lines, t, live[i])
+      const waves = pulses
+        .filter((p) => p.kind === 'collapse' && p.age < p.duration)
+        .map((p) => ({ ...p, radius: 1.75, compression: 0, wave: Math.max(0.001, p.age / p.duration) }))
+      shells.forEach((show, i) => show(waves[i]))
+      lens([...live, ...waves])
       for (let i = pulses.length - 1; i >= 0; i--) {
         const p = pulses[i]
         if (p.age >= p.duration) {
@@ -403,13 +422,15 @@ export function createEffects(scene: Scene) {
             footfall(lines, p.kind, p, u, p.range)
             break
           default:
-            impact(lines, u, p.kind === 'collapse' ? 1.04 : 0, p.kind)
+            impact(lines, u, 0, p.kind)
         }
         p.age += dt
       }
       lines.finish()
     },
     reset() {
+      shells.forEach((show) => show())
+      lens([])
       pulses.length = 0
       impulse.intensity = 0
       target = null

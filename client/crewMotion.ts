@@ -204,6 +204,11 @@ class Boot {
     this.yaw = contact ? Math.atan2(Math.sin(this.facing - p.yaw), Math.cos(this.facing - p.yaw)) : s * 0.078
     this.z = mix(this.z, (s < 0 ? 0.134 : -0.3) - 0.22 * fold, air)
     this.y = mix(this.y, ankle + 0.19 + (s < 0 ? 0.12 : 0.03) + 0.097 * fold, air)
+    if (p.pulled || p.height > 1.5) {
+      const flail = Math.sin(p.yaw * 4 + p.height * 0.48 + s * 1.35)
+      this.z += air * flail * 0.19
+      this.y += air * (0.095 + 0.085 * flail)
+    }
     this.pitch = mix(this.pitch, s < 0 ? 0.21 : 0.7, air)
     this.x = mix(this.x, s * 0.152, dead)
     this.z = mix(this.z, s < 0 ? 0.137 : -0.088, dead)
@@ -386,12 +391,26 @@ export class CrewMotion {
     }
 
     const hover = this.hover
+    const struggle = tick * 0.27 + this.id * 2.39
+    const lift = clamp(p.height / 4)
+    const resistance = hover * (1 - lift)
     pose[3] = mix(pose[3], -0.288, hover)
     pose[4] += hover * 0.207
     pose[7] = mix(pose[7], -0.562, hover)
     pose[9] = mix(pose[9], -0.209, hover)
     pose[11] = mix(pose[11], 1.164, hover)
 
+    if (p.falling) {
+      pose[3] += 0.62 * lift
+      pose[4] += 0.53 * Math.sin(struggle * 0.55) * lift
+      pose[11] += 0.45 * lift
+    }
+    pose[3] += resistance * 0.68 + hover * lift * 0.52 * Math.sin(struggle * 0.37)
+    pose[4] += hover * 0.52 * Math.cos(struggle * 0.53)
+    pose[7] += hover * (0.69 * Math.sin(struggle) - 0.62 * lift)
+    pose[9] += hover * (0.63 * Math.cos(struggle * 0.76) - 0.37 * lift)
+    pose[8] -= resistance * 0.78
+    pose[10] -= hover * 0.55 * (1 + Math.sin(struggle * 0.81))
     const local = this.impulseAngle - p.yaw
     const side = Math.sin(local),
       forward = Math.cos(local)
@@ -440,7 +459,8 @@ export class CrewMotion {
       const flight = thrown(death) ? Math.max(0, age * (4.83 - 9.2 * age)) : 0
       mesh.position.x -= this.offset.x
       mesh.position.z = -this.offset.z
-      mesh.position.y = mix(pelvis * mesh.scaling.y + p.height, 0.272, drop[1]) + flight - this.offset.y
+      const descent = death.source === 'collapse' && p.height > 1 ? clamp((age / 0.77) ** 2) : drop[1]
+      mesh.position.y = mix(pelvis * mesh.scaling.y + p.height, 0.272, descent) + flight - this.offset.y
     }
 
     bones[0].setYawPitchRoll(pose[5], pose[3], pose[4])

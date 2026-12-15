@@ -144,6 +144,7 @@ async function checkDuo() {
   await both('Bestätigter Tod auf beiden Seiten', (s) => me(s).cooldowns.cut > 0 && s.kills > 0)
   input({ dash: true, forward: 1 })
   await both('Dash mit Ortswechsel', (s) => me(s).dashCooldown > 0 && distance(me(s), me(moved)) > 2)
+  await both('Gemeinsamer Scheitelpunkt auf 14 m', (s) => s.cores.some((c) => c.y === 14 && c.vy === 0))
   await both('Gemeinsamer Kollaps', (s) => s.cores.length === 0)
   await both('Niederlage', (s) => s.phase === 'lost' && s.players.every((p) => p.hp === 0), 45000)
   assert.deepEqual(a.events, b.events)

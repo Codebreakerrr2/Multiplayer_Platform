@@ -92,3 +92,18 @@ Jede Zeile ordnet eine lokale Mischung in [public/audio](public/audio) ihren Que
 | `splash-2.mp3` | Ausrüstung `boots-leather-step-02.wav`<br>Foley `sfx100v2_footstep_wet_02.ogg`<br>Spritzer `splash_13.ogg` |
 | `splash-3.mp3` | Ausrüstung `boots-leather-step-03.wav`<br>Foley `sfx100v2_footstep_wet_03.ogg`<br>Spritzer `splash_15.ogg` |
 | `wreck.mp3` | Meer `wave_01_cc0-18363__jasinski__alkaibeach.flac`, `wave_02_cc0-18363__jasinski__alkaibeach.flac`<br>Metall `metal_grit_02_44k_32bit_stereo.wav`, `dull_metal_collision_10_44k_32bit_stereo.wav`, `metal_grit_01_44k_32bit_stereo.wav`, `dull_metal_collision_08_44k_32bit_stereo.wav`<br>Tiefe `deep_rumble.ogg` |
+
+## Tiefpunkt V3 · Gravitational Ascension
+
+Die Fähigkeit verwendet ausschließlich die oben dokumentierten CC0-Mischungen. Es wurden keine neuen Tondateien importiert. Die Bearbeitung erfolgt in Web Audio.
+
+| Phase | Aufnahme und Bearbeitung |
+| --- | --- |
+| Hand | `charge.mp3` mit ansteigender Abspielrate von 0,57 bis 1,17 |
+| Ablösung | Luftzug aus `pull.mp3` |
+| Aufstieg und Halten | `core.mp3` mit ansteigender Rate und tiefer werdendem Ausklang |
+| Verdichtung | Pegelanstieg, Ausblenden des Sogs und kurze Absenkung des Gesamtmixes vor dem Kollaps |
+| Kollaps und Welle | `collapse.mp3` und `push.mp3` auf das Serverereignis |
+| Landung | Räumlich platzierte Stein- und Betonaufnahme aus `wall.mp3` |
+
+Das [Video](docs/ascension/gameplay.mp4) enthält den aufgezeichneten Spielmix.

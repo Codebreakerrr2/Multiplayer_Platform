@@ -1,5 +1,5 @@
 import type { Scene } from '@babylonjs/core/scene'
-import { distance, groundAt, stride, type Enemy, type Snapshot, type Point } from '../shared/game'
+import { distance, groundAt, inCorePath, stride, type Enemy, type Snapshot, type Point } from '../shared/game'
 import { createActor } from './actors'
 import { fallTime, thrown, type CrewHit } from './crewMotion'
 import { sliceLifetime, type Landing } from './katanaFall'
@@ -67,6 +67,10 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
           enemy.kind === 'runner' &&
           enemy.attacking &&
           a.players.every((p) => !p.hp || distance(enemy, p) > 2.1)
+        if (enemy.kind === 'hammerBoss') {
+          const core = a.cores.find((c) => c.life > 0 && inCorePath(enemy, c))
+          actor.resistCore(core ? Math.atan2(core.x - pose.x, core.z - pose.z) - pose.yaw : undefined)
+        }
         actor.update(pose, tick, dt, visibility(pose, hero, camera), longJump)
       }
       for (const [id, body] of bodies) {

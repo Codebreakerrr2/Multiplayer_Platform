@@ -1422,6 +1422,9 @@ export function createActor(scene: Scene, type: Role, id = 1) {
         for (const update of pieces) update(age, opacity)
       }
     },
+    resistCore(angle?: number) {
+      motion.coreAngle = angle
+    },
     react(hit: CrewHit) {
       motion.hit(hit)
     },

@@ -671,6 +671,26 @@ test('Eisenrichter alternates walking and short pursuit without contact damage',
   assert.equal(player.hp, 100)
 })
 
+test('Eisenrichter chains fast strikes while preserving the windup before damage', () => {
+  const sim = duel()
+  const e = sim.state.enemies[0]
+  const p = sim.state.players[0]
+  for (let i = 0; i < 90 && !e.attacking; i++) sim.step()
+  assert.equal(e.verdict, 'slam')
+  advance(sim, 23)
+  assert.equal(p.hp, 100)
+  sim.step()
+  assert.equal(p.hp, 68)
+  advance(sim, 11)
+  assert.equal(e.attacking, false)
+  for (let i = 0; i < 10 && !e.attacking; i++) sim.step()
+  assert.equal(e.verdict, 'sweep')
+  advance(sim, 16)
+  assert.equal(p.hp, 68)
+  sim.step()
+  assert.equal(p.hp, 44)
+})
+
 test('Eisenrichter telegraphs three attacks, locks charge heading and recovers after a miss', () => {
   const sim = duel(),
     s = sim.state,
@@ -693,7 +713,7 @@ test('Eisenrichter telegraphs three attacks, locks charge heading and recovers a
 test('Early push breaks the windup, late push and pull preserve the strike; no launch', () => {
   for (const [power, delay, interrupt] of [
     ['push', 6, true],
-    ['push', 32, false],
+    ['push', 13, false],
     ['pull', 5, false],
   ] as const) {
     const sim = duel(),

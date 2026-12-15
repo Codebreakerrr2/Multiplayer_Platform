@@ -120,6 +120,16 @@ export interface Core extends Position {
   owner: string
   life: number
 }
+// The rising core continues to pull along the full path it swept over the ground.
+export function inCorePath(e: Point, core: Core) {
+  const dx = core.x - core.origin.x,
+    dz = core.z - core.origin.z
+  const x = e.x - core.origin.x,
+    z = e.z - core.origin.z
+  const f = Math.min(1, Math.max(0, (x * dx + z * dz) / (dx * dx + dz * dz || 1)))
+  return Math.hypot(x - f * dx, z - f * dz) <= GROUND_REACH && clear(e, core, BODY - 0.0001)
+}
+
 export interface Snapshot {
   tick: number
   round: number

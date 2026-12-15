@@ -546,3 +546,32 @@ test('Eisenrichter keeps both palms on the sideways haft through idle, walk and 
     engine.dispose()
   }
 })
+
+test('Eisenrichter braces against a core with planted feet and releases after collapse', () => {
+  const base = rig('hammerBoss'),
+    pulled = rig('hammerBoss')
+  try {
+    let peak = 0
+    for (let tick = 0; tick < 60; tick++) {
+      pulled.actor.resistCore(tick < 30 ? Math.PI / 2 : undefined)
+      base.step(tick, HZ)
+      pulled.step(tick, HZ)
+      pulled.bones[8].computeAbsoluteMatrices()
+      const delta = Math.abs(base.bones[0].rotationQuaternion.z - pulled.bones[0].rotationQuaternion.z)
+      if (tick < 30) peak = Math.max(peak, delta)
+      if (tick === 59) assert.ok(delta < 0.001)
+      for (const foot of [10, 11])
+        assert.ok(
+          Math.abs(pulled.bones[foot].getAbsolutePosition(pulled.mesh).y - 0.1 * pulled.mesh.scaling.y) <
+            0.003,
+          [tick, foot, pulled.bones[foot].getAbsolutePosition(pulled.mesh).y, pulled.mesh.scaling.y].join(
+            ', ',
+          ),
+        )
+    }
+    assert.ok(peak > 0.08)
+  } finally {
+    base.engine.dispose()
+    pulled.engine.dispose()
+  }
+})

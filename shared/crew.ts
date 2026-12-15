@@ -5,9 +5,9 @@ export const catchStride = 0.96
 export const CREW_SCALE = 1.14
 const size = (x: number, y: number, z: number) => [x * CREW_SCALE, y * CREW_SCALE, z * CREW_SCALE] as const
 export const verdicts = {
-  slam: { windup: 46, reach: 4.7, radius: 3.25, damage: 32 },
-  sweep: { windup: 34, reach: 4.25, radius: 4.5, damage: 24 },
-  rush: { windup: 33, reach: 13, radius: 1.28, damage: 29 },
+  slam: { windup: 24, reach: 4.7, radius: 3.25, damage: 32 },
+  sweep: { windup: 17, reach: 4.25, radius: 4.5, damage: 24 },
+  rush: { windup: 18, reach: 13, radius: 1.28, damage: 29 },
 } as const
 export type Verdict = keyof typeof verdicts
 export const builds = {
@@ -15,8 +15,9 @@ export const builds = {
     scale: size(2.19, 1.92, 1.96),
     speed: 2.55,
     hp: 740,
-    strike: 46,
-    recovery: 27,
+    strike: verdicts.slam.windup,
+    recovery: 11,
+    missRecovery: 23,
     pull: 0.08,
     push: 0.09,
     lift: 0,

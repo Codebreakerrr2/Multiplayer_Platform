@@ -349,6 +349,9 @@ export class CrewMotion {
   private maul = Quaternion.Identity()
   private shoulder = Quaternion.Identity()
   private source?: CrewHit['source']
+  coreAngle?: number
+  private resistance = 0
+  private pullDirection = 0
   private run = 0
 
   constructor(id: number, role: CrewRole) {
@@ -491,7 +494,9 @@ export class CrewMotion {
     let attacking = 0
     const attack = death ? 0 : this.attack(p, tick, longJump)
     const exposed =
-      boss && p.exposedUntil ? ease((p.exposedUntil - tick) / 9) * ease((tick - p.exposedUntil + 50) / 12) : 0
+      boss && p.exposedUntil
+        ? ease((p.exposedUntil - tick) / 6) * ease((tick - p.exposedUntil + builds.hammerBoss.missRecovery) / 8)
+        : 0
     if (attack) {
       sample(
         boss
@@ -527,6 +532,21 @@ export class CrewMotion {
     }
 
     if (boss) {
+      const resisting = this.coreAngle !== undefined && !death
+      if (this.coreAngle !== undefined) this.pullDirection = this.coreAngle
+      this.resistance = mix(this.resistance, +resisting, 1 - Math.exp(-dt * 13))
+      const weight = this.resistance * (1 - 0.62 * attacking)
+      if (weight > 0.001) {
+        const time = tick / HZ
+        const rock = Math.sin(time * 12 + style.phase) + 0.36 * Math.sin(time * 27)
+        const strain = Math.sin(time * 33 + style.phase)
+        tracks.sample('brace', (time * 1.4 + style.phase) % 1, weight)
+        pose[2] += weight * (0.067 + 0.024 * rock)
+        pose[3] += weight * (0.18 * Math.cos(this.pullDirection) + 0.065 * rock)
+        pose[4] += weight * (-0.17 * Math.sin(this.pullDirection) + 0.09 * rock)
+        pose[5] += weight * (0.105 * rock + 0.035 * strain)
+        pose[6] -= weight * (0.25 + 0.1 * strain)
+      }
       pose[3] += exposed * 0.47
       pose[2] += exposed * 0.17
       pose[6] += exposed * 0.31

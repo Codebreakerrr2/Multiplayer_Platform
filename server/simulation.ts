@@ -16,6 +16,7 @@ import {
   LIFT_DELAY,
   POWERS,
   GROUND_REACH,
+  inCorePath,
   aimPoint,
   clear,
   coreTarget,
@@ -719,10 +720,6 @@ export class Simulation {
       core.vy = (core.y - old.y) * HZ
       core.vz = (core.z - old.z) * HZ
 
-      // The entire flight path keeps collecting from the floor until collapse.
-      const dx = core.x - core.origin.x,
-        dz = core.z - core.origin.z,
-        lengthSq = dx * dx + dz * dz
       const held = s.enemies.filter((e) => e.hp && e.capturedBy === core.owner)
       if (!core.life) {
         for (const e of s.enemies)
@@ -732,10 +729,7 @@ export class Simulation {
       if (core.life) {
         for (const e of s.enemies) {
           if (!e.hp || e.capturedBy || e.falling) continue
-          const x = e.x - core.origin.x,
-            z = e.z - core.origin.z
-          const f = Math.min(1, Math.max(0, (x * dx + z * dz) / (lengthSq || 1)))
-          if (Math.hypot(x - f * dx, z - f * dz) > GROUND_REACH || !visiblePath(e, core)) continue
+          if (!inCorePath(e, core)) continue
           const b = this.brains.get(e.id)!
           if (e.kind === 'hammerBoss') {
             if (!e.charge && !e.attacking) {
@@ -822,7 +816,7 @@ export class Simulation {
   private endVerdict(e: Enemy, b: Brain, miss: boolean) {
     e.attacking = false
     e.attackStart = e.attackTicks = e.charge = undefined
-    b.recovery = miss ? 50 : builds.hammerBoss.recovery
+    b.recovery = miss ? builds.hammerBoss.missRecovery : builds.hammerBoss.recovery
     e.exposedUntil = miss ? this.state.tick + b.recovery : undefined
     b.strike = 0
   }

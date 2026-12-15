@@ -311,6 +311,7 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
 export function createEffects(scene: Scene) {
   const lines = new Trails(scene)
   const blood = new Blood()
+  const spray = new Trails(scene, true)
   const lens = createLens(scene)
   const shells = [pressureWave(scene), pressureWave(scene)]
   const fields = [singularity(scene), singularity(scene)]
@@ -461,7 +462,9 @@ export function createEffects(scene: Scene) {
         }
         p.age += dt
       }
-      blood.draw(lines,dt)
+      spray.begin()
+      blood.draw(spray, dt)
+      spray.finish()
       lens([...live, ...waves], seams)
       lines.finish()
     },
@@ -469,6 +472,8 @@ export function createEffects(scene: Scene) {
       shells.forEach((show) => show())
       lens([])
       blood.reset()
+      spray.begin()
+      spray.finish()
       pulses.length = 0
       impulse.intensity = 0
       target = null

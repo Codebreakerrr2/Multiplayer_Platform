@@ -31,8 +31,11 @@ export class Trails {
   private lastY = 0
   private lastZ = 0
 
-  constructor(scene: Scene) {
-    this.mesh = new Mesh('Flutspuren', scene)
+  constructor(
+    scene: Scene,
+    private readonly liquid = false,
+  ) {
+    this.mesh = new Mesh(liquid ? 'Blutspuren' : 'Flutspuren', scene)
     this.mesh.alwaysSelectAsActiveMesh = true
     this.mesh.isPickable = false
     this.mesh.setEnabled(false)
@@ -49,7 +52,7 @@ export class Trails {
     }
     this.mesh.setIndices(indices)
     const shader = new ShaderMaterial(
-      'Lichtkante',
+      liquid ? 'Blut' : 'Lichtkante',
       scene,
       {
         vertexSource: `
@@ -60,12 +63,38 @@ export class Trails {
         uniform mat4 worldViewProjection;
         varying vec4 color;
         varying float wing;
+        varying vec3 worldPoint;
         void main() {
+          worldPoint = position;
           color = tint;
           wing = side;
           gl_Position = worldViewProjection * vec4(position,1.);
         }`,
-        fragmentSource: `
+        fragmentSource: liquid
+          ? `
+        precision highp float;
+        varying vec4 color;
+        varying float wing;
+        varying vec3 worldPoint;
+        void main(){
+          bool floorMark = wing > 2.;
+          float v = floorMark ? wing-4. : wing;
+          float d = abs(v);
+          float light = 1.-smoothstep(.05,.94,d);
+          vec3 dye = color.rgb*(.54+.53*light);
+          if(floorMark){
+            vec2 p = worldPoint.xz;
+            float grain = sin(p.x*11.+2.*sin(p.y*7.))+0.55*sin(p.y*24.+p.x*8.);
+            float shine = sin(p.y*18.+grain*3.+sin(p.x*7.));
+            dye *= .86+.085*grain;
+            dye += vec3(.23,.054,.042)*smoothstep(.84,1.,shine)*smoothstep(.35,1.32,grain)*light;
+          }else{
+            float glint = 1.-smoothstep(.045,.19,abs(v+.36));
+            dye += vec3(.37,.105,.08)*glint;
+          }
+          gl_FragColor=vec4(dye,color.a*(1.-smoothstep(.8,1.,d)));
+        }`
+          : `
         precision highp float;
         varying vec4 color;
         varying float wing;
@@ -146,17 +175,24 @@ export class Trails {
     this.vertex(px, y, pz, width, color, alpha)
   }
 
-  // A small matte ellipse in the ground plane, using the existing strip.
+  // Vary each patch outline in the ground plane and break it at ledges.
   stain(x: number, z: number, radius: number, color: number, alpha: number) {
-    for (let i = -2; i <= 2; i++) {
-      const along = z + radius * 0.72 * i
-      const px = this.x + x * this.cos + along * this.sin
-      const pz = this.z + along * this.cos - x * this.sin
+    const seed = x * 23 + z * 13
+    const steps = radius > 0.16 ? 6 : 2
+    const base = this.groundY(x, z)
+    for (let i = -steps; i <= steps; i++) {
+      const t = i / steps
+      const along = z + radius * 1.31 * t
+      const across = x + radius * 0.19 * Math.sin(seed + 3 * i)
+      const px = this.x + across * this.cos + along * this.sin
+      const pz = this.z + along * this.cos - across * this.sin
       this.vertex(
         px,
         groundAt(px, pz) + 0.018,
         pz,
-        radius * Math.sqrt(1 - (i * i) / 4),
+        Math.abs(groundAt(px, pz) - this.y - base) > 0.26
+          ? 0
+          : radius * Math.sqrt(1 - t * t) * (1 + 0.21 * Math.sin(seed + i * 4.7)),
         color,
         alpha,
         true,
@@ -205,7 +241,7 @@ export class Trails {
       this.data[k++] = px + nx * s
       this.data[k++] = y + ny * s
       this.data[k++] = pz + nz * s
-      this.data[k++] = (mist ? 4 : 0) + (wide ? s : 0)
+      this.data[k++] = (this.liquid ? (flat ? 4 : 0) : mist ? 4 : 0) + (wide ? s : 0)
       this.data[k++] = (color >> 16) / 255
       this.data[k++] = ((color >> 8) & 255) / 255
       this.data[k++] = (color & 255) / 255

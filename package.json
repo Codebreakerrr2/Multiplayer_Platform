@@ -1,6 +1,6 @@
 {
   "name": "himmelsflut",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "private": true,
   "engines": {
@@ -16,7 +16,8 @@
     "test:browser": "tsx test/browser.ts",
     "bench": "tsx test/performance.ts",
     "bench:browser": "tsx test/render.ts",
-    "test:survival": "tsx test/survival.ts"
+    "test:survival": "tsx test/survival.ts",
+    "test:sequence": "tsx test/sequence.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0",

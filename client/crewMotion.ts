@@ -3,6 +3,10 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { HZ, groundAt, type Enemy, type GameEvent } from '../shared/game'
 
+import { builds, catchStride, type CrewRole } from '../shared/crew'
+import { crewStyle } from './crewStyle'
+import { Tracks, Channel as C } from './motionClips'
+
 export type CrewHit = Extract<GameEvent, { type: 'hit' }>
 export const fallTime = 0.88
 
@@ -76,6 +80,21 @@ const pounce: Pose[] = [
   [1.62, 0.02, 0.14, 0.372, 0.03, 0.046, 0.013, -0.5, -0.83, -0.76, -0.77, 0.274],
 ]
 
+const heave: Pose[] = [
+  [0, 0, 0.08, 0.28, 0, 0, 0, -0.8, -0.4, -0.8, -0.4, 0.24],
+  [0.32, -0.06, 0.22, 0.46, 0.13, 0.32, -0.1, -1.34, -1, -1.63, -1, 0.59],
+  [0.7, -0.05, 0.05, -0.21, 0.07, 0.29, -0.16, -2.61, -0.56, -2.74, -0.45, 0.36],
+  [1, 0.04, 0.24, 0.79, -0.08, -0.24, 0.19, -1.91, -0.14, -1.89, -0.11, 0.12],
+  [1.18, 0.06, 0.29, 0.88, -0.11, -0.29, 0.21, -1.12, -0.22, -1.04, -0.23, 0.14],
+  [1.62, 0, 0.1, 0.31, 0, 0, 0, -0.8, -0.4, -0.8, -0.4, 0.24],
+]
+const tumble: Pose[] = [
+  [0, 0, 0.05, -0.35, 0.33, 0.23, 0.18, -1.37, -0.43, 0.25, -0.89, 1.14],
+  [0.22, 0, 0.13, 0.17, 0.48, -0.17, -0.18, -0.21, -0.97, -0.46, -0.25, 0.84],
+  [0.57, 0, 0.04, -0.2, -0.38, -0.39, 0.31, 0.31, -0.27, -1.72, -0.61, 1.32],
+  [0.82, 0, 0.08, -0.54, -0.22, 0.13, 0.14, -0.94, -1, -0.38, -1.21, 0.97],
+  [1, 0, 0.05, -0.35, 0.33, 0.23, 0.18, -1.37, -0.43, 0.25, -0.89, 1.14],
+]
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 function ease(u: number) {
   u = clamp(u)
@@ -173,11 +192,12 @@ class Boot {
     const scale = mesh.scaling
     const u = (phase + (s > 0 ? 0.5 : 0)) % 1
     sample(fast ? bound : shuffle, (u - stance) / (1 - stance), this.target)
-    const length = stride * stance * 0.5
-    const push = u <= stance ? length - stride * u : length * this.target[1]
+    const length = Math.abs(stride) * stance * 0.5
+    const reverse = stride < 0
+    const push = (u <= stance ? length - Math.abs(stride) * u : length * this.target[1]) * (reverse ? -1 : 1)
     const co = Math.cos(p.yaw),
       si = Math.sin(p.yaw)
-    const x = s * (0.147 + this.target[4] * drive) * scale.x
+    const x = s * ((p.kind === 'heavy' ? 0.183 : 0.147) + this.target[4] * drive) * scale.x
     const z = mix(s * 0.077, push, drive)
     const dx = this.anchor.x - p.x,
       dz = this.anchor.z - p.z
@@ -297,20 +317,28 @@ export class CrewMotion {
   private rotation = Quaternion.Identity()
   private pivot = new Vector3()
   private offset = new Vector3()
-  constructor(private id: number) {
-    this.phase = (id * 0.381966) % 1
+  private readonly style
+  private tracks = new Tracks()
+  private shoulder = Quaternion.Identity()
+  private source?: CrewHit['source']
+  private run = 0
+
+  constructor(id: number, role: CrewRole) {
+    this.style = crewStyle(id, role)
+    this.phase = this.style.phase
   }
 
   hit(e: CrewHit) {
     // Blend a committed wind-up into the impact instead of snapping to idle.
     if (this.windup !== undefined || this.recovery !== undefined) this.interrupted = this.pose.slice()
+    this.source = e.source
     this.reaction = 0
     this.impulseAngle = e.yaw + (e.source === 'wall' ? Math.PI : 0)
-    this.power = thrown(e) ? 1.46 : e.source === 'pull' ? 0.73 : 1
+    this.power = this.style.recoil * (thrown(e) ? 1.46 : e.source === 'pull' ? 0.73 : 1)
     this.head = e.zone === 'head'
     this.heavy =
       (e.source === 'shotgun' && e.damage >= 35) || (e.source === 'katana' && e.blade?.reaction === 'heavy')
-    this.twist = e.blade?.step === 2 ? -1 : 1
+    this.twist = e.blade ? (e.blade.step === 2 ? -1 : 1) : this.style.lead
     this.windup = this.recovery = undefined
   }
 
@@ -325,12 +353,12 @@ export class CrewMotion {
     const fast = p.kind === 'runner'
     if (p.attacking) {
       if (this.windup === undefined) {
-        this.windup = tick
+        this.windup = p.attackStart ?? tick
         this.jump = fast && longJump
         this.recovery = undefined
       }
       this.jump ||= p.leaping
-      const length = this.jump ? 17 : fast ? 10 : 14
+      const length = p.attackTicks ?? (this.jump ? 17 : builds[p.kind].strike)
       return clamp((tick - this.windup + 1) / length)
     }
     if (this.windup !== undefined) {
@@ -362,16 +390,30 @@ export class CrewMotion {
     this.lastZ = p.z
     const free = !p.pulled && !p.attacking && !p.stagger && !death && this.reaction > 0.15
     const distance = free && step < 1.6 ? step : 0
-    const stride = fast ? 2.16 : 1.48
-    this.phase = (this.phase + distance / stride) % 1
-    const moving = distance > dt * 0.1
+    const style = this.style,
+      tracks = this.tracks,
+      big = p.kind === 'heavy'
+    const stride = style.stride
+    this.phase =
+      p.travel === undefined
+        ? (this.phase + distance / stride) % 1
+        : (style.phase + p.travel / stride + (p.catchCycles ?? 0)) % 1
+    if (distance > 0)
+      this.run = mix(this.run, ease((distance / Math.max(0.001, dt) - 2.65) / 1.3), 1 - Math.exp(-dt * 17))
+    // A grounded heavy takes short catching steps under impulse.
+    const catching = big && !!p.stagger && !p.pulled && !death && p.height < 0.065 && step < 1.6
+    const moving = distance > dt * 0.1 || (catching && step > dt * 0.15)
     this.drive = mix(this.drive, +moving, 1 - Math.exp(-dt * (moving ? 19 : 14)))
     this.hover = mix(this.hover, +p.pulled, 1 - Math.exp(-dt * 12))
-    this.air = mix(this.air, clamp(p.height * 6 + Number(p.leaping || p.pulled)), 1 - Math.exp(-dt * 24))
+    this.air = mix(this.air, ease(p.height * 5), 1 - Math.exp(-dt * 24))
 
     const pose = this.pose,
       clip = this.clip
-    sample(idle, ((tick / HZ + this.id * 0.8) / 2.31) % 1, pose, true)
+    const rest = (((tick / HZ) * style.tempo) / 2.31 + style.phase) % 1
+    sample(idle, rest, pose, true)
+    tracks.sample(style.idle, rest)
+    tracks.sample(style.walk, this.phase, this.drive)
+    tracks.sample(style.run, this.phase, this.drive * this.run)
     if (fast) {
       pose[2] += 0.073
       pose[3] += 0.219
@@ -380,10 +422,28 @@ export class CrewMotion {
     }
     sample(fast ? chase : trudge, this.phase, clip, true)
     layer(pose, clip, this.drive)
+    pose[3] += style.lean
+    pose[4] += style.lead * style.reach * 0.18
+    pose[style.lead > 0 ? 7 : 9] -= style.reach
+    pose[6] += style.lean * 0.47
+    if (big) {
+      pose[2] += 0.047
+      pose[11] += 0.23
+    }
+    let armWeight = big ? 0.34 : 0.46
+    let attacking = 0
     const attack = death ? 0 : this.attack(p, tick, longJump)
     if (attack) {
-      sample(fast ? pounce : swipe, attack, clip)
-      layer(pose, clip, ease(attack / 0.29) * (1 - ease((attack - 1.18) / 0.44)))
+      sample(big ? heave : fast ? pounce : swipe, attack, clip)
+      const weight = ease(attack / 0.29) * (1 - ease((attack - 1.18) / 0.44))
+      attacking = weight
+      const contact = style.attack === 'jab' ? 0.3 : 10 / 24
+      const frame = attack <= 1 ? contact * attack : contact + ((1 - contact) * (attack - 1)) / 0.62
+      tracks.sample(style.attack, frame, weight)
+      clip[5] *= style.attack === 'jab' ? 0.56 : 1.16
+      clip[7] += (style.attack === 'jab' ? 0.36 : -0.18) * weight
+      layer(pose, clip, weight)
+      armWeight = mix(armWeight, big ? 0.16 : fast ? 0.25 : 0.52, weight)
     }
 
     if (this.interrupted) {
@@ -391,32 +451,33 @@ export class CrewMotion {
       if (this.reaction >= 0.127) this.interrupted = undefined
     }
 
-    const hover = this.hover
-    const struggle = tick * 0.27 + this.id * 2.39
-    const lift = clamp(p.height / 4)
-    const resistance = hover * (1 - lift)
-    pose[3] = mix(pose[3], -0.288, hover)
-    pose[4] += hover * 0.207
-    pose[7] = mix(pose[7], -0.562, hover)
-    pose[9] = mix(pose[9], -0.209, hover)
-    pose[11] = mix(pose[11], 1.164, hover)
-
-    if (p.falling) {
-      pose[3] += 0.62 * lift
-      pose[4] += 0.53 * Math.sin(struggle * 0.55) * lift
-      pose[11] += 0.45 * lift
-    }
-    pose[3] += resistance * 0.68 + hover * lift * 0.52 * Math.sin(struggle * 0.37)
-    pose[4] += hover * 0.52 * Math.cos(struggle * 0.53)
-    pose[7] += hover * (0.69 * Math.sin(struggle) - 0.62 * lift)
-    pose[9] += hover * (0.63 * Math.cos(struggle * 0.76) - 0.37 * lift)
-    pose[8] -= resistance * 0.78
-    pose[10] -= hover * 0.55 * (1 + Math.sin(struggle * 0.81))
+    const cycle = ((tick / HZ) * style.tempo + style.phase) % 1
+    const lift = ease(p.height / 1.1)
+    const airborne = Math.max(this.hover, this.air * Number(!p.leaping))
+    sample(tumble, cycle, clip, true)
+    clip[4] *= style.recoil
+    clip[3] += p.falling ? 0.6 * lift : 0
+    layer(pose, clip, airborne)
+    tracks.sample('float', cycle, airborne)
+    const shove = this.source === 'push',
+      tug = this.source === 'pull'
+    const strain = shove || tug ? ease(this.reaction / 0.075) * (1 - ease((this.reaction - 0.23) / 0.41)) : 0
+    const brace = Math.max(this.hover * (1 - lift), strain) * (big ? 1 : fast ? 0.12 : 0.35)
+    tracks.sample('brace', cycle, brace)
+    pose[2] += 0.16 * brace
+    pose[3] = mix(pose[3], shove && !p.pulled ? 0.58 : -0.43, brace)
+    pose[11] += 0.32 * brace
+    armWeight = mix(armWeight, 0.78, brace)
     const local = this.impulseAngle - p.yaw
     const side = Math.sin(local),
       forward = Math.cos(local)
     const impact = this.impact
-    sample(flinch, Math.min(0.39, this.reaction), impact)
+    const hitTime = this.reaction * (big ? 0.83 : fast ? 1.18 : 1)
+    sample(flinch, Math.min(0.39, hitTime), impact)
+    const hurt = 1 - ease(hitTime / 0.39)
+    tracks.sample(this.head ? 'headHit' : 'hurt', hitTime / 0.46, hurt * (1 - brace))
+    pose[4] += style.lead * hurt * 0.13
+    pose[2] += hurt * style.reach * 0.09
     const recoil = impact[1] * this.power,
       follow = impact[2] * this.power
     const launch = clamp(p.height * 2.7) * Number(p.stagger > 0 && !p.pulled)
@@ -443,7 +504,20 @@ export class CrewMotion {
     }
 
     const drop = this.drop
-    sample(fall, age, drop)
+    const collapse = clamp(age / fallTime)
+    const fallAge = age + (big ? -0.1 : fast ? 0.065 : 0) * 4 * collapse * (1 - collapse)
+    sample(fall, fallAge, drop)
+    if (death) {
+      const folding = ease(fallAge / 0.26) * (1 - ease((fallAge - 0.35) / 0.42))
+      tracks.sample('collapse', collapse, ease(age / 0.19))
+      armWeight = mix(armWeight, style.crumple ? 0.78 : 0.38, ease(age / 0.24))
+      if (style.crumple) {
+        pose[2] += 0.24 * folding
+        pose[3] += 0.54 * folding
+        pose[5] += style.lead * 0.56 * folding
+        drop[2] *= 1 - 0.29 * folding
+      }
+    }
     const dead = death ? ease(age / 0.6) : 0
     pose[1] *= 1 - dead
     pose[2] *= 1 - dead
@@ -456,8 +530,9 @@ export class CrewMotion {
     pose[10] = mix(pose[10], -0.165, dead)
     pose[11] = mix(pose[11], drop[4], dead)
 
-    const maxLeft = this.left.aim(p, mesh, this.phase, stride, this.drive, pose[1], this.air, launch, dead)
-    const maxRight = this.right.aim(p, mesh, this.phase, stride, this.drive, pose[1], this.air, launch, dead)
+    const footing = catching ? (shove ? -catchStride : catchStride) : stride
+    const maxLeft = this.left.aim(p, mesh, this.phase, footing, this.drive, pose[1], this.air, launch, dead)
+    const maxRight = this.right.aim(p, mesh, this.phase, footing, this.drive, pose[1], this.air, launch, dead)
     const pelvis = Math.min(0.84 - pose[2], maxLeft, maxRight)
     this.left.solve(bones, pelvis, p.yaw)
     this.right.solve(bones, pelvis, p.yaw)
@@ -482,9 +557,15 @@ export class CrewMotion {
       pose[3] -= 0.33 * snap
       pose[11] += 0.6 * snap
     }
-    bones[0].setYawPitchRoll(pose[5], pose[3], pose[4])
+    const values = tracks.values
+    const baseWeight = 0.32 * (1 - dead) * (1 - attacking)
+    bones[0].setYawPitchRoll(
+      pose[5] + baseWeight * values[C.Twist],
+      pose[3] + baseWeight * values[C.Lean],
+      pose[4] + baseWeight * values[C.Bank],
+    )
     bones[1].setYawPitchRoll(
-      -0.77 * pose[5],
+      -0.77 * pose[5] + baseWeight * values[C.HeadYaw],
       -0.89 * pose[3] + pose[6],
       -0.48 * pose[4] + (fast ? -0.064 : 0.101) - side * follow * 0.27,
     )
@@ -493,7 +574,13 @@ export class CrewMotion {
       const joint = 2 + 2 * i
       const sweep = Math.max(0, -pose[7 + i * 2] - 1.56)
       bones[joint].setYawPitchRoll(-sign * (0.104 + 0.36 * sweep), pose[7 + i * 2], sign * pose[11])
-      bones[joint + 1].setYawPitchRoll(0, pose[8 + i * 2], -sign * 0.093)
+      Quaternion.SlerpToRef(bones[joint].rotationQuaternion, tracks.arms[i], armWeight, this.shoulder)
+      bones[joint].setRotationQuaternion(this.shoulder)
+      bones[joint + 1].setYawPitchRoll(
+        0,
+        mix(pose[8 + i * 2], values[i ? C.RightElbow : C.LeftElbow], armWeight),
+        -sign * 0.093,
+      )
     }
     const flash = this.reaction < 0.055
     this.reaction += dt

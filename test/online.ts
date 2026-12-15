@@ -353,7 +353,51 @@ async function checkAirCut() {
   await Promise.all(pair.map((peer) => peer.room.leave()))
 }
 
+async function checkHorde() {
+  const a = observe(await new Client(endpoint).create('kai', { horde: true }))
+  const b = observe(await new Client(endpoint).joinById(a.room.roomId))
+  for (const peer of [a, b]) peer.room.send('ready')
+  await until('Zehn Gegner und Angriffstakt auf beiden Clients', () =>
+    Array.from(a.frames.values()).some(
+      (s) =>
+        s.enemies.length === 10 &&
+        s.enemies.some((e) => e.attackTicks && e.attackStart) &&
+        b.frames.has(s.tick),
+    ),
+  )
+  const frame = Array.from(a.frames.values()).find(
+    (s) =>
+      s.enemies.length === 10 &&
+      s.enemies.some((e) => e.attackTicks && e.attackStart) &&
+      b.frames.has(s.tick),
+  )!
+  assert.deepEqual(frame.enemies, b.frames.get(frame.tick)!.enemies)
+  assert.equal(frame.enemies.filter((e) => e.kind === 'heavy').length, 2)
+  assert.ok(frame.enemies.every((e) => e.travel! > 0))
+  const input: Input = {
+    seq: 1,
+    round: 1,
+    yaw: -Math.PI / 2,
+    pitch: 0.23,
+    forward: 0,
+    right: 0,
+    jump: false,
+    sprint: false,
+    dash: false,
+    melee: false,
+    power: 'pull',
+  }
+  for (const power of ['pull', 'push'] as const) {
+    a.room.send('input', { ...input, power, seq: power === 'pull' ? 1 : 2 })
+    const hits = (peer: typeof a) => peer.events.filter((e) => e.type === 'hit' && e.source === power)
+    await until(power + ' gegen die Testgruppe', () => [a, b].every((peer) => hits(peer).length === 10))
+    assert.deepEqual(hits(a), hits(b))
+    await sleep(350)
+  }
+  await Promise.all([a, b].map((peer) => peer.room.leave()))
+}
 try {
+  await checkHorde()
   await checkAirCut()
   await checkGuns()
   await checkSolo()

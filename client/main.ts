@@ -81,7 +81,13 @@ function disconnect(message?: string) {
   game?.stop()
   if (dialog.open) dialog.close()
   if (old) void old.leave()
-  history.replaceState(null, '', location.pathname)
+  // Leaving a room clears the invite, but keeps the selected test group and diagnostics.
+  const home = new URL(location.pathname, location.origin)
+  const current = new URLSearchParams(location.search)
+  for (const key of ['stats', 'horde']) {
+    if (current.has(key)) home.searchParams.set(key, current.get(key)!)
+  }
+  history.replaceState(null, '', home)
   if (message && old && !solo) {
     code.value = old.roomId
     screen('join')
@@ -187,7 +193,12 @@ async function connect(id?: string, single = false) {
   }, 12000)
   try {
     const client = new Client(location.origin)
-    const joined = await (id ? client.joinById(id) : client.create('kai', { solo: single }))
+    const joined = await (id
+      ? client.joinById(id)
+      : client.create('kai', {
+          solo: single,
+          horde: new URLSearchParams(location.search).get('horde') === '1',
+        }))
     if (generation !== attempt) {
       void joined.leave()
       return

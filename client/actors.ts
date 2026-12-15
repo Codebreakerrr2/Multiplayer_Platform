@@ -14,7 +14,7 @@ import { CrewMotion, fallTime, type CrewHit } from './crewMotion'
 import { fallingPiece, type Landing } from './katanaFall'
 import type { Enemy } from '../shared/game'
 
-type Role = 'driver' | 'runner'
+import { builds, type CrewRole as Role } from '../shared/crew'
 type Section = [height: number, width: number, depth: number, offsetZ?: number, offsetX?: number]
 
 // Absolute pivot coordinates in the neutral pose. Section centres use the same
@@ -1203,7 +1203,7 @@ export function createActor(scene: Scene, type: Role, id = 1) {
     asset = wardrobe(scene)
     wardrobes.set(scene, asset)
   }
-  const styles = type === 'driver' ? dock : shoal
+  const styles = type === 'heavy' ? [dock[3]] : type === 'driver' ? dock : shoal
   const style = styles[Math.max(0, id - 1) % styles.length]
   let template = asset.patterns.get(style)
   if (!template) {
@@ -1221,11 +1221,10 @@ export function createActor(scene: Scene, type: Role, id = 1) {
   mesh.isPickable = shadow.isPickable = false
   const skeleton = rig(scene)
   mesh.skeleton = skeleton
-  const driver = type === 'driver'
-
-  if (!driver) mesh.scaling.set(0.83, 0.94, 0.88)
+  const [width, height, depth] = builds[type].scale
+  mesh.scaling.set(width, height, depth)
   let detached: TransformNode | undefined
-  const motion = new CrewMotion(id)
+  const motion = new CrewMotion(id, type)
   let flash = 0,
     hover = 0
   mesh.onBeforeDrawObservable.add(() => {

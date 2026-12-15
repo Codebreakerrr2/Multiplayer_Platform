@@ -4,7 +4,7 @@ Die [Cartoon-Engine-Dokumentation](docs/cartoon-engine.md) enthält den MIT-Lize
 
 ## Animationen
 
-Die acht Bewegungsclips der Spielfigur in [locomotion.json](client/locomotion.json) stammen aus der **Universal Animation Library, Standard** von [Quaternius](https://quaternius.com/packs/universalanimationlibrary.html). [Die Veröffentlichung des Autors](https://quaternius.itch.io/universal-animation-library) nennt CC0, ebenso die [Lizenzdatei der verwendeten Kopie](docs/licenses/quaternius-cc0.txt). Den [Ablauf der Übertragung, die Clipnamen, den verwendeten Stand und dessen Prüfsummen](docs/bewegung.md) dokumentiert der Bewegungsbericht. Das Figurenmodell, die Komboposen und die Bewegungsfolgen der Gegner stammen aus dem Projekt.
+Die acht Bewegungsclips der Spielfigur in [locomotion.json](client/locomotion.json) stammen aus der **Universal Animation Library, Standard** von [Quaternius](https://quaternius.com/packs/universalanimationlibrary.html). [Die Veröffentlichung des Autors](https://quaternius.itch.io/universal-animation-library) nennt CC0, ebenso die [Lizenzdatei der verwendeten Kopie](docs/licenses/quaternius-cc0.txt). Den [Ablauf der Übertragung, die Clipnamen, den verwendeten Stand und dessen Prüfsummen](docs/bewegung.md) dokumentiert der Bewegungsbericht. Weitere acht CC0-Clips aus derselben Bibliothek ergänzen die eigenen Posen der Gegner. Der [Bericht zur Horde](docs/horde.md) ordnet die Spuren den Quellen zu. Figurenmodelle, Komboposen und die Anpassungen an die Gegner stammen aus dem Projekt.
 
 ## Audio
 

@@ -1,3 +1,4 @@
+import { builds, catchStride, type CrewRole } from '../shared/crew'
 import { TERRACES, GATES as gates } from '../shared/level'
 import {
   BLOCKS,
@@ -238,7 +239,10 @@ export class Simulation {
   private nextGroup = 0
   private events: GameEvent[] = []
 
-  constructor(solo = false) {
+  constructor(
+    solo = false,
+    private readonly horde = false,
+  ) {
     this.state.solo = solo
   }
 
@@ -278,13 +282,31 @@ export class Simulation {
     s.disconnected = false
     s.round++
     // A fan of targets in front of the camera lets the very first pull connect.
-    for (let n = 0; n < (s.solo ? 6 : 8); n++) {
-      this.spawn(
-        1 - (n % 3) * 1.6 - Math.floor(n / 3) * 1.25,
-        -6.5 + (n % 3) * 2.15 + Math.floor(n / 3) * 0.65,
-        false,
+    if (this.horde) {
+      // The mixed test formation uses ordinary AI, hit tests and server physics.
+      const roles: CrewRole[] = [
+        'driver',
+        'heavy',
+        'driver',
+        'heavy',
+        'driver',
+        'runner',
+        'driver',
+        'driver',
+        'driver',
+        'runner',
+      ]
+      roles.forEach((role, i) =>
+        this.spawn(i < 5 ? 1.65 : -1.65, -6.85 + (i % 5) * 1.48 + (i < 5 ? 0 : 0.57), role),
       )
-    }
+    } else
+      for (let n = 0; n < (s.solo ? 6 : 8); n++) {
+        this.spawn(
+          1 - (n % 3) * 1.6 - Math.floor(n / 3) * 1.25,
+          -6.5 + (n % 3) * 2.15 + Math.floor(n / 3) * 0.65,
+          'driver',
+        )
+      }
     this.nextGroup = s.tick + 5 * HZ
   }
 
@@ -298,15 +320,16 @@ export class Simulation {
     queue.push(i)
   }
 
-  private spawn(x: number, z: number, fast: boolean) {
+  private spawn(x: number, z: number, kind: CrewRole) {
     const e: Enemy = {
       x,
       z,
       y: groundAt(x, z),
       id: ++this.serial,
-      kind: fast ? 'runner' : 'driver',
+      kind,
+      travel: 0,
       yaw: towards({ x, z }, this.state.players[0]),
-      hp: fast ? 62 : 95,
+      hp: builds[kind].hp,
       height: 0,
       stagger: 0,
       attacking: false,
@@ -331,7 +354,7 @@ export class Simulation {
         s.enemies.some((e) => distance(e, { x, z }) < 1)
       )
         continue
-      this.spawn(x, z, added === 0 || (stage > 0 && added % 3 === 0))
+      this.spawn(x, z, added === 0 || (stage > 0 && added % 3 === 0) ? 'runner' : 'driver')
       added++
     }
     this.nextGroup = s.tick + (5 - stage) * HZ
@@ -509,6 +532,7 @@ export class Simulation {
     e.falling = false
     e.capturedBy = undefined
     e.stagger = ticks
+    e.attackStart = e.attackTicks = undefined
     e.attacking = e.leaping = e.pulled = false
     Object.assign(b, { owner, vx: Math.sin(yaw) * speed, vz: Math.cos(yaw) * speed, vy: lift, strike: 0 })
   }
@@ -600,13 +624,15 @@ export class Simulation {
         if (d > range || (forward < d * 0.48 && d > (key === 'push' ? 2.4 : 1.6))) continue
         if (key === 'pull') {
           if (!visiblePath(e, focus)) continue
-          // The damped impulse converges near the same focal point regardless of starting distance.
+          // Scale the impulse by distance so light enemies converge while heavies brace.
           const angle = towards(e, focus)
-          this.launch(e, p.id, angle, distance(e, focus) * 4.65, 2.3, 18)
+          const build = builds[e.kind]
+          this.launch(e, p.id, angle, distance(e, focus) * 4.65 * build.pull, 2.3 * build.lift, 18)
           this.damage(e, p.id, key, 12, angle)
         } else {
           const angle = towards(p, e)
-          this.launch(e, p.id, angle, 24, 6.1, 22)
+          const build = builds[e.kind]
+          this.launch(e, p.id, angle, 24 * build.push, 6.1 * build.lift, e.kind === 'runner' ? 25 : 22)
           this.damage(e, p.id, key, 44, angle)
         }
       }
@@ -648,6 +674,7 @@ export class Simulation {
           if (!e.stagger) b.vx = b.vy = b.vz = 0
           e.capturedBy = core.owner
           e.pulled = true
+          e.attackStart = e.attackTicks = undefined
           e.attacking = e.leaping = false
           e.stagger = b.strike = 0
           held.push(e)
@@ -694,6 +721,8 @@ export class Simulation {
     b.vy -= 22 / HZ
     if (walkable(to) && traverse(e, to)) {
       if (e.falling) e.height = Math.max(0, e.height + e.y - groundAt(to.x, to.z))
+      if (e.kind === 'heavy' && e.height < 0.065)
+        e.catchCycles = (e.catchCycles ?? 0) + distance(e, to) / catchStride
       Object.assign(e, to)
       b.vx *= e.falling ? 0.964 : 0.86
       b.vz *= e.falling ? 0.964 : 0.86
@@ -740,7 +769,8 @@ export class Simulation {
       }
       e.attacking = e.leaping = false
       e.height = 0
-      b.recovery = fast ? 32 : 24
+      e.attackStart = e.attackTicks = undefined
+      b.recovery = builds[e.kind].recovery
       return
     }
     if (b.recovery) b.recovery--
@@ -750,10 +780,17 @@ export class Simulation {
     if ('id' in target && d < (fast ? 4 : 1.26) && !b.recovery) {
       e.yaw = towards(e, target)
       b.jump = fast && d > 2.1
-      b.strike = b.jump ? 17 : fast ? 10 : 14
+      b.strike = b.jump ? 17 : builds[e.kind].strike
+      e.attackStart = this.state.tick
+      e.attackTicks = b.strike
       e.attacking = true
       this.events.push({ type: 'attack', enemy: e.id, ...at(e) })
-    } else if (d > 1.05 || !('id' in target)) approach(e, target, fast ? 4.65 : 2.1)
+    } else if (d > 1.05 || !('id' in target)) {
+      const x = e.x,
+        z = e.z
+      approach(e, target, builds[e.kind].speed)
+      e.travel = (e.travel ?? 0) + Math.hypot(e.x - x, e.z - z)
+    }
   }
 
   step(): GameEvent[] {

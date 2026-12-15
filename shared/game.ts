@@ -87,7 +87,11 @@ export interface Player extends Motion {
 }
 export interface Enemy extends Position {
   id: number
-  kind: 'driver' | 'runner'
+  kind: import('./crew').CrewRole
+  travel?: number
+  catchCycles?: number
+  attackStart?: number
+  attackTicks?: number
   yaw: number
   hp: number
   attacking: boolean

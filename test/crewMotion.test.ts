@@ -3,11 +3,13 @@ import assert from 'node:assert/strict'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Scene } from '@babylonjs/core/scene'
+import { builds } from '../shared/crew'
+import { crewStyle } from '../client/crewStyle'
 import { Simulation } from '../server/simulation'
 import { createActor } from '../client/actors'
 import { crowd } from '../client/crowd'
 import { fallTime, type CrewHit } from '../client/crewMotion'
-import { groundAt, HZ, type Enemy, type Snapshot } from '../shared/game'
+import { POWERS, groundAt, HZ, type Enemy, type Snapshot } from '../shared/game'
 
 const enemy: Enemy = {
   id: 1,
@@ -54,14 +56,14 @@ function rig(kind: Enemy['kind']) {
   return { engine, actor, mesh, bones, p, step }
 }
 
-test('Both gaits plant the support boot in world space at different display rates', () => {
-  for (const kind of ['driver', 'runner'] as const)
+test('All three gaits plant the support boot in world space at different display rates', () => {
+  for (const kind of ['driver', 'runner', 'heavy'] as const)
     for (const fps of [30, 60, 120]) {
       const { engine, mesh, bones, p, step } = rig(kind)
       let last = 0,
         locked = 0
       for (let f = 0; f < fps * 2; f++) {
-        p.z = (f * (kind === 'driver' ? 2.1 : 4.65)) / fps
+        p.z = (f * builds[kind].speed) / fps
         step((f * HZ) / fps, fps)
         const ankle = bones[10].getAbsolutePosition(mesh)
         if (Math.abs(ankle.y - 0.1 * mesh.scaling.y) < 0.001 && Math.abs(ankle.z - last) < 0.001) locked++
@@ -93,6 +95,7 @@ test('The ankle stays over the ramp while the root rises between snapshots', () 
 test('Swipes and leaps anticipate contact, reach on the final attack tick and recover', () => {
   for (const [kind, duration] of [
     ['driver', 14],
+    ['heavy', 21],
     ['runner', 10],
     ['runner', 17],
   ] as const) {
@@ -417,4 +420,72 @@ test('A high dimension cut keeps both pieces alive through landing and then rele
   assert.ok(parts.every((m) => m.isDisposed()))
   assert.equal(scene.skeletons.length, 0)
   engine.dispose()
+})
+
+test('Ten rigs use repeatable, distinct gait phases and different poses even within the same role', () => {
+  const styles = Array.from({ length: 10 }, (_, i) => crewStyle(i + 1, 'driver'))
+  assert.deepEqual(
+    styles,
+    styles.map((_, i) => crewStyle(i + 1, 'driver')),
+  )
+  assert.equal(new Set(styles.map((s) => s.phase)).size, 10)
+  for (const key of ['walk', 'attack', 'lead', 'crumple'] as const)
+    assert.ok(new Set(styles.map((s) => s[key])).size >= 2)
+  const engine = new NullEngine(),
+    scene = new Scene(engine)
+  const pose = (id: number) => {
+    const actor = createActor(scene, 'driver', id)
+    for (let tick = 0; tick < 20; tick++)
+      actor.update({ ...enemy, id, z: tick * 0.07, travel: tick * 0.07 }, tick, 1 / HZ, 1)
+    const bones = actor.root.getChildMeshes()[0].skeleton!.bones
+    const signature = bones
+      .slice(0, 6)
+      .map((b) => b.getRotation().x.toFixed(3))
+      .join(',')
+    actor.dispose()
+    return signature
+  }
+  const first = styles.map((_, i) => pose(i + 1))
+  assert.equal(new Set(first).size, 10)
+  assert.equal(pose(3), first[2])
+  engine.dispose()
+})
+
+test('Mass changes actual pull and push displacement, lift and grounded recovery steps', () => {
+  for (const power of ['pull', 'push'] as const) {
+    const sampleRole = (kind: Enemy['kind']) => {
+      const sim = new Simulation(true, true)
+      sim.add('a')
+      sim.ready('a')
+      const { players, enemies, round } = sim.state
+      assert.equal(enemies.length, 10)
+      const target = enemies.find((e) => e.kind === kind)!
+      enemies.splice(0, enemies.length, target)
+      const p = players[0]
+      sim.input('a', {
+        seq: 1,
+        round,
+        yaw: -Math.PI / 2,
+        pitch: 0.23,
+        forward: 0,
+        right: 0,
+        sprint: false,
+        jump: false,
+        dash: false,
+        melee: false,
+        power,
+      })
+      for (let i = 0; i < POWERS[power].windup; i++) sim.step()
+      Object.assign(target, { x: p.x - 5, z: p.z })
+      const cast = sim.step()
+      assert.ok(cast.some((e) => e.type === 'hit' && e.source === power))
+      return { travel: Math.abs(target.x - (p.x - 5)), height: target.height, steps: target.catchCycles }
+    }
+    const runner = sampleRole('runner'),
+      normal = sampleRole('driver'),
+      heavy = sampleRole('heavy')
+    assert.ok(runner.travel > normal.travel && normal.travel > heavy.travel * 1.8)
+    assert.ok(runner.height > normal.height && normal.height > heavy.height)
+    assert.ok(heavy.steps! > 0)
+  }
 })

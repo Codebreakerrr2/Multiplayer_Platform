@@ -1,5 +1,7 @@
 import { Quaternion } from '@babylonjs/core/Maths/math.vector'
-import clips from './locomotion.json'
+import base from './locomotion.json'
+import crew from './crewClips.json'
+const clips = { ...base, ...crew }
 
 // tools/retarget.py exports millimetres, milliradians and unit quaternions
 // scaled by 1000. All movement cycles start on the left foot.

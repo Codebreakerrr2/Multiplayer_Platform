@@ -161,6 +161,17 @@ clips = {
     "land": "Jump_Land",
     "hurt": "Hit_Chest",
 }
+if "--crew" in sys.argv:
+    clips = {
+        "hunch": "Crouch_Idle_Loop",
+        "creep": "Crouch_Fwd_Loop",
+        "march": "Walk_Formal_Loop",
+        "cross": "Punch_Cross",
+        "jab": "Punch_Jab",
+        "brace": "Push_Loop",
+        "headHit": "Hit_Head",
+        "collapse": "Death01",
+    }
 print("{")
 for i, (key, name) in enumerate(clips.items()):
     print('  "' + key + '": [')

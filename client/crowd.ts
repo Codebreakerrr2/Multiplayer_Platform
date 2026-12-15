@@ -42,6 +42,12 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
         const after = b.enemies.find((e) => e.id === enemy.id)
         // Keep a private render pose even when blend returns the last snapshot.
         const pose = after ? blend(enemy, after, alpha) : { ...enemy }
+        if (enemy.travel !== undefined)
+          pose.travel = enemy.travel + ((after?.travel ?? enemy.travel) - enemy.travel) * alpha
+        if (enemy.kind === 'heavy')
+          pose.catchCycles =
+            (enemy.catchCycles ?? 0) +
+            ((after?.catchCycles ?? enemy.catchCycles ?? 0) - (enemy.catchCycles ?? 0)) * alpha
         pose.height = enemy.height + ((after?.height ?? enemy.height) - enemy.height) * alpha
         let actor = bodies.get(enemy.id)
         if (!actor) {

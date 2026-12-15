@@ -56,14 +56,16 @@ for (let k = 0; k < 2; k++) {
     [heel, [leg + 2, 0.099 * s, 0.06, 0.17], 0.086],
   )
   const a = 2 + k * 2,
-    h = a + 4
+    h = a + 4,
+    ankle = 10 + k
   const bend: Anchor = [a + 1, 0.301 * s, 1.02, 0],
     shin: Anchor = [h + 1, 0.135 * s, 0.46, 0]
   crew.push(
     [[a, 0.301 * s, 1.33, 0], bend, 0.125],
     [bend, [a + 1, 0.301 * s, 0.64, 0], 0.105],
     [[h, 0.135 * s, 0.84, 0], shin, 0.12],
-    [shin, [h + 1, 0.135 * s, 0.067, 0.08], 0.115],
+    [shin, [ankle, 0.135 * s, 0.1, 0], 0.115],
+    [[ankle, 0.135 * s, 0.1, 0], [ankle, 0.135 * s, 0.062, 0.168], 0.099],
   )
 }
 
@@ -119,14 +121,16 @@ export function castShadows(scene: Scene) {
     Vector3.TransformCoordinatesToRef(out, world, out)
   }
 
-  scene.onBeforeRenderObservable.add(() => {
+  // Before drawing the floor, use this frame's evaluated skeletons. The
+  // earlier scene hook can still reuse the previous render id and bone matrices.
+  scene.onBeforeDrawPhaseObservable.add(() => {
     pixels.fill(0)
     for (const mesh of scene.meshes) {
       const rig = mesh.skeleton
       if (!rig || !mesh.isEnabled() || !mesh.isVisible || !mesh.visibility) continue
       const shape = rig.name === 'Hafenwacht' ? hero : rig.name === 'crew' ? crew : null
       if (!shape) continue
-      const world = mesh.computeWorldMatrix(true)
+      const world = mesh.getWorldMatrix()
       const matrices = rig.getTransformMatrices(mesh)
       const scale = mesh.scaling.x
       for (const [from, to, r] of shape) {

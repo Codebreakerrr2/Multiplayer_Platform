@@ -455,8 +455,8 @@ test('A lethal collapse reports the airborne contact even after the enemy is rem
 })
 
 test('Gun clicks are unique, cooldown and reserve are authoritative', () => {
-  const { sim, p } = arena([0, -6.44])
-  const click = input(1, { equip: 'pistol', melee: true, pitch: 0.11 })
+  const { sim, p } = arena([0, -7])
+  const click = input(1, { equip: 'pistol', melee: true, pitch: 0.22 })
   sim.input(p.id, click)
   sim.input(p.id, click)
   const first = advance(sim, 1)
@@ -473,16 +473,16 @@ test('Gun clicks are unique, cooldown and reserve are authoritative', () => {
   assert.deepEqual(p.ammo.pistol, { loaded: 12, reserve: 59 })
 })
 test('Pistol headshot stops at the nearest skull', () => {
-  const { sim, p } = arena([0, -6.44], [-1, -6.44])
-  sim.input(p.id, input(1, { equip: 'pistol', melee: true, pitch: -0.036 }))
+  const { sim, p } = arena([0, -7], [-1, -7])
+  sim.input(p.id, input(1, { equip: 'pistol', melee: true, pitch: 0.076 }))
   const hits = sim.step().filter((e) => e.type === 'hit')
   assert.equal(hits.length, 1)
   assert.equal(hits[0].zone, 'head')
   assert.ok(hits[0].kill)
 })
 test('Shotgun aggregates pellets per target and inserts only one shell before switching', () => {
-  const { sim, p } = arena([0, -6.44], [0, -5.75], [0, -7.13])
-  sim.input(p.id, input(1, { equip: 'shotgun', melee: true, pitch: 0.09 }))
+  const { sim, p } = arena([0, -7], [0, -6.31], [0, -7.69])
+  sim.input(p.id, input(1, { equip: 'shotgun', melee: true, pitch: 0.21 }))
   const hits = sim.step().filter((e) => e.type === 'hit')
   assert.ok(hits.length >= 2)
   assert.equal(new Set(hits.map((h) => h.enemy)).size, hits.length)
@@ -499,12 +499,12 @@ test('Shotgun aggregates pellets per target and inserts only one shell before sw
 })
 
 test('Gun rays respect cover, range, falloff and airborne targets', () => {
-  const { p, targets } = arena([0.56, 5])
+  const { p, targets } = arena([0, 5])
   Object.assign(p, { x: 0, z: 1, yaw: 0, pitch: 0 })
   const e = targets[0]
   assert.equal(trace(p, 'pistol', targets).size, 0)
-  Object.assign(p, { x: 9, z: -4, yaw: -Math.PI / 2, pitch: 0.02 })
-  Object.assign(e, { x: 5, z: -3.44 })
+  Object.assign(p, { x: 9, z: -4, yaw: -Math.PI / 2, pitch: 0.09 })
+  Object.assign(e, { x: 5, z: -4 })
   const near = trace(p, 'shotgun', targets).get(e)!
   e.x = -3
   const far = trace(p, 'shotgun', targets).get(e)!
@@ -514,15 +514,17 @@ test('Gun rays respect cover, range, falloff and airborne targets', () => {
   e.x = 5
   e.height = 3
   assert.equal(trace(p, 'pistol', targets).size, 0)
-  // At a steep upward angle the front of the torso occludes the chin.
-  assert.equal(trace({ ...p, pitch: -Math.atan2(3.144, 4) }, 'pistol', targets).get(e)?.zone, 'body')
+  // At the normal camera's upward limit the high target remains out of view.
+  assert.equal(trace({ ...p, pitch: -0.1 }, 'pistol', targets).size, 0)
+  e.height = 0.6
   e.x = 1
-  p.pitch = -Math.atan2(3.144, 8)
+  assert.equal(trace(p, 'pistol', targets).get(e)?.zone, 'body')
+  p.pitch = -0.085
   assert.equal(trace(p, 'pistol', targets).get(e)?.zone, 'head')
 })
 
 test('Empty weapons cannot fire or replenish without reserve', () => {
-  const { sim, p } = arena([0, -6.44])
+  const { sim, p } = arena([0, -7])
   p.ammo.pistol = { loaded: 0, reserve: 0 }
   sim.input(p.id, input(1, { equip: 'pistol', melee: true }))
   sim.input(p.id, input(2, { reload: true }))

@@ -1,13 +1,6 @@
-import {
-  BLOCKS,
-  groundAt,
-  guns,
-  sight,
-  type Enemy,
-  type Player,
-  type Position,
-  type Gun,
-} from '../shared/game'
+import { BLOCKS, groundAt, guns, RUN, type Enemy, type Player, type Position, type Gun } from '../shared/game'
+
+import { armLength, cameraReach, framing } from '../shared/camera'
 
 // Intersection distance along a unit ray. Parallel rays outside a slab miss.
 function box(o: Position, d: Position, x: number, y: number, z: number, w: number, h: number, l: number) {
@@ -30,13 +23,17 @@ function box(o: Position, d: Position, x: number, y: number, z: number, w: numbe
 }
 export type Impact = { damage: number; zone: 'head' | 'body'; pellets: number; impact: Position }
 export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
+  const sprint = p.grounded && !p.dashLeft && Math.hypot(p.vx, p.vz) > RUN + 0.7
+  const arm = armLength(p, p.yaw, p.pitch, cameraReach(p.pitch, Number(sprint)))
+  const frame = framing(arm, p.pitch)
+  // Start at the player plane. Geometry behind the character cannot block a shot.
   const spec = guns[gun],
-    o = sight(p, p.yaw),
+    o = { x: p.x, z: p.z, y: p.y + frame.y - arm * Math.tan(frame.pitch) },
     hits = new Map<Enemy, Impact>()
   const sx = Math.sin(p.yaw),
     sz = Math.cos(p.yaw),
-    up = -Math.sin(p.pitch),
-    flat = Math.cos(p.pitch)
+    up = -Math.sin(frame.pitch),
+    flat = Math.cos(frame.pitch)
   for (let i = 0; i < spec.pellets; i++) {
     const a = i * 2.399963,
       r = 0.205 * Math.sqrt(i / spec.pellets),

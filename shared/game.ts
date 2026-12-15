@@ -69,15 +69,6 @@ export const guns = {
 }
 export type Gun = keyof typeof guns
 export type Weapon = Gun | 'katana'
-export function sight(p: Position, yaw: number) {
-  const offset = 0.56
-  const eye = { x: p.x + Math.cos(yaw) * offset, z: p.z - Math.sin(yaw) * offset, y: p.y + 1.47 }
-  if (!clear(p, eye, 0.02)) {
-    eye.x = p.x
-    eye.z = p.z
-  }
-  return eye
-}
 export interface Player extends Motion {
   id: string
   yaw: number

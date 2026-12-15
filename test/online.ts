@@ -254,8 +254,8 @@ async function checkGuns() {
   const click: Input = {
     seq: 1,
     round: 1,
-    yaw: -Math.PI / 2 - 0.106,
-    pitch: 0.06,
+    yaw: -Math.PI / 2 - 0.041,
+    pitch: 0.11,
     forward: 0,
     right: 0,
     jump: false,

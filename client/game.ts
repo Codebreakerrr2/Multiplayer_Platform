@@ -249,8 +249,6 @@ export async function makeGame(send: (input: Input) => void) {
   function snapshot(s: Snapshot, id: string) {
     state = s
     me = state.players.find((p) => p.id === id)!
-    controls.aiming = me.weapon !== 'katana'
-    if (!controls.aiming) controls.pitch = Math.max(-0.1, controls.pitch)
     ally = state.players.find((p) => p.id !== id)
     if (!running) {
       prediction = new Prediction()
@@ -552,10 +550,7 @@ export async function makeGame(send: (input: Input) => void) {
         pitch = partner.pitch
       }
     }
-    const view =
-      (me.hp ? me : (ally ?? me)).weapon !== 'katana'
-        ? boom.aim(eye, yaw, pitch)
-        : boom.pose(eye, yaw, pitch, sprint, dt, t)
+    const view = boom.pose(eye, yaw, pitch, sprint, dt, t)
     camera.position.set(view.x, view.y, view.z)
     const cores = a.cores
       .filter((c) => !collapsed.has(c.owner))

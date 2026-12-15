@@ -5,7 +5,6 @@ export class Controls {
   yaw = 0
   pitch = 0.23
   active = false
-  aiming = false
   private keys = new Set<string>()
   private equip?: Weapon
   private reload = false
@@ -42,7 +41,6 @@ export class Controls {
       // Do not let Ctrl+W (dash while moving) close the game. C is an
       // alternative in browsers that reserve system shortcuts.
       if (e.ctrlKey) e.preventDefault()
-      if ((e.code === 'Digit2' || e.code === 'Digit3') && this.pitch === 0.23) this.pitch = 0.065
       if (e.code === 'Digit1') this.equip = 'katana'
       if (e.code === 'Digit2') this.equip = 'pistol'
       if (e.code === 'Digit3') this.equip = 'shotgun'
@@ -56,7 +54,7 @@ export class Controls {
     window.addEventListener('mousemove', (e) => {
       if (!this.active || (this.fallback && !(e.buttons & 4))) return
       this.yaw += e.movementX * mouseScale()
-      this.pitch = Math.max(this.aiming ? -0.85 : -0.1, Math.min(0.94, this.pitch + e.movementY * mouseScale()))
+      this.pitch = Math.max(-0.1, Math.min(0.94, this.pitch + e.movementY * mouseScale()))
     })
     canvas.addEventListener('mousedown', (e) => {
       if (!this.active) return

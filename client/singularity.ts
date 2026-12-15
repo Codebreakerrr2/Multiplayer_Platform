@@ -10,7 +10,8 @@ import { BLOCKS, HALF_X, HALF_Z, groundAt } from '../shared/level'
 import type { Trails } from './ribbons'
 
 const tau = Math.PI * 2
-const cyan = 0x10f6ed
+const cyan = 0x48deff
+const violet = 0x956bff
 
 // A small camera-facing surface renders the apparent lens. Actual particles
 // spiral in world space, independently of the observer's viewing angle.
@@ -25,34 +26,37 @@ void main(){
   if (dot(q,q) > .64 && abs(q.y) > .28) discard;
   float r = length(q);
   float a = atan(q.y,q.x);
-  float ring = .258 + .004*sin(6.*a+time*5.);
+  float ring = .275 + .003*sin(6.*a+time*5.);
   float d = r - ring;
-  float corona = exp(-12.*abs(d));
+  float corona = exp(-15.*abs(d));
   float bands = sin(d*126. + .8*sin(a*8.+time*4.)-time*9.);
   float ray = pow(.5+.5*cos(a*7.+time*5.+sin(a*16.-time*2.)),4.);
-  vec3 ice = vec3(.04,.96,1.);
-  vec3 color = ice * (1.2*corona + .22*ray);
-  color += vec3(.8,1.,1.)*(1.-smoothstep(.0,.018,abs(d)));
-  float alpha = min(1.,corona * (1.7+.3*bands+.65*ray));
+  vec3 ice = vec3(.11,.91,1.);
+  vec3 violet = vec3(.57,.31,1.);
+  vec3 rim = mix(violet,ice,smoothstep(-.15,.15,q.y-.56*q.x+.023*bands));
+  vec3 color = rim * (1.24*corona + .24*ray);
+  color += vec3(.8,1.,1.)*(1.-smoothstep(.0,.015,abs(d)));
+  float alpha = min(1.,corona * (1.52+.32*bands+.68*ray));
 
   // Behind the lower band the event horizon is opaque.
   float inside = 1.-smoothstep(-.014,-.003,d);
-  color = mix(color, vec3(.002,.008,.047)+vec3(.02,.07,.17)*pow(r*3.4,4.),inside);
+  color = mix(color, vec3(.002,.003,.018)+.06*rim*pow(r*3.4,4.),inside);
   alpha = max(alpha,inside);
 
   // The lens bends the far side of the disk up and around the rim.
-  float bend = max(0.,1.-pow(abs(q.x)*3.,2.));
-  float warp = q.y - .30*sqrt(bend);
-  float arch = 1.-smoothstep(.002,.03,abs(warp));
+  float bend = max(0.,1.-q.x*q.x*8.);
+  float warp = q.y - .314*sqrt(bend);
+  float arch = 1.-smoothstep(.002,.023,abs(warp));
   arch *= smoothstep(.0,.1,bend);
-  float y = .045*bend + q.y;
-  float equator = exp(-22.*abs(y));
+  float y = .081*bend + q.y;
+  float equator = exp(-28.*abs(y));
   float thermal = .82+.18*cos(y*255.+sin(q.x*29.+time*5.)*1.6);
   float disk = equator * (1.5 - abs(q.x)) * thermal;
   disk += .78*arch;
   disk += .95*(1.-smoothstep(.004,.01,abs(y)));
   disk *= 1.-smoothstep(.50,1.,abs(q.x));
-  color = mix(color,ice*1.2+vec3(.74, .6, .35)*disk,min(1.,disk));
+  vec3 plasma = mix(violet,ice,smoothstep(-.22,.25,q.x-.9*y));
+  color = mix(color,plasma*1.1 + vec3(.66,.62,.65)*disk*disk,min(1.,disk));
   gl_FragColor = vec4(color, max(alpha,min(1.,disk)));
 }`
 
@@ -100,7 +104,7 @@ export function contour() {
         const { dx, dz } = circle[i]
         const r = radii[i]
         const width = j && j < slices ? (preview ? 0.048 : 0.082) : 0
-        lines.surface(r * dx, 0.055, r * dz, width, cyan, 0.8)
+        lines.surface(r * dx, 0.055, r * dz, width, cyan, preview ? 0.83 : 0.65)
       }
     }
   }
@@ -135,7 +139,7 @@ export function singularity(scene: Scene) {
 
   const area = contour()
   const lamp = new PointLight('Flutlicht', new Vector3(), scene)
-  lamp.diffuse = Color3.FromHexString('#21ffeb')
+  lamp.diffuse = Color3.FromHexString('#50c7ff')
   lamp.range = RADIUS
   lamp.intensity = 0
   return (lines: Trails, t: number, core?: Core) => {
@@ -153,10 +157,11 @@ export function singularity(scene: Scene) {
     const near = eye ? Math.min(1, Vector3.Distance(eye, disk.position) / 3.5) : 1
     disk.scaling.setAll(5.9 * size * near)
     lamp.position.copyFrom(disk.position)
-    lamp.intensity = 2.8 * size
+    lamp.intensity = 1.7 * size
     area(lines, core, false)
 
-    // Three differently inclined streams follow a helical path up from the floor.
+    // Let airborne streams pass over ledges without the kinks of a projected
+    // line. The radius and timer below remain attached to the ground.
     for (let j = 0; j < 3; j++) {
       const phase = (tau * j) / 3 + t * 1.8
       for (let i = 0; i <= 48; i++) {
@@ -166,15 +171,8 @@ export function singularity(scene: Scene) {
         const r = (0.52 + (RADIUS - 0.8) * (1 - u) ** 1.5) * size
         const x = Math.cos(angle) * r,
           z = Math.sin(angle) * r
-        const rise = 0.12 + (y - 0.12) * u + 0.4 * envelope * Math.sin(2 * angle)
-        lines.point(
-          x,
-          rise + (1 - u) * lines.groundY(x, z),
-          z,
-          0.124 * envelope,
-          j === 0 ? 0x397bff : cyan,
-          0.78 * envelope,
-        )
+        const rise = 0.23 + (y - 0.23) * u + 0.4 * envelope * Math.sin(2 * angle)
+        lines.point(x, rise, z, 0.124 * envelope, j === 0 ? violet : cyan, 0.71 * envelope)
       }
     }
     for (let i = 0; i < 54; i++) {
@@ -193,7 +191,7 @@ export function singularity(scene: Scene) {
         (y - altitude) * 0.12,
         0.16 * x - 0.1 * z,
         (0.04 + 0.03 * (i % 3)) * wave,
-        i % 3 ? cyan : 0xcdfbff,
+        i % 3 ? cyan : violet,
         wave,
       )
     }

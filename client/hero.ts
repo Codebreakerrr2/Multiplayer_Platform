@@ -14,6 +14,7 @@ import { DASH_TICKS, HZ, POWERS, type Power } from '../shared/game'
 import { rescue, run } from './cartoon'
 import { Gait, ease, mix, type HeroMotion } from './heroMotion'
 import { BladeAnimation, type Slash } from './heroBlade'
+import { isViolet, lightReceivers } from './art'
 
 type Action = Slash | Power | 'dash' | 'hurt' | 'dead' | null
 type XYZ = [x: number, y: number, z: number]
@@ -70,7 +71,7 @@ function rig(scene: Scene) {
 }
 
 // Tailored ovals, tapering curves and cloth sections share one skinned draw.
-// Vertex alpha selects dye (1), emissive fibre (2) or skin (3).
+// Vertex alpha selects cloth (1), inlay (2), skin (3) or hair (4).
 function outfit(partner: boolean) {
   const pos: number[] = [],
     indices: number[] = [],
@@ -161,24 +162,27 @@ function outfit(partner: boolean) {
     path(j, dye, smooth, 0.56, 8, normal)
   }
   const pigment = (s: string) => parseInt(s.slice(1), 16)
-  const ink = 0x10162c,
-    navy = 0x1d2b4d,
-    slate = 0x334667,
-    ocean = 0x2d6788
-  const ivory = 0xfff0cc,
+  const ink = 0x15151c,
+    navy = 0x2b2e38,
+    slate = 0x484954,
+    ocean = 0x647180
+  const ivory = 0xe7d5b6,
     seam = pigment(rescue.shirt),
     sole = pigment(rescue.shoes)
-  const coral = partner ? 0x149eaa : 0xff5523
-  const red = partner ? 0x145581 : 0xbb2530
-  const highlight = partner ? 0x65efde : 0xff7936
-  const gold = 0xffb33e,
-    cyan = 0x159fffb,
-    white = 0xf9fffe
-  const face = partner ? 0x2bc7558 : 0x2ffbf92,
-    blush = 0x2df785e
-  const hair = partner ? 0xcbb8a4 : 0x162442
-  const lock = partner ? 0xffedcd : 0x253d6c
-  const shine = partner ? 0xfffaf0 : 0x4064a0
+  const shell = partner ? 0x718e84 : 0x993636
+  const fold = partner ? 0x374947 : 0x65262b
+  const highlight = partner ? 0x95ab9e : 0xb54b42
+  const scarf = partner ? 0x89aa99 : 0xcb443b
+  const leather = 0x4c3733,
+    hide = 0x695046,
+    gold = 0xc39a62
+  const inlay = 0x1a5bcbc,
+    white = 0xe3e6e1
+  const face = partner ? 0x2b17b62 : 0x2ebb599
+  const contour = partner ? 0x2744b42 : 0x2af7060
+  const hair = partner ? 0x3a69c91 : 0x31a1a23
+  const lock = partner ? 0x3c7b9a2 : 0x32b2e3a
+  const shine = partner ? 0x3e1d4bb : 0x34e5363
 
   // Neoprene underlayer, harness and a fleeced storm jacket with a double hem.
   loft(0, navy, [
@@ -202,7 +206,7 @@ function outfit(partner: boolean) {
   // Belt-pack under the scarf. Straps angle inwards towards their buckles.
   loft(
     0,
-    red,
+    leather,
     [
       [0.799, 0, 0],
       [0.813, 0.115, 0.049],
@@ -218,7 +222,7 @@ function outfit(partner: boolean) {
   )
   loft(
     0,
-    coral,
+    hide,
     [
       [0.887, 0.14, 0.066],
       [0.94, 0.145, 0.07],
@@ -232,7 +236,7 @@ function outfit(partner: boolean) {
   )
   loft(
     0,
-    ivory,
+    leather,
     [
       [0.838, 0.136, 0.065],
       [0.866, 0.139, 0.065],
@@ -255,12 +259,30 @@ function outfit(partner: boolean) {
       ],
       0.52,
     )
-    oval(0, seam, x, 0.927, -0.22, 0.023, 0.022, 0.005)
+    oval(0, gold, x, 0.927, -0.22, 0.023, 0.022, 0.005)
     oval(0, ink, x, 0.93, -0.225, 0.015, 0.013, 0.004)
+  }
+  path(0, leather, [
+    [-0.154, 0.903, -0.184, 0.003],
+    [-0.037, 0.886, -0.214, 0.006],
+    [0.075, 0.903, -0.184, 0.003],
+  ])
+  for (let i = 0; i < 6; i++) {
+    const x = i * 0.018 - 0.09
+    path(
+      0,
+      seam,
+      [
+        [x, 0.905, -0.215, 0.0016],
+        [x + 0.01, 0.905, -0.215, 0.0016],
+      ],
+      1,
+      5,
+    )
   }
   loft(
     1,
-    red,
+    fold,
     [
       [1.032, 0, 0],
       [1.032, 0.191, 0.151],
@@ -273,10 +295,12 @@ function outfit(partner: boolean) {
   )
   loft(
     1,
-    coral,
+    shell,
     [
       [1.078, 0.196, 0.156],
-      [1.119, 0.203, 0.16],
+      [1.104, 0.212, 0.164, 0, 0.006],
+      [1.122, 0.19, 0.153, 0.003, -0.006],
+      [1.14, 0.196, 0.16, 0.002, -0.003],
       [1.17, 0.179, 0.146],
       [1.228, 0.177, 0.155, 0.01],
       [1.296, 0.205, 0.165, 0.011],
@@ -302,7 +326,7 @@ function outfit(partner: boolean) {
   )
   loft(
     1,
-    highlight,
+    leather,
     [
       [1.062, 0.197, 0.156],
       [1.076, 0.201, 0.157],
@@ -319,7 +343,7 @@ function outfit(partner: boolean) {
     [0, 1.3, 0.176, 0.014],
     [0, 1.4, 0.146, 0.014],
   ])
-  path(1, ivory, [
+  path(1, hide, [
     [0, 1.03, 0.162, 0.003],
     [0, 1.11, 0.175, 0.003],
     [0, 1.17, 0.161, 0.003],
@@ -335,7 +359,7 @@ function outfit(partner: boolean) {
   // Dropped hood and a turned-up rim, dark lining behind the neck.
   loft(
     1,
-    red,
+    fold,
     [
       [1.302, 0, 0],
       [1.314, 0.11, 0.079],
@@ -351,7 +375,7 @@ function outfit(partner: boolean) {
   )
   loft(
     1,
-    highlight,
+    scarf,
     [
       [1.388, 0.21, 0.172, -0.034],
       [1.457, 0.235, 0.207, -0.038],
@@ -366,7 +390,7 @@ function outfit(partner: boolean) {
   )
   loft(
     1,
-    red,
+    shell,
     [
       [1.406, 0.222, 0.195, -0.036],
       [1.451, 0.24, 0.21, -0.037],
@@ -404,6 +428,78 @@ function outfit(partner: boolean) {
     -0.006,
   )
 
+  // Overlapping wind collar, with the fabric bunched up on the left.
+  path(
+    1,
+    fold,
+    [
+      [-0.19, 1.497, 0.02, 0.02],
+      [-0.125, 1.458, 0.132, 0.041],
+      [-0.041, 1.441, 0.179, 0.047],
+      [0.096, 1.438, 0.15, 0.041],
+      [0.208, 1.467, 0.026, 0.024],
+    ],
+    0.5,
+  )
+  path(1, shell, [
+    [-0.13, 1.451, 0.15, 0.005],
+    [-0.047, 1.448, 0.207, 0.009],
+    [0.056, 1.453, 0.18, 0.005],
+    [0.125, 1.477, 0.14, 0.001],
+  ])
+  path(1, fold, [
+    [-0.201, 1.436, -0.165, 0.003],
+    [-0.139, 1.422, -0.222, 0.013],
+    [-0.043, 1.44, -0.249, 0.008],
+    [0.052, 1.468, -0.243, 0.001],
+  ])
+  path(1, highlight, [
+    [-0.081, 1.375, -0.231, 0.001],
+    [0.029, 1.404, -0.242, 0.01],
+    [0.13, 1.419, -0.221, 0.017],
+    [0.186, 1.455, -0.186, 0.001],
+  ])
+  // Leather shoulder harness and the worn seams around the armholes.
+  for (const s of [-1, 1]) {
+    path(
+      1,
+      leather,
+      [
+        [s * 0.167, 1.394, -0.115, 0.027],
+        [s * 0.154, 1.335, -0.124, 0.024],
+        [s * 0.123, 1.233, -0.122, 0.021],
+        [s * 0.106, 1.143, -0.143, 0.019],
+        [s * 0.079, 1.046, -0.145, 0.018],
+      ],
+      0.42,
+    )
+    path(1, hide, [
+      [s * 0.173, 1.38, -0.119, 0.002],
+      [s * 0.13, 1.228, -0.127, 0.003],
+      [s * 0.111, 1.143, -0.149, 0.002],
+      [s * 0.085, 1.047, -0.151, 0.002],
+    ])
+    path(
+      1,
+      ink,
+      [
+        [s * 0.183, 1.43, 0.077, 0.027],
+        [s * 0.146, 1.34, 0.132, 0.025],
+        [s * 0.107, 1.245, 0.145, 0.023],
+        [s * 0.102, 1.149, 0.138, 0.019],
+        [s * 0.068, 1.049, 0.15, 0.018],
+      ],
+      0.5,
+    )
+    oval(1, gold, s * 0.126, 1.28, 0.155, 0.021, 0.016, 0.004)
+    oval(1, leather, s * 0.126, 1.28, 0.159, 0.014, 0.009, 0.003)
+    path(1, fold, [
+      [s * 0.181, 1.122, -0.052, 0.001],
+      [s * 0.142, 1.128, -0.114, 0.009],
+      [s * 0.069, 1.098, -0.159, 0.003],
+    ])
+  }
+
   // White wake insignia on the back of the jacket.
   for (let line = 0; line < 2; line++) {
     const y = 1.277 - line * 0.035
@@ -419,7 +515,7 @@ function outfit(partner: boolean) {
     [0, 1.144, -0.162, 0.014],
     [0.067, 1.214, -0.15, 0.011],
   ])
-  path(1, cyan, [
+  path(1, gold, [
     [-0.024, 1.215, -0.16, 0.007],
     [0, 1.19, -0.165, 0.008],
     [0.024, 1.215, -0.16, 0.007],
@@ -430,10 +526,10 @@ function outfit(partner: boolean) {
     2,
     face,
     [
-      [1.5, 0, 0, 0.088],
-      [1.513, 0.044, 0.052, 0.082],
-      [1.55, 0.088, 0.1, 0.049],
-      [1.586, 0.117, 0.127, 0.027],
+      [1.499, 0, 0, 0.096],
+      [1.508, 0.032, 0.048, 0.092],
+      [1.545, 0.081, 0.098, 0.051],
+      [1.584, 0.113, 0.126, 0.028],
       [1.635, 0.13, 0.134, 0.021],
       [1.69, 0.13, 0.129, 0.014],
       [1.75, 0.116, 0.112],
@@ -444,15 +540,26 @@ function outfit(partner: boolean) {
     0,
     32,
   )
-  path(2, blush, [
-    [-0.004, 1.585, 0.155, 0.0005],
-    [-0.001, 1.582, 0.156, 0.0016],
-    [0.004, 1.582, 0.155, 0.0005],
+  path(2, face, [
+    [0, 1.605, 0.154, 0.002],
+    [0, 1.583, 0.157, 0.0055],
+    [0, 1.578, 0.154, 0.003],
   ])
-  path(2, 0x783c42, [
-    [-0.024, 1.55, 0.147, 0.001],
-    [0, 1.547, 0.151, 0.0026],
-    [0.023, 1.553, 0.148, 0.001],
+  path(2, contour, [
+    [-0.005, 1.585, 0.158, 0.0005],
+    [-0.001, 1.578, 0.161, 0.0018],
+    [0.005, 1.579, 0.157, 0.0005],
+  ])
+  path(2, 0x602e31, [
+    [-0.027, 1.546, 0.145, 0.0005],
+    [-0.012, 1.549, 0.15, 0.0018],
+    [0.002, 1.548, 0.152, 0.0023],
+    [0.026, 1.546, 0.145, 0.0005],
+  ])
+  path(2, contour, [
+    [-0.011, 1.541, 0.149, 0],
+    [-0.003, 1.54, 0.15, 0.0016],
+    [0.009, 1.54, 0.149, 0],
   ])
   oval(2, hair, 0, 1.696, -0.023, 0.155, 0.162, 0.154, 0, 28)
   loft(
@@ -470,42 +577,58 @@ function outfit(partner: boolean) {
     24,
   )
   for (const s of [-1, 1]) {
-    const eye = s * 0.054
+    const eye = s * 0.05
     oval(2, face, s * 0.127, 1.584, 0.005, 0.024, 0.038, 0.018)
-    oval(2, gold, s * 0.14, 1.55, 0.027, 0.008, 0.015, 0.008)
-    oval(22, 0xfffcf4, eye, 1.614, 0.144, 0.037, 0.021, 0.009, s * 0.15, 16)
-    oval(22, ink, s * 0.048, 1.613, 0.153, 0.0165, 0.021, 0.007, 0, 14)
-    oval(22, ocean, s * 0.048, 1.612, 0.157, 0.014, 0.017, 0.006)
-    oval(22, ink, s * 0.048, 1.617, 0.162, 0.007, 0.012, 0.003)
-    oval(22, 0x55fffd, s * 0.048, 1.603, 0.163, 0.008, 0.003, 0.001)
-    oval(22, white, s * 0.048 - 0.006, 1.62, 0.166, 0.004, 0.004, 0.002)
+    oval(2, gold, s * 0.14, 1.55, 0.027, 0.007, 0.01, 0.006)
+    path(
+      22,
+      0xffefda,
+      [
+        [s * 0.016, 1.61, 0.154, 0.001],
+        [s * 0.035, 1.611, 0.152, 0.012],
+        [eye, 1.614, 0.148, 0.016],
+        [s * 0.073, 1.617, 0.14, 0.014],
+        [s * 0.093, 1.628, 0.129, 0.002],
+      ],
+      0.42,
+      12,
+    )
+    oval(22, ink, eye, 1.614, 0.153, 0.014, 0.016, 0.005, 0, 16)
+    oval(22, partner ? ocean : 0x9a6038, eye, 1.614, 0.156, 0.012, 0.014, 0.004)
+    oval(22, ink, eye, 1.618, 0.159, 0.007, 0.011, 0.002)
+    oval(22, partner ? seam : 0xe7a454, eye, 1.605, 0.16, 0.006, 0.0026, 0.001)
+    oval(22, white, eye - 0.005, 1.62, 0.162, 0.0032, 0.0032, 0.002)
     path(23, ink, [
-      [s * 0.016, 1.617, 0.155, 0.001],
-      [s * 0.036, 1.633, 0.155, 0.004],
-      [s * 0.063, 1.638, 0.15, 0.006],
-      [s * 0.084, 1.636, 0.146, 0.006],
-      [s * 0.103, 1.646, 0.131, 0.001],
+      [s * 0.016, 1.61, 0.155, 0.0006],
+      [s * 0.036, 1.624, 0.157, 0.0033],
+      [s * 0.062, 1.631, 0.154, 0.0048],
+      [s * 0.087, 1.632, 0.14, 0.0056],
+      [s * 0.106, 1.641, 0.121, 0.0003],
     ])
-    path(2, hair, [
-      [s * 0.021, 1.651, 0.158, 0.002],
-      [s * 0.07, 1.665, 0.142, 0.005],
-      [s * 0.1, 1.66, 0.111, 0],
+    path(22, 0x452a29, [
+      [s * 0.052, 1.598, 0.151, 0],
+      [s * 0.077, 1.605, 0.141, 0.0012],
+      [s * 0.093, 1.625, 0.13, 0.0018],
     ])
-    for (let i = 0; i < 3; i++) {
-      const x = s * (0.067 + i * 0.007)
-      path(2, blush, [
-        [x, 1.58, 0.151 - i * 0.003, 0.001],
-        [x + s * 0.004, 1.586, 0.152 - i * 0.003, 0.001],
-      ])
-    }
+    path(2, ink, [
+      [s * 0.019, 1.637, 0.157, 0.0013],
+      [s * 0.046, 1.648, 0.149, 0.0044],
+      [s * 0.077, 1.66, 0.133, 0.0042],
+      [s * 0.101, 1.656, 0.111, 0.0005],
+    ])
   }
-  // A layered bob. Each clump is a tapered bent section rather than a polygon card.
+  path(2, contour, [
+    [-0.067, 1.571, 0.131, 0.0003],
+    [-0.082, 1.585, 0.119, 0.0019],
+    [-0.097, 1.599, 0.106, 0.0003],
+  ])
+  // Windswept layers. The longer back locks split into tapered strands.
   for (let i = -7; i <= 7; i++) {
     const a = i * 0.275,
       s = Math.sin(a),
       c = Math.cos(a)
     const w = i % 2 === 0 ? 1 : 0.84
-    const tip = 0.19 + 0.025 * Math.sin(i * 2.72)
+    const tip = 0.203 + 0.038 * Math.sin(i * 2.72)
     const depth: XYZ = [s, 0, -c]
     strand(
       19,
@@ -514,37 +637,49 @@ function outfit(partner: boolean) {
         [0.044 * s, 1.828, -0.044 * c, 0.042],
         [0.115 * s, 1.777, -0.115 * c - 0.016, 0.055],
         [0.143 * s, 1.698, -0.146 * c - 0.022, 0.049],
-        [0.146 * s - 0.014, 1.623, -0.151 * c - 0.022, 0.043 * w],
-        [0.15 * s - 0.049, 1.55 + 0.035 * Math.cos(i), -0.168 * c - 0.025, 0.025 * w],
-        [tip * s - 0.077, 1.535 + 0.039 * Math.cos(i * 1.6), -0.182 * c - 0.066, 0.0004],
+        [0.151 * s - 0.017, 1.623, -0.161 * c - 0.029, 0.045 * w],
+        [0.166 * s - 0.061, 1.551 + 0.025 * Math.cos(i), -0.19 * c - 0.039, 0.027 * w],
+        [tip * s - 0.103, 1.501 + 0.054 * Math.cos(i * 1.6), -0.203 * c - 0.091, 0.0004],
       ],
       depth,
     )
     // Thin painted highlight follows the lock's crest.
-    if (i % 2 === 0)
+    if (i % 2 === 0) {
       path(
         19,
         shine,
         [
           [0.099 * s, 1.818, -0.099 * c - 0.016, 0.001],
-          [0.142 * s, 1.787, -0.142 * c - 0.023, 0.019],
+          [0.142 * s, 1.787, -0.142 * c - 0.023, 0.011],
           [0.163 * s, 1.752, -0.166 * c - 0.021, 0],
         ],
         0.4,
         6,
         depth,
       )
+      strand(
+        19,
+        i % 4 ? lock : hair,
+        [
+          [0.132 * s, 1.722, -0.16 * c - 0.027, 0.014],
+          [0.164 * s - 0.033, 1.636, -0.18 * c - 0.034, 0.014],
+          [0.173 * s - 0.073, 1.581 + 0.03 * Math.sin(i), -0.208 * c - 0.059, 0.009],
+          [tip * s - 0.154, 1.529 + 0.064 * Math.cos(i), -0.225 * c - 0.098, 0.0003],
+        ],
+        depth,
+      )
+    }
   }
   for (let i = -3; i <= 3; i++) {
     const u = i / 3
     strand(2, i % 2 ? lock : hair, [
-      [-0.03, 1.81, 0.046, 0.026],
-      [u * 0.094, 1.768, 0.124 - 0.032 * u * u, 0.055],
-      [u * 0.127 + 0.016, 1.702, 0.161 - 0.064 * u * u, 0.04],
-      [u * 0.148 + 0.011, 1.665 - 0.07 * Math.pow(Math.abs(u), 3), 0.169 - 0.074 * u * u, 0.02],
+      [-0.061, 1.813, 0.044, 0.026],
+      [u * 0.094 - 0.024, 1.768, 0.124 - 0.032 * u * u, 0.051],
+      [u * 0.134 + 0.015, 1.713, 0.161 - 0.064 * u * u, 0.036],
+      [u * 0.158 + 0.032, 1.676 - 0.07 * Math.pow(Math.abs(u), 3), 0.169 - 0.074 * u * u, 0.018],
       [
-        u * 0.144 + 0.04,
-        1.639 - 0.092 * Math.pow(Math.abs(u), 3) + 0.014 * Math.sin(i * 2),
+        u * 0.143 + 0.038,
+        1.654 - 0.095 * Math.pow(Math.abs(u), 3) + 0.021 * Math.sin(i * 2),
         0.169 - 0.062 * u * u,
         0.001,
       ],
@@ -564,10 +699,11 @@ function outfit(partner: boolean) {
   for (let i = 0; i < 2; i++)
     path(
       2,
-      i ? cyan : gold,
+      i ? hide : gold,
       [
-        [0.123, 1.723 - i * 0.027, 0.145, 0.006],
-        [0.155, 1.69 - i * 0.027, 0.086, 0.005],
+        [0.117, 1.725 - i * 0.022, 0.144, 0.005],
+        [0.157, 1.707 - i * 0.022, 0.117, 0.006],
+        [0.182, 1.682 - i * 0.022, 0.074, 0.004],
       ],
       1,
       8,
@@ -581,11 +717,13 @@ function outfit(partner: boolean) {
       x = s * 0.204
     loft(
       arm,
-      coral,
+      s < 0 ? fold : shell,
       [
         [1.048, 0, 0],
         [1.062, 0.081, 0.094],
-        [1.141, 0.088, 0.087],
+        [1.132, 0.098, 0.106, -0.003, s * 0.004],
+        [1.15, 0.089, 0.094, 0.003],
+        [1.17, 0.098, 0.103, 0.002, s * 0.003],
         [1.21, 0.082, 0.084],
         [1.315, 0.096, 0.107],
         [1.359, 0.094, 0.1],
@@ -597,7 +735,7 @@ function outfit(partner: boolean) {
     )
     loft(
       arm,
-      red,
+      leather,
       [
         [1.046, 0.072, 0.077],
         [1.068, 0.095, 0.102],
@@ -608,7 +746,7 @@ function outfit(partner: boolean) {
     )
     loft(
       arm,
-      ivory,
+      s < 0 ? scarf : navy,
       [
         [1.217, 0.088, 0.094],
         [1.27, 0.094, 0.1],
@@ -617,20 +755,43 @@ function outfit(partner: boolean) {
     )
     loft(
       arm,
-      highlight,
+      s < 0 ? highlight : leather,
       [
         [1.271, 0.094, 0.102],
         [1.28, 0.095, 0.103],
       ],
       x,
     )
-    path(1, red, [
+    loft(
+      arm,
+      s < 0 ? seam : hide,
+      [
+        [1.231, 0.092, 0.098],
+        [1.244, 0.095, 0.101],
+      ],
+      x,
+      0,
+      20,
+      s * 0.013,
+    )
+    path(arm, hide, [
+      [x + s * 0.02, 1.422, -0.052, 0.002],
+      [x + s * 0.047, 1.373, -0.087, 0.004],
+      [x + s * 0.049, 1.317, -0.095, 0.004],
+      [x + s * 0.041, 1.281, -0.089, 0.002],
+    ])
+    path(arm, fold, [
+      [x - s * 0.053, 1.194, -0.067, 0.001],
+      [x + s * 0.011, 1.178, -0.102, 0.006],
+      [x + s * 0.082, 1.16, -0.058, 0.008],
+    ])
+    path(1, fold, [
       [s * 0.105, 1.083, 0.13, 0.01],
       [s * 0.143, 1.141, 0.102, 0.016],
       [s * 0.157, 1.181, 0.065, 0.01],
     ])
     // Jacket drawstrings.
-    path(1, ivory, [
+    path(1, hide, [
       [s * 0.112, 1.418, 0.121, 0.004],
       [s * 0.1, 1.387, 0.135, 0.004],
       [s * 0.084, 1.307, 0.17, 0.004],
@@ -660,9 +821,9 @@ function outfit(partner: boolean) {
     )
     for (const [y, r, dye] of [
       [0.85, 0.075, navy],
-      [0.863, 0.08, cyan],
+      [0.863, 0.08, gold],
       [0.89, 0.079, ink],
-      [0.911, 0.08, cyan],
+      [0.911, 0.08, leather],
       [0.943, 0.081, ink],
     ]) {
       loft(
@@ -677,11 +838,11 @@ function outfit(partner: boolean) {
         x,
       )
     }
-    oval(elbow, ivory, x + s * 0.078, 0.887, 0, 0.009, 0.021, 0.022)
-    oval(elbow, cyan, x + s * 0.085, 0.887, 0, 0.008, 0.015, 0.017)
+    oval(elbow, hide, x + s * 0.078, 0.887, 0, 0.009, 0.021, 0.022)
+    oval(elbow, inlay, x + s * 0.085, 0.887, 0, 0.008, 0.015, 0.017)
     loft(
       s < 0 ? 20 : 21,
-      cyan,
+      inlay,
       [
         [0.88, 0.112, 0.112],
         [0.886, 0.122, 0.122],
@@ -695,7 +856,7 @@ function outfit(partner: boolean) {
     )
     oval(hand, navy, x, 0.786, 0, 0.044, 0.071, 0.053)
     oval(hand, ink, x - s * 0.027, 0.774, 0.042, 0.024, 0.044, 0.017)
-    oval(hand, coral, x + s * 0.039, 0.787, 0.001, 0.006, 0.029, 0.033)
+    oval(hand, shell, x + s * 0.039, 0.787, 0.001, 0.006, 0.029, 0.033)
     for (let k = 0; k < 4; k++) {
       const dz = 0.034 - k * 0.021
       const length = [0.043, 0.047, 0.045, 0.036][k]
@@ -707,11 +868,33 @@ function outfit(partner: boolean) {
         [x - s * 0.032, 0.744 - length, dz, 0.001],
       ])
     }
-    // Long tapered dive suit and high-top trainers. Knees remain covered in full stride.
+    // The hem is split at the back and partly weighted to the thighs so
+    // each panel follows its leg and the belt keeps its shape.
     const hip = s < 0 ? 9 : 12,
       knee = hip + 1,
       boot = hip + 2,
       tx = s * 0.099
+    const tail = s < 0 ? 0.621 : 0.69
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8
+      const waist: Joint = [0, hip, t * 0.56]
+      for (let h = 0; h < 12; h++) {
+        // Reverse winding on the mirrored panel so both catch the same key.
+        const a = (-s * h * TAU) / 12
+        const w = Math.sin(a)
+        const u = Math.cos(a)
+        const dye = i === 7 ? leather : w > 0.8 ? fold : u < -0.85 ? ink : navy
+        const edge = 0.112 * t * w + 0.013 * t * Math.sin(h * 4)
+        vertex(
+          waist,
+          dye,
+          s * (0.117 + t * 0.045 + w * (0.074 + t * 0.042)),
+          mix(1.043, tail, t) + edge,
+          -0.109 - 0.092 * t + 0.04 * w + u * 0.008 + t * 0.012 * Math.cos(4 * a),
+        )
+      }
+      if (i) connect(12)
+    }
     loft(
       hip,
       navy,
@@ -719,8 +902,10 @@ function outfit(partner: boolean) {
         [0.466, 0, 0],
         [0.477, 0.051, 0.056, 0.014],
         [0.512, 0.062, 0.066, 0.014],
-        [0.6, 0.068, 0.069, 0.01],
-        [0.76, 0.088, 0.098],
+        [0.573, 0.078, 0.076, 0.01],
+        [0.591, 0.069, 0.073, 0.01],
+        [0.633, 0.081, 0.091, 0.004],
+        [0.76, 0.09, 0.099],
         [0.855, 0.095, 0.11, -0.006],
         [0.913, 0.094, 0.115, -0.004],
         [0.96, 0.07, 0.092],
@@ -797,7 +982,7 @@ function outfit(partner: boolean) {
     oval(knee, slate, tx, 0.503, 0.072, 0.052, 0.065, 0.024)
     loft(
       knee,
-      coral,
+      leather,
       [
         [0.247, 0.064, 0.073],
         [0.288, 0.067, 0.08, -0.01],
@@ -806,7 +991,7 @@ function outfit(partner: boolean) {
     )
     loft(
       knee,
-      ivory,
+      hide,
       [
         [0.258, 0.066, 0.076, -0.004],
         [0.273, 0.069, 0.08, -0.006],
@@ -837,7 +1022,7 @@ function outfit(partner: boolean) {
     )
     loft(
       boot,
-      ivory,
+      leather,
       [
         [0.03, 0.08, 0.143, 0.048],
         [0.067, 0.079, 0.142, 0.046],
@@ -851,7 +1036,7 @@ function outfit(partner: boolean) {
     )
     loft(
       boot,
-      coral,
+      hide,
       [
         [0.125, 0.071, 0.084, 0.006],
         [0.153, 0.076, 0.085, 0.006],
@@ -860,7 +1045,7 @@ function outfit(partner: boolean) {
       tx,
     )
     oval(boot, ink, tx, 0.093, -0.073, 0.047, 0.039, 0.018)
-    oval(boot, cyan, tx, 0.105, -0.089, 0.027, 0.008, 0.003)
+    oval(boot, gold, tx, 0.105, -0.089, 0.021, 0.005, 0.003)
     for (let k = 0; k < 3; k++) {
       const y = 0.098 + 0.014 * k,
         z = 0.127 - 0.016 * k
@@ -894,14 +1079,14 @@ function outfit(partner: boolean) {
   band(ink, -0.043, 0.026, 0.148)
   for (let i = 0; i < 6; i++) {
     const z = -0.173 + i * 0.022
-    band(i % 2 ? navy : coral, z, 0.028, 0.008)
+    band(i % 2 ? navy : shell, z, 0.028, 0.008)
   }
   band(gold, -0.191, 0.031, 0.013)
-  oval(8, cyan, gripX, gripY, -0.203, 0.021, 0.021, 0.009)
+  oval(8, inlay, gripX, gripY, -0.203, 0.021, 0.021, 0.009)
   band(gold, 0.071, 0.032, 0.019)
   band(ink, 0.104, 0.104, 0.015, 0.76)
   band(gold, 0.104, 0.113, 0.008, 0.78)
-  band(cyan, 0.131, 0.055, 0.013, 0.73)
+  band(inlay, 0.131, 0.055, 0.013, 0.73)
   band(navy, 0.151, 0.054, 0.021, 0.55)
   for (const s of [-1, 1]) {
     path(
@@ -916,17 +1101,17 @@ function outfit(partner: boolean) {
       8,
       [1, 0, 0],
     )
-    oval(8, cyan, gripX, gripY + s * 0.095, 0.14, 0.017, 0.017, 0.017)
+    oval(8, inlay, gripX, gripY + s * 0.095, 0.14, 0.017, 0.017, 0.017)
   }
   // Each section is a narrow asymmetric octagon with a luminous bevel.
   const facets = [
     [0, 1.05, navy],
     [-0.84, 0.85, ocean],
-    [-1, 0.32, cyan],
-    [-0.95, -0.16, 0x1ddffff],
+    [-1, 0.32, inlay],
+    [-0.95, -0.16, 0x1d2dcd9],
     [0, -1, white],
-    [0.95, -0.16, 0x1ddffff],
-    [1, 0.32, cyan],
+    [0.95, -0.16, 0x1d2dcd9],
+    [1, 0.32, inlay],
     [0.84, 0.85, ocean],
   ]
   for (let i = 0; i <= 24; i++) {
@@ -942,30 +1127,31 @@ function outfit(partner: boolean) {
   // to both bones, so it remains closed when the pennant turns back on itself.
   for (let i = 0; i < 2; i++) {
     const j = 15 + i * 2
-    const rgb = i ? coral : red
+    const rgb = i ? shell : scarf
     const [, , y, z] = pivots[j + 1]
     const x = pivots[j + 1][1]
-    const dx = i ? -0.038 : -0.132
-    const dz = i ? -0.31 : -0.386
-    const dy = i ? -0.191 : -0.286
-    const widths = [0.029, 0.046, 0.054, 0.062, 0.059, 0.055, 0.052, 0.045, 0.036, 0.025, 0.002]
+    const dx = i ? -0.069 : -0.219
+    const dz = i ? -0.343 : -0.476
+    const dy = i ? -0.196 : -0.345
+    const widths = [0.039, 0.057, 0.062, 0.072, 0.068, 0.06, 0.059, 0.056, 0.052, 0.049, 0.034]
     for (let k = 0; k < widths.length; k++) {
       const u = (k - 4) / 6,
         r = widths[k]
       const px = u < 0 ? x + (x + 0.174) * u * 1.5 : x + dx * u
-      const py = u < 0 ? y + (y - 1.44) * u * 1.5 : y + dy * u
+      const py = u < 0 ? y + (y - 1.44) * u * 1.5 : y + dy * u + 0.03 * Math.sin(6 * u)
       const pz = u < 0 ? z + (z + 0.088) * u * 1.5 : z + dz * u
-      const colour = k === 7 ? ivory : k > 7 ? highlight : rgb
       for (let h = 0; h < 8; h++) {
         const a = (h * TAU) / 8,
           w = Math.sin(a) * r,
           v = Math.cos(a) * 0.005
+        const colour = h === 6 ? fold : h === 2 ? highlight : rgb
+        const notch = k === widths.length - 1 ? Math.abs(Math.sin(a)) * (h < 4 ? 0.45 : 1) : 0
         vertex(
           [j, j + 1, Math.min(1, Math.max(0, 0.5 + u * 2.7))],
           colour,
           px - w,
-          py + w * 0.46 - v,
-          pz + v - w * 0.13,
+          py + w * 0.41 - v - notch * 0.055,
+          pz + v - w * 0.13 - notch * 0.056,
         )
       }
       if (k) connect(8)
@@ -994,7 +1180,7 @@ function cel(scene: Scene) {
       attribute vec3 position, normal;
       attribute vec4 color;
       uniform mat4 world, viewProjection;
-      varying vec3 vNormal, vPosition;
+      varying vec3 vNormal, vPosition, vRest;
       varying vec4 vColor;
       #include<bonesDeclaration>
       void main() {
@@ -1004,42 +1190,88 @@ function cel(scene: Scene) {
         gl_Position = viewProjection * p;
         vPosition = p.xyz;
         vNormal = mat3(finalWorld) * normal;
+        vRest = position;
         vColor = color;
       }
     `,
       fragmentSource: `
       precision highp float;
-      varying vec3 vNormal, vPosition;
+      varying vec3 vNormal, vPosition, vRest;
       varying vec4 vColor;
-      uniform vec3 eye, aura;
+      uniform vec3 eye, aura, impulseTint;
+      uniform vec4 core0, core1, impulse;
       uniform float pulse;
+      const vec3 lamp = ${isViolet ? 'vec3(.92,.9,1.04)' : 'vec3(1.08,.94,.79)'};
+      const vec3 sky = ${isViolet ? 'vec3(.68,.69,.87)' : 'vec3(.73,.73,.77)'};
+      const vec3 bounce = ${isViolet ? 'vec3(.052,.049,.075)' : 'vec3(.055,.049,.05)'};
+      // Share the dock's short-lived light pools. Only surfaces facing
+      // the source catch the reflection, strongest at grazing angles.
+      float reflected(vec4 light, float height, vec3 n, float edge) {
+        if (light.w<=0. || light.z<=0.) return 0.;
+        vec3 delta = vec3(light.x,height,light.y)-vPosition;
+        float distance2 = max(.001,dot(delta,delta));
+        float falloff = max(0.,1.-distance2/(light.z*light.z));
+        float facing = max(0.,dot(n,delta)*inversesqrt(distance2));
+        return facing*(.23+.62*edge)*falloff*falloff*light.w;
+      }
+      // The weave lives in the bind pose and follows the skinned garment.
+      // Fade the finest threads as the player recedes to prevent shimmer.
+      float cloth(vec3 p) {
+        vec2 st = vec2(p.x+.62*p.z, p.y+.27*p.z);
+        float stain = sin(57.*st.x+sin(28.*st.y))*cos(31.*st.y-18.*st.x);
+        float grain = sin(401.*st.x+17.*st.y)*sin(337.*st.y);
+        return .985+.039*stain+grain*.028*(1.-smoothstep(.002,.009,fwidth(st.y)));
+      }
       void main() {
         vec3 n=normalize(vNormal), v=normalize(eye-vPosition);
-        vec3 key=normalize(vec3(-.72,.59,.39));
+        vec3 key=normalize(vec3(-.64,.72,-.3));
         float strength=dot(n,key);
         float edge=1.-abs(dot(n,v));
-        float lit=smoothstep(-.17,-.05,strength);
+        float lit=smoothstep(-.09,.025,strength);
         vec3 dye=vColor.rgb;
-        vec3 light=mix(vec3(.75,.68,.78),vec3(1.,.98,.97),lit);
-        light += smoothstep(.55,.65,strength)*vec3(.11,.085,.06);
-        light += max(0., n.y)*vec3(.04,.12,.17);
-        if (vColor.a>2.5) light=mix(light,vec3(1.,.94,.97),.62);
-        vec3 tint=dye*light;
-        vec3 rim=mix(vec3(.1,.43,.58),vec3(1.,.53,.20),smoothstep(.0,.52,strength));
-        tint += rim * smoothstep(.53,.73,edge)*.6;
-        tint *= 1.-.73*smoothstep(.78,.97,edge);
-        if(vColor.a>1.5 && vColor.a<2.5) tint=mix(dye,aura+.35,pulse);
-        tint += aura*pulse*edge*.73;
+        vec3 light=mix(sky,lamp,lit);
+        light += smoothstep(.55,.65,strength)*lamp*.12;
+        float up = max(n.y,0.);
+        vec3 tint=dye*light + bounce*(.12+.55*up);
+        float weave=cloth(vRest);
+        if (vColor.a>3.5) {
+          float band=smoothstep(.21,.32,n.y)*(1.-smoothstep(.43,.58,n.y));
+          tint+=mix(sky,lamp,lit)*band*(.042+.067*lit);
+        } else if (vColor.a>2.5) {
+          // Soft fill through the shadows cast by the fringe.
+          float fringe=smoothstep(1.608,1.68,vRest.y);
+          tint=dye*mix(light,vec3(.99,.92,.9),.43)*(1.-.14*fringe);
+        } else if (vColor.a>1.5) {
+          tint=mix(dye*mix(light,vec3(1.),.3),.25+.68*aura,pulse);
+        } else {
+          tint*=weave;
+          tint+=lamp*.038*smoothstep(.53,.84,edge)*lit;
+        }
+        float pool=reflected(core0,1.7,n,edge)+reflected(core1,1.7,n,edge);
+        tint+=vec3(.075,.24,.31)*min(pool,1.55);
+        tint+=impulseTint*reflected(impulse,1.1,n,edge)*.48+.034*aura*pulse;
+        tint*=1.-.46*smoothstep(.83,.97,edge);
         gl_FragColor=vec4(tint,1.);
       }
     `,
     },
     {
       attributes: ['position', 'normal', 'color'],
-      uniforms: ['viewProjection', 'world', 'eye', 'pulse', 'aura'],
+      uniforms: [
+        'viewProjection',
+        'world',
+        'eye',
+        'pulse',
+        'aura',
+        'core0',
+        'core1',
+        'impulse',
+        'impulseTint',
+      ],
     },
   )
   material.backFaceCulling = false
+  lightReceivers.add(material)
   return material
 }
 
@@ -1072,7 +1304,7 @@ const charge = {
   push: new Color3(1, 0.4, 0.06),
   pull: new Color3(0.01, 1, 0.8),
   core: new Color3(0.04, 0.44, 1),
-  cut: new Color3(1, 0.09, 0.75),
+  cut: new Color3(0.52, 0.63, 0.95),
   dash: new Color3(0.1, 0.78, 1),
 }
 export function createHero(scene: Scene, partner: boolean) {

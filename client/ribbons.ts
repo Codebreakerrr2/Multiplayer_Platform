@@ -81,12 +81,14 @@ export class Trails {
           float glow = (1.-d)*(1.-d);
           vec3 beam = mix(color.rgb,vec3(1.),hot);
           float a = glow + .54*(1.-smoothstep(.2,.34,d));
-          // A dark central tear with thin, white-hot edges for the rift.
+          // Opposite lips of a rift refract violet and cyan. A white filament
+          // separates each coloured edge from the dark opening.
           if (color.a < 0.) {
-            float edge = 1.-smoothstep(.018,.087,abs(d-.35));
-            beam = mix(vec3(.045,.015,.11),color.rgb,smoothstep(.22,.37,d));
-            beam += edge*.94;
-            a = 1.-smoothstep(.43,1.,d);
+            float edge = 1.-smoothstep(.024,.105,abs(d-.31));
+            vec3 lip = wing < 0. ? vec3(.51,.29,1.) : color.rgb;
+            beam = mix(vec3(.007,.009,.049),lip,smoothstep(.16,.33,d));
+            beam += vec3(.94,1.,1.)*edge;
+            a = 1.-smoothstep(.47,1.,d);
           }
           gl_FragColor = vec4(beam, min(1.,a)*abs(color.a));
         }`,

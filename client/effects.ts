@@ -1,3 +1,5 @@
+import { PointLight } from '@babylonjs/core/Lights/pointLight'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
 import { HZ, POWERS, RADIUS, type Core, type Point, type Power } from '../shared/game'
 import { groundAt } from '../shared/level'
@@ -8,22 +10,22 @@ import type { Slash } from './heroBlade'
 import { contour, singularity } from './singularity'
 
 const tau = 2 * Math.PI
-const orange = 0xff5212,
-  amber = 0xffbd36,
-  aqua = 0x02ffd9,
-  blue = 0x188dff
-const pink = 0xff35c5,
-  violet = 0x812dff,
-  ice = 0xabffff
-const tones = { push: orange, pull: aqua, core: blue }
+const orange = 0xff733e,
+  amber = 0xffce73,
+  aqua = 0x35edd1,
+  blue = 0x588eff
+const cyan = 0x45ebff,
+  violet = 0x9166ff,
+  ice = 0xd4faff
+const tones = { push: orange, pull: aqua, core: violet, cut: cyan }
 const duration = {
   push: 0.42,
   pull: 0.55,
   cut: 0.64,
   dash: 0.3,
-  hit: 0.23,
+  hit: 0.18,
   wall: 0.37,
-  kill: 0.55,
+  kill: 0.36,
   collapse: 0.56,
   jump: 0.34,
   land: 0.4,
@@ -82,9 +84,9 @@ function charge(lines: Trails, u: number, color: number) {
       j * 0.38 - 0.44,
       (j * tau) / 3 + 3 * u,
       1.88,
-      0.073 + 0.135 * u,
+      0.055 + 0.1 * u,
       color,
-      0.95,
+      0.77,
     )
   }
   for (let i = 0; i < 13; i++) {
@@ -102,6 +104,11 @@ function wave(lines: Trails, u: number, range: number, pull: boolean) {
   const front = 1 - (1 - u) ** 3
   const focus = Math.min(2.7, range)
   const r = pull ? focus + (range - focus) * (1 - front) : 0.6 + (range - 0.6) * front
+  // Only the ground stroke should break at ledges. The airborne ribbons
+  // travel smoothly between the source and destination elevations.
+  const endY = lines.groundY(0, range)
+  const focusY = pull ? lines.groundY(0, focus) : 0
+  const waveY = pull ? endY + (focusY - endY) * front : endY * front
   const fade = clamp((1 - u) * 2)
   const twist = pull ? -1 : 1
   // Main pressure front and staggered backwash, swept over the attack cone.
@@ -117,10 +124,9 @@ function wave(lines: Trails, u: number, range: number, pull: boolean) {
       const z = radius * Math.cos(a * spread)
       // Broad translucent air behind the crest, thin paint strokes at its edge.
       const y = j < 0 ? 0.92 : j ? 0.26 + j * 0.32 + 0.38 * Math.cos(a * 3 + u * 5 + j) : 0.16
-      const w = (j < 0 ? 1.4 : j ? 0.33 : 0.41) * bell(t) * fade
-      if (j === 0) lines.surface(x, y, z, w, primary, fade)
-      else
-        lines.point(x, y + lines.groundY(x, z), z, w, j > 2 ? secondary : primary, j < 0 ? fade * 0.32 : fade)
+      const w = (j < 0 ? 0.95 : j ? 0.24 : 0.31) * bell(t) * fade
+      if (j === 0) lines.surface(x, y, z, w, primary, fade * 0.92)
+      else lines.point(x, y + waveY, z, w, j > 2 ? secondary : primary, fade * (j < 0 ? 0.14 : 0.72))
     }
   }
   // Trajectories are advanced along the actual caster axis, not the camera axis.
@@ -143,9 +149,9 @@ function wave(lines: Trails, u: number, range: number, pull: boolean) {
       x * 0.21 * twist,
       0.36 * twist,
       (z - sz) * 0.21 * twist,
-      0.153 * bell(v),
+      0.117 * bell(v),
       i % 3 ? primary : secondary,
-      bell(v),
+      0.8 * bell(v),
     )
   }
   // A spiralling intake closes around the actual gathering point.
@@ -157,7 +163,7 @@ function wave(lines: Trails, u: number, range: number, pull: boolean) {
         const w = (0.5 + (1 - t) * (1 - t) * 3.2) * (1.3 - 0.85 * u)
         const x = w * Math.cos(a),
           z = focus + w * Math.sin(a)
-        lines.point(x, 0.16 + 1.68 * t + lines.groundY(x, z), z, 0.248 * bell(t), j ? aqua : blue, fade)
+        lines.point(x, 0.16 + 1.68 * t + focusY, z, 0.19 * bell(t), j ? aqua : blue, fade * 0.82)
       }
     }
   } else {
@@ -181,7 +187,7 @@ function rupture(lines: Trails, u: number, range: number) {
         0.12,
         v * span,
         (j ? 0.072 : 0.78 + rough) * envelope * fade,
-        j ? violet : pink,
+        j ? violet : cyan,
         j ? fade : -fade,
       )
     }
@@ -199,7 +205,7 @@ function rupture(lines: Trails, u: number, range: number) {
         x = (start + (end - start) * t) * 2.6
       const y = ground + 1.17 + 0.53 * x + 0.065 * Math.sin(t * 23 + j)
       const width = (0.26 + 0.19 * Math.sin(v * Math.PI)) * bell(t) * (1 - v)
-      lines.point(x, y, Math.max(0.16, z - 0.19 * x * x), width, j % 2 ? violet : pink, -(1 - v * v))
+      lines.point(x, y, Math.max(0.16, z - 0.19 * x * x), width, j % 2 ? ice : cyan, -(1 - v * v))
     }
   }
   for (let i = 0; i < 42; i++) {
@@ -215,9 +221,9 @@ function rupture(lines: Trails, u: number, range: number) {
       0.45 * x,
       0.32,
       0.62,
-      (0.04 + 0.098 * (i % 3)) * bell(v),
-      i % 3 ? pink : violet,
-      -bell(v),
+      (0.035 + 0.078 * (i % 3)) * bell(v),
+      i % 3 ? cyan : violet,
+      (i % 3 === 2 ? -1 : 0.85) * bell(v),
     )
   }
 }
@@ -226,20 +232,22 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
   const big = kind === 'collapse',
     wall = kind === 'wall',
     death = kind === 'kill'
-  const color = big ? aqua : wall ? orange : death ? blue : amber
+  const color = big ? cyan : wall ? orange : death ? blue : amber
   const speed = 1 - (1 - u) ** 2
-  const size = big ? RADIUS : wall ? 1.6 : death ? 1.36 : 0.84
-  const count = big ? 48 : death || wall ? 19 : 10
-  // A star at contact, followed by fragments that keep moving as it fades.
-  const flash = clamp(1 - 2.35 * u)
+  const size = big ? RADIUS : wall ? 1.35 : death ? 0.96 : 0.7
+  const count = big ? 40 : wall ? 15 : death ? 11 : 7
+  // Keep the contact flash narrow and short, even on group hits. The blade
+  // remains readable as the sparks leave the middle of the stroke.
+  const flash = clamp(1 - (big ? 3 : death ? 7 : 4.5) * u)
   if (flash) {
-    const length = size * 0.72 * (0.7 + flash)
+    const length = size * (big ? 0.61 : 0.37) * (0.7 + flash)
+    const width = size * (big ? 0.21 : 0.11) * flash
     for (let j = 0; j < 3; j++) {
       const dx = j === 0 ? length : 0
       const dy = j === 1 ? length * 0.89 : 0
       const dz = j === 2 ? length : 0
       lines.point(-dx, y - dy, -dz, 0, color)
-      lines.point(0, y, 0, size * 0.34 * flash, color, flash)
+      lines.point(0, y, 0, width, color, flash * 0.84)
       lines.point(dx, y + dy, dz, 0, color)
     }
   }
@@ -254,7 +262,7 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
         j * 2 + u,
         tau,
         0.42 * (1 - u),
-        j % 2 ? blue : aqua,
+        j % 2 ? violet : cyan,
         1 - u,
         j === 0,
       )
@@ -265,8 +273,8 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
     const dy = Math.sin(17 * i + 9) + (death || wall ? 0.5 : 0)
     const dx = Math.cos(a),
       dz = Math.sin(a)
-    const r = (0.5 + (0.5 * (i % 5)) / 4) * size * speed
-    const d = size * (0.72 - 0.65 * u)
+    const r = (0.5 + (0.5 * (i % 5)) / 4) * size * (big ? speed : 0.23 + 0.77 * speed)
+    const d = size * (big ? 0.72 - 0.65 * u : 0.58 - 0.49 * u)
     const h = big ? 0.38 : 1
     lines.spark(
       dx * r,
@@ -275,9 +283,9 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
       d * dx,
       d * dy * h,
       d * dz,
-      (1 - u) * 0.255,
-      i % 3 ? color : ice,
-      1 - u * u,
+      (1 - u) * (big ? 0.21 : 0.11),
+      i % 3 ? color : death ? violet : ice,
+      (1 - u * u) * (big ? 0.9 : 0.76),
     )
   }
 }
@@ -285,10 +293,29 @@ function impact(lines: Trails, u: number, y: number, kind: Burst) {
 export function createEffects(scene: Scene) {
   const lines = new Trails(scene)
   const fields = [singularity(scene), singularity(scene)]
+  const impulse = new PointLight('Impulslicht', new Vector3(), scene)
+  impulse.range = 5.2
+  impulse.intensity = 0
   const outline = contour()
   let target: Contact | null = null
   let previewTime = 0
   const pulses: Pulse[] = []
+
+  // Only the strongest current pulse lights the deck. Sharing the light keeps
+  // the shader cost fixed when the two players cast at the same time.
+  function illuminate(kind: 'cut' | 'push' | 'pull', p: Pulse) {
+    const fade = clamp(1 - p.age / 0.3)
+    const intensity = (kind === 'cut' ? 1.1 : 0.92) * fade * fade
+    if (intensity <= impulse.intensity) return
+    const reach = kind === 'pull' ? 2.7 + 1.9 * fade : 1.2 + (kind === 'cut' ? 7 : 4) * (1 - fade)
+    const distance = Math.min(p.range, reach)
+    const x = p.x + Math.sin(p.yaw) * distance
+    const z = p.z + Math.cos(p.yaw) * distance
+    impulse.position.set(x, groundAt(x, z) + 1.1, z)
+    const tint = tones[kind]
+    impulse.diffuse.set((tint >> 16) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255)
+    impulse.intensity = intensity
+  }
 
   function enqueue(cue: Cue, point: Contact, yaw: number, range: number, duration: number) {
     // Drop the oldest minor sparks first if several large groups die at once.
@@ -324,6 +351,7 @@ export function createEffects(scene: Scene) {
     },
     update(t: number, dt: number, cores: readonly Core[]) {
       lines.begin()
+      impulse.intensity = 0
       if (target) {
         outline(lines, target, true)
         orbit(lines, 0.07, 0.48, 0, t * 5, tau, 0.12, ice, 1, true)
@@ -339,7 +367,6 @@ export function createEffects(scene: Scene) {
         }
         // Keep the first flash visible even if the previous frame took longer than the cue.
         const u = Math.min(1, (p.age + Math.min(dt, 0.022)) / p.duration)
-        p.age += dt
         // Preparation moves with the avatar. Released effects keep the impact origin.
         lines.origin(p.kind === 'windup' ? p.follow : p, p.yaw)
         switch (p.kind) {
@@ -347,7 +374,7 @@ export function createEffects(scene: Scene) {
             const action = p.action
             if (action === 'slash1' || action === 'slash2' || action === 'slash3' || action === 'cut') {
               bladeTrail(lines, action, (u - 1) * p.duration, p.range)
-              if (action === 'cut') charge(lines, u, pink)
+              if (action === 'cut') charge(lines, u, violet)
             } else charge(lines, u, tones[action])
             break
           }
@@ -358,9 +385,11 @@ export function createEffects(scene: Scene) {
             break
           case 'push':
           case 'pull':
+            illuminate(p.kind, p)
             wave(lines, u, p.range, p.kind === 'pull')
             break
           case 'cut':
+            illuminate(p.kind, p)
             bladeTrail(lines, p.kind, u * p.duration, p.range)
             rupture(lines, u, p.range)
             break
@@ -376,11 +405,13 @@ export function createEffects(scene: Scene) {
           default:
             impact(lines, u, p.kind === 'collapse' ? 1.04 : 0, p.kind)
         }
+        p.age += dt
       }
       lines.finish()
     },
     reset() {
       pulses.length = 0
+      impulse.intensity = 0
       target = null
       lines.begin()
       for (const field of fields) field(lines, 0)

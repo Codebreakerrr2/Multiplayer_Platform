@@ -1,7 +1,10 @@
 import { Bone } from '@babylonjs/core/Bones/bone'
 import { Skeleton } from '@babylonjs/core/Bones/skeleton'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import { Color3 } from '@babylonjs/core/Maths/math.color'
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
+import '@babylonjs/core/Shaders/ShadersInclude/bonesDeclaration'
+import '@babylonjs/core/Shaders/ShadersInclude/bonesVertex'
+import { isViolet, lightReceivers } from './art'
 import { Matrix } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
@@ -9,16 +12,21 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 
 type Role = 'driver' | 'runner'
-type Section = [height: number, width: number, depth: number, offsetZ?: number]
+type Section = [height: number, width: number, depth: number, offsetZ?: number, offsetX?: number]
 
 // Absolute pivot coordinates in the neutral pose. Section centres use the same
 // frame, so all of the coat, boots and facial features fit in one skinned mesh.
 const joints: [name: string, parent: number, x: number, y: number][] = [
-  ['spine', -1, 0, .86], ['head', 0, 0, 1.47],
-  ['armL', 0, -.301, 1.33], ['elbowL', 2, -.301, 1.02],
-  ['armR', 0, .301, 1.33], ['elbowR', 4, .301, 1.02],
-  ['hipL', -1, -.135, .84], ['kneeL', 6, -.135, .46],
-  ['hipR', -1, .135, .84], ['kneeR', 8, .135, .46],
+  ['spine', -1, 0, 0.86],
+  ['head', 0, 0, 1.47],
+  ['armL', 0, -0.301, 1.33],
+  ['elbowL', 2, -0.301, 1.02],
+  ['armR', 0, 0.301, 1.33],
+  ['elbowR', 4, 0.301, 1.02],
+  ['hipL', -1, -0.135, 0.84],
+  ['kneeL', 6, -0.135, 0.46],
+  ['hipR', -1, 0.135, 0.84],
+  ['kneeR', 8, 0.135, 0.46],
 ]
 
 function rig(scene: Scene) {
@@ -30,129 +38,905 @@ function rig(scene: Scene) {
   return skeleton
 }
 
-function tailor(driver: boolean) {
-  const positions: number[] = [], indices: number[] = [], colors: number[] = []
-  const weights: number[] = [], bones: number[] = []
-  // Each cross section is an oval. Gently varying the centre gives the cloth
-  // a drape, while the little turned-up edges catch the light at a distance.
-  function loft(joint: number, color: Color3, sections: Section[], x = 0, z = 0,
-    sides = 14, tilt = 0) {
+// Fixed per enemy id. Amber eyes tie the crew together. Red eyes and
+// swept-back coral fins distinguish both kinds of fast attackers.
+const dock = [
+  { job: 'fisher', coat: 0x9b713b, trim: 0xd9b57a, lining: 0x443336, skin: 0xa2987c },
+  { job: 'stevedore', coat: 0x4c584a, trim: 0x98896e, lining: 0x302a2b, skin: 0x9e9989 },
+  { job: 'captain', coat: 0x4b434f, trim: 0xc39c61, lining: 0x682f2e, skin: 0xa79e94 },
+  { job: 'diver', coat: 0x704638, trim: 0xaf855e, lining: 0x343233, skin: 0x857867 },
+] as const
+const shoal = [
+  { job: 'coral', coat: 0x702d32, trim: 0xc1664f, lining: 0x392937, skin: 0x9a857c },
+  { job: 'reef', coat: 0x463745, trim: 0xb74a36, lining: 0x622932, skin: 0xa49a89 },
+] as const
+type Outfit = (typeof dock)[number] | (typeof shoal)[number]
+
+// Vertex alpha stores a material id. This keeps cloth, skin, iron and the
+// unlit eyes in one skinned draw. Transparency is a separate uniform.
+const iron = 0x1000000,
+  flesh = 0x2000000,
+  ember = 0x3000000
+const ink = 0x141219,
+  leather = 0x34282a,
+  charcoal = 0x28262c,
+  salt = 0xbfb099
+
+function tailor({ job, coat, trim, lining, skin }: Outfit) {
+  const positions: number[] = [],
+    indices: number[] = [],
+    colors: number[] = []
+  const weights: number[] = [],
+    bones: number[] = []
+  const captain = job === 'captain',
+    docker = job === 'stevedore',
+    diver = job === 'diver'
+  const fast = job === 'coral' || job === 'reef'
+  const face = flesh + skin,
+    iris = ember + (fast ? 0xff5322 : 0xffd57a)
+
+  // Offset individual rings for folds and pointed creases. A frayed bottom
+  // row cuts deep, uneven tears into the actual outline of a cuff or hem.
+  function loft(
+    joint: number,
+    dye: number,
+    sections: Section[],
+    x = 0,
+    z = 0,
+    sides = 12,
+    tilt = 0,
+    fray = 0,
+  ) {
     for (let row = 0; row < sections.length; row++) {
-      const [y, rx, rz, dz = 0] = sections[row]
+      const [y, rx, rz, dz = 0, side = 0] = sections[row]
       const start = positions.length / 3
       for (let j = 0; j < sides; j++) {
-        const a = j * Math.PI * 2 / sides
+        const a = (j * Math.PI * 2) / sides
         const dx = rx * Math.sin(a)
-        positions.push(x + dx, y + tilt * dx, z + dz + rz * Math.cos(a))
-        colors.push(color.r, color.g, color.b, 1)
+        const tear = row === 0 && j % 2 === 1 ? fray * (0.6 + 0.4 * Math.sin(j * 2.7)) : 0
+        positions.push(x + side + dx, y + tilt * dx - tear, z + dz + rz * Math.cos(a))
+        const fade = fray && !row ? 0.63 : 1
+        colors.push(
+          (((dye >> 16) & 255) * fade) / 255,
+          (((dye >> 8) & 255) * fade) / 255,
+          ((dye & 255) * fade) / 255,
+          1 + (dye >>> 24),
+        )
         bones.push(joint, 0, 0, 0)
         weights.push(1, 0, 0, 0)
         if (!row) continue
-        const i = start + j, next = start + (j + 1) % sides
-        indices.push(i - sides, i, next, i - sides, next, next - sides)
+        const i = start + j,
+          next = start + ((j + 1) % sides)
+        if (rx) indices.push(i - sides, i, next)
+        if (sections[row - 1][1]) indices.push(i - sides, next, next - sides)
       }
     }
   }
 
-  function oval(joint: number, color: Color3, x: number, y: number, z: number,
-    rx: number, ry: number, rz: number, tilt = 0, sides = 10) {
-    const sections: Section[] = []
-    for (let i = -3; i <= 3; i++) {
-      const angle = i * Math.PI / 6
-      sections.push([y + ry * Math.sin(angle), rx * Math.cos(angle), rz * Math.cos(angle)])
-    }
-    loft(joint, color, sections, x, z, sides, tilt)
+  function oval(
+    joint: number,
+    dye: number,
+    x: number,
+    y: number,
+    z: number,
+    rx: number,
+    ry: number,
+    rz: number,
+    tilt = 0,
+    sides = 8,
+  ) {
+    loft(
+      joint,
+      dye,
+      [
+        [y - ry, 0, 0],
+        [y - 0.64 * ry, rx * 0.74, rz * 0.74],
+        [y, rx, rz],
+        [y + 0.64 * ry, rx * 0.74, rz * 0.74],
+        [y + ry, 0, 0],
+      ],
+      x,
+      z,
+      sides,
+      tilt,
+    )
   }
 
-  const ink = Color3.FromHexString('#101926')
-  const navy = Color3.FromHexString('#1A3048')
-  const oilskin = Color3.FromHexString(driver ? '#315566' : '#983451')
-  const piping = Color3.FromHexString(driver ? '#DE9941' : '#ff6935')
-  const rim = Color3.FromHexString(driver ? '#64A6A9' : '#FF9431')
-  const skin = Color3.FromHexString(driver ? '#599DA5' : '#6e5066')
-  const glow = driver ? new Color3(.16, 2.6, 3) : new Color3(3, .46, .06)
-
-  // Flared raincoat, dark hem, belt, reflective yoke and rolled collar.
-  loft(0, oilskin, [
-    [.7, 0, 0], [.71, .323, .227, -.04], [.78, .315, .22, -.03],
-    [.95, .242, .167], [1.01, .25, .174], [1.25, .318, .207],
-    [1.36, .34, .193], [1.43, .215, .144], [1.45, 0, 0],
-  ], 0, 0, 22)
-  loft(0, navy, [[.704, .328, .234, -.04], [.751, .324, .229, -.034]], 0, 0, 22)
-  loft(0, ink, [[.904, .272, .197, -.006], [.95, .25, .177], [.979, .258, .183]], 0, 0, 22)
-  loft(0, piping, [[1.197, .315, .206], [1.24, .33, .215]], 0, 0, 22)
-  loft(0, navy, [[.98, .021, .011], [1.25, .021, .012, .04], [1.41, .02, .014, .01]], 0, .177, 6)
-  oval(0, piping, 0, .94, .19, .06, .038, .016)
-  oval(0, ink, 0, 1.405, 0, .265, .099, .22)
-  oval(0, driver ? navy : rim, 0, 1.445, -.036, .258, .096, .212)
-  oval(0, ink, 0, 1.187, -.182, .184, .244, .119)
-  oval(0, piping, 0, 1.24, -.291, .119, .028, .009)
-
-  // Waterlogged sailors and lean, fin-backed runners have different silhouettes.
-  oval(1, ink, 0, 1.61, .017, .151, .176, .152, 0, 16)
-  if (driver) {
-    loft(1, navy, [
-      [1.59, .164, .148, -.048], [1.705, .187, .186],
-      [1.796, .164, .171], [1.853, .115, .121], [1.877, 0, 0],
-    ], 0, 0, 20)
-    loft(1, oilskin, [
-      [1.677, .16, .155], [1.68, .253, .259, -.015],
-      [1.7, .258, .258, -.011], [1.733, .184, .19],
-    ], 0, 0, 22)
-    loft(1, piping, [[1.737, .186, .19], [1.767, .18, .185]])
-  } else {
-    oval(1, oilskin, 0, 1.64, -.074, .21, .22, .21)
-    for (let j = -1; j <= 1; j++) {
-      loft(1, piping, [[1.69,.062,.105],[1.8,.05,.093,-.055],[1.99-Math.abs(j)*.08,.003,.004,-.29]], j*.093)
-    }
-    for (let k=0;k<4;k++) {
-      loft(0, rim, [[1+k*.11,.07,.07],[1.15+k*.11,.061,.118,-.09],[1.27+k*.11,0,0,-.27]],0,-.18)
-    }
-  }
-  for (let i=-2; i<=2; i++) {
-    oval(1, rim, .024*i, 1.524, .144-Math.abs(i)*.007, .007, .034-Math.abs(i)*.007, .011, 0, 6)
-  }
+  // Salt-stiffened coat tails, open lapels, belt and a single shoulder strap.
+  const length = captain ? 0.56 : fast ? 0.78 : 0.7
+  const shoulder = diver ? 0.36 : fast ? 0.279 : 0.318
+  loft(
+    0,
+    coat,
+    [
+      [length, 0.306, 0.223, -0.038],
+      [0.84, 0.302, 0.219, -0.027],
+      [0.93, 0.245, 0.178],
+      [0.974, 0.24, 0.167],
+      [1.01, 0.26, 0.179],
+      [1.054, 0.248, 0.17],
+      [1.206, shoulder * 0.95, 0.208],
+      [1.35, shoulder, 0.191],
+      [1.415, 0.214, 0.143],
+      [1.46, 0, 0],
+    ],
+    0,
+    0,
+    24,
+    fast ? -0.12 : 0.055,
+    fast ? 0.19 : 0.14,
+  )
+  loft(
+    0,
+    lining,
+    [
+      [length + 0.01, 0.288, 0.202, -0.04],
+      [0.92, 0.261, 0.181],
+    ],
+    0,
+    0,
+    16,
+    -0.05,
+    0.08,
+  )
+  loft(
+    0,
+    leather,
+    [
+      [0.876, 0.288, 0.212, -0.018],
+      [0.946, 0.259, 0.188],
+      [0.969, 0.267, 0.191],
+    ],
+    0,
+    0,
+    16,
+    -0.091,
+  )
+  loft(
+    0,
+    iron + trim,
+    [
+      [0.895, 0.06, 0.021],
+      [0.898, 0.075, 0.031],
+      [0.954, 0.075, 0.031],
+      [0.96, 0.06, 0.02],
+    ],
+    -0.015,
+    0.188,
+    8,
+    -0.091,
+  )
+  loft(
+    0,
+    ink,
+    [
+      [0.919, 0.01, 0.012],
+      [1.035, 0.023, 0.02],
+      [1.21, 0.025, 0.02, 0.036],
+      [1.34, 0.067, 0.039, 0.018],
+      [1.435, 0.1, 0.049, -0.05],
+    ],
+    0,
+    0.172,
+    7,
+  )
+  const strap = docker ? -1 : 1
+  loft(
+    0,
+    leather,
+    [
+      [0.94, 0.037, 0.023, 0, 0.172 * strap],
+      [1.05, 0.041, 0.018, 0.041, 0.089 * strap],
+      [1.213, 0.05, 0.024, 0.094, -0.074 * strap],
+      [1.39, 0.039, 0.028, 0.008, -0.21 * strap],
+      [1.42, 0.022, 0.023, -0.067, -0.21 * strap],
+    ],
+    0,
+    0.134,
+    7,
+  )
+  loft(
+    0,
+    iron + trim,
+    [
+      [1.136, 0.045, 0.02],
+      [1.173, 0.055, 0.022],
+    ],
+    -0.015 * strap,
+    0.234,
+    6,
+    0.47 * strap,
+  )
   for (const s of [-1, 1]) {
-    oval(1, skin, s*.152, 1.606, -.016, .036, .056, .038)
-    oval(1, glow, s*.061, 1.628, .156, driver ? .045:.06, driver ? .031:.022, .018, s*.36)
-    oval(0, rim, s * .129, 1.29, .184, .021, .111, .018, -s * .28)
+    loft(
+      0,
+      lining,
+      [
+        [1.159, 0.006, 0.007, 0.21, s * 0.043],
+        [1.292, 0.063, 0.029, 0.192, s * 0.12],
+        [1.364, 0.086, 0.037, 0.156, s * 0.146],
+        [1.416, 0.041, 0.042, 0.093, s * 0.133],
+      ],
+      0,
+      0,
+      7,
+    )
+    if (captain)
+      for (let k = 0; k < 3; k++)
+        oval(0, iron + trim, s * 0.106, 1.035 + k * 0.075, 0.178 + 0.014 * k, 0.019, 0.019, 0.013)
+  }
+  loft(
+    0,
+    fast ? trim : lining,
+    [
+      [1.328, 0.224, 0.183],
+      [1.367, 0.251, 0.225],
+      [1.412, 0.228, 0.221],
+      [1.438, 0.254, 0.222, -0.023],
+      [1.51, 0.198, 0.157, -0.07],
+      [1.537, 0.084, 0.085, -0.063],
+    ],
+    0,
+    0,
+    18,
+    fast ? 0.22 : -0.078,
+  )
+  loft(
+    0,
+    ink,
+    [
+      [1.39, 0.146, 0.131],
+      [1.543, 0.111, 0.111, 0.048],
+    ],
+    0,
+    0,
+    10,
+  )
+  if (diver) {
+    for (const s of [-1, 1]) {
+      const x = s * 0.112
+      loft(
+        0,
+        iron + 0x685348,
+        [
+          [0.936, 0, 0],
+          [0.97, 0.086, 0.086],
+          [1.011, 0.092, 0.092],
+          [1.366, 0.102, 0.107],
+          [1.397, 0.084, 0.082],
+          [1.426, 0.037, 0.038],
+        ],
+        x,
+        -0.229,
+        10,
+      )
+      for (const y of [1.048, 1.306])
+        loft(
+          0,
+          ink,
+          [
+            [y, 0.107, 0.116],
+            [y + 0.033, 0.106, 0.114],
+          ],
+          x,
+          -0.229,
+          10,
+        )
+    }
+  } else if (job === 'fisher') {
+    loft(
+      0,
+      leather,
+      [
+        [0.985, 0.17, 0.061],
+        [1.025, 0.196, 0.1],
+        [1.267, 0.2, 0.107],
+        [1.322, 0.158, 0.066],
+      ],
+      0,
+      -0.224,
+      10,
+    )
+    loft(
+      0,
+      lining,
+      [
+        [1.143, 0.184, 0.073],
+        [1.26, 0.205, 0.086],
+        [1.324, 0.16, 0.061],
+      ],
+      0,
+      -0.256,
+      10,
+      0.065,
+      0.028,
+    )
+    for (const s of [-1, 1])
+      loft(
+        0,
+        trim,
+        [
+          [1.071, 0.021, 0.011],
+          [1.194, 0.021, 0.014],
+        ],
+        s * 0.097,
+        -0.31,
+        6,
+      )
+  } else {
+    loft(
+      0,
+      lining,
+      [
+        [0.94, 0.17, 0.041],
+        [1.078, 0.163, 0.052, -0.014],
+        [1.312, 0.226, 0.069, -0.01],
+        [1.432, 0.197, 0.074, 0.022],
+      ],
+      0,
+      -0.183,
+      10,
+      0.065,
+      0.204,
+    )
+  }
 
+  // Sunken cheekbones, a broken lip and an angular pair of deep eye sockets.
+  loft(
+    1,
+    face,
+    [
+      [1.455, 0.041, 0.045, 0.083],
+      [1.477, 0.084, 0.087, 0.067],
+      [1.526, 0.116, 0.111, 0.053],
+      [1.584, 0.141, 0.129, 0.036],
+      [1.62, 0.147, 0.122, 0.025],
+      [1.682, 0.142, 0.144, 0.019],
+      [1.752, 0.135, 0.12],
+      [1.815, 0, 0],
+    ],
+    0,
+    0,
+    14,
+  )
+  oval(1, ink, 0, 1.516, 0.156, 0.085, 0.029, 0.015, -0.047)
+  for (let i = -2; i <= 2; i++) {
+    if (i === 1 && !fast) continue
+    loft(
+      1,
+      flesh + salt,
+      [
+        [1.506 + 0.004 * i, 0.004, 0.004],
+        [1.535, 0.011, 0.007],
+      ],
+      0.021 * i,
+      0.174 - 0.003 * Math.abs(i),
+      5,
+    )
+  }
+  loft(
+    1,
+    flesh + 0x776a5d,
+    [
+      [1.552, 0.016, 0.018],
+      [1.567, 0.032, 0.03],
+      [1.637, 0.01, 0.011, -0.038],
+    ],
+    0,
+    0.173,
+    6,
+  )
+  for (const s of [-1, 1]) {
+    oval(1, face, s * 0.14, 1.595, 0.012, 0.026, 0.049, 0.026)
+    oval(1, 0x42343a, s * 0.093, 1.57, 0.14, 0.037, 0.008, 0.01, s * 0.68)
+    oval(1, ink, s * 0.066, 1.629, 0.139, 0.068, 0.046, 0.032, 0.28 * s, 10)
+    oval(1, iris, s * 0.067, 1.631, 0.17, fast ? 0.049 : 0.041, fast ? 0.015 : 0.021, 0.009, 0.29 * s)
+    oval(1, ember + 0xffefd0, s * 0.062, 1.631, 0.179, 0.01, 0.018, 0.004, 0.11 * s, 6)
+    oval(1, 0x42353a, s * 0.07, 1.671, 0.151, 0.078, 0.016, 0.024, 0.43 * s)
+    for (let i = 0; i < 3; i++) {
+      const z = 0.113 - i * 0.064
+      loft(
+        1,
+        ink,
+        [
+          [1.535 + i * 0.037 + 0.042 * s, 0.002, 0.001, 0.052, s * 0.018],
+          [1.671, 0.034, 0.028, 0.018],
+          [1.745, 0.048, 0.041, 0, -0.026 * s],
+          [1.819, 0.004, 0.004, -0.074, -0.07 * s],
+        ],
+        s * 0.131,
+        z,
+        6,
+      )
+    }
+  }
+  loft(
+    1,
+    ink,
+    [
+      [1.541, 0.143, 0.092],
+      [1.718, 0.166, 0.14],
+      [1.767, 0.15, 0.152, 0.036],
+      [1.836, 0, 0, 0.061],
+    ],
+    0,
+    -0.08,
+    14,
+    0.08,
+    0.113,
+  )
+
+  if (job === 'fisher') {
+    // Slanted storm brim.
+    loft(
+      1,
+      coat,
+      [
+        [1.683, 0.287, 0.283],
+        [1.704, 0.28, 0.272],
+        [1.752, 0.176, 0.187],
+        [1.812, 0.155, 0.166],
+        [1.849, 0.076, 0.085],
+        [1.854, 0, 0],
+      ],
+      0,
+      0,
+      18,
+      -0.086,
+    )
+    loft(
+      1,
+      leather,
+      [
+        [1.746, 0.198, 0.202],
+        [1.778, 0.172, 0.177],
+      ],
+      0,
+      0,
+      18,
+      -0.086,
+    )
+    loft(
+      1,
+      ink,
+      [
+        [1.679, 0.139, 0.155],
+        [1.686, 0.288, 0.286],
+      ],
+      0,
+      0,
+      18,
+      -0.086,
+    )
+  } else if (docker) {
+    // A rough folded cowl and broken shoulder pad.
+    loft(
+      1,
+      coat,
+      [
+        [1.438, 0.203, 0.166],
+        [1.704, 0.193, 0.165],
+        [1.838, 0.14, 0.116],
+        [1.924, 0.025, 0.018, -0.044, -0.066],
+      ],
+      0,
+      -0.086,
+      16,
+    )
+    for (const s of [-1, 1]) {
+      loft(
+        1,
+        coat,
+        [
+          [1.432, 0.056, 0.129, -0.014, s * 0.145],
+          [1.614, 0.04, 0.143, 0, s * 0.175],
+          [1.741, 0.054, 0.179, 0.019, s * 0.127],
+          [1.826, 0.091, 0.143, -0.003, s * 0.076],
+          [1.905, 0, 0, -0.111, -0.037],
+        ],
+        0,
+        0,
+        10,
+      )
+    }
+    loft(
+      1,
+      coat,
+      [
+        [1.7, 0.024, 0.021],
+        [1.746, 0.177, 0.054],
+        [1.81, 0.131, 0.075, -0.051],
+        [1.881, 0.038, 0.045, -0.153, -0.038],
+      ],
+      0,
+      0.178,
+      10,
+      0.06,
+    )
+  } else if (captain) {
+    loft(
+      1,
+      charcoal,
+      [
+        [1.703, 0.157, 0.171],
+        [1.766, 0.164, 0.174],
+        [1.834, 0.215, 0.219, 0.03],
+        [1.861, 0.21, 0.198, 0.032],
+        [1.889, 0, 0, 0.031],
+      ],
+      0,
+      0,
+      16,
+      0.146,
+    )
+    loft(
+      1,
+      iron + trim,
+      [
+        [1.747, 0.174, 0.183],
+        [1.769, 0.171, 0.179],
+      ],
+      0,
+      0,
+      16,
+      0.146,
+    )
+    loft(
+      1,
+      ink,
+      [
+        [1.693, 0.128, 0.09],
+        [1.704, 0.175, 0.137],
+        [1.742, 0.155, 0.117, -0.026],
+      ],
+      0,
+      0.131,
+      14,
+      0.146,
+    )
+    oval(1, iron + trim, 0, 1.805, 0.221, 0.038, 0.046, 0.008)
+    oval(1, ink, 0.055, 1.627, 0.173, 0.059, 0.046, 0.017, 0.24)
+    oval(1, leather, 0.085, 1.671, 0.165, 0.093, 0.011, 0.012, 0.56)
+  } else if (diver) {
+    // Copper diving bell and inset port, with the crew's eyes visible inside.
+    const brass = iron + trim
+    loft(
+      1,
+      iron + 0x695047,
+      [
+        [1.448, 0.187, 0.178],
+        [1.719, 0.21, 0.178],
+        [1.837, 0.154, 0.134],
+        [1.877, 0.086, 0.078],
+        [1.894, 0, 0],
+      ],
+      0,
+      -0.075,
+      14,
+    )
+    loft(
+      1,
+      brass,
+      [
+        [1.421, 0.264, 0.217],
+        [1.464, 0.251, 0.216],
+        [1.503, 0.177, 0.153],
+      ],
+      0,
+      0,
+      16,
+    )
+    for (const s of [-1, 1]) {
+      oval(1, brass, s * 0.207, 1.652, -0.01, 0.048, 0.084, 0.093)
+      oval(1, leather, s * 0.149, 1.651, 0.099, 0.063, 0.156, 0.078)
+    }
+    // Rotate a hollow rolled rim from the horizontal plane into the face.
+    const first = positions.length
+    loft(
+      1,
+      brass,
+      [
+        [0.055, 0.192, 0.204],
+        [0.145, 0.211, 0.218],
+        [0.171, 0.194, 0.204],
+        [0.18, 0.149, 0.153],
+        [0.166, 0.136, 0.138],
+        [0.055, 0.126, 0.135],
+      ],
+      0,
+      0,
+      24,
+    )
+    for (let j = first; j < positions.length; j += 3) {
+      const depth = positions[j + 1]
+      positions[j + 1] = 1.64 - positions[j + 2]
+      positions[j + 2] = depth
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4
+      oval(
+        1,
+        iron + 0x59423c,
+        0.17 * Math.cos(a),
+        1.64 + 0.177 * Math.sin(a),
+        0.177,
+        0.019,
+        0.019,
+        0.012,
+        0,
+        6,
+      )
+    }
+  } else {
+    const crest = job === 'coral'
+    if (!crest)
+      loft(
+        1,
+        lining,
+        [
+          [1.445, 0.164, 0.179],
+          [1.535, 0.156, 0.211],
+          [1.59, 0.138, 0.18, 0.03],
+        ],
+        0,
+        0,
+        14,
+        0.14,
+        0.067,
+      )
+    for (let k = -2; k <= 2; k++) {
+      if (!crest && k < 0) continue
+      loft(
+        1,
+        k % 2 ? lining : trim,
+        [
+          [1.695, 0.047, 0.085],
+          [1.81, 0.059, 0.091, -0.04],
+          [1.922 - Math.abs(k) * 0.047, 0.031, 0.061, -0.133, 0.033 * k],
+          [
+            1.965 - Math.abs(k) * (crest ? 0.037 : 0.085),
+            0.001,
+            0.002,
+            -0.33,
+            crest ? 0.038 * k : 0.152 + 0.041 * k,
+          ],
+        ],
+        k * 0.064,
+        0,
+        7,
+      )
+    }
+    for (let k = 0; k < 4; k++) {
+      const s = crest ? 0 : k % 2 ? -1 : 1
+      loft(
+        0,
+        k % 2 ? lining : trim,
+        [
+          [1 + k * 0.11, 0.07, 0.07],
+          [1.15 + k * 0.11, 0.061, 0.118, -0.09, 0.086 * s],
+          [1.27 + k * 0.11, 0, 0, -0.32, 0.24 * s],
+        ],
+        0,
+        -0.18,
+        7,
+      )
+    }
+    for (const s of [-1, 1])
+      loft(
+        0,
+        trim,
+        [
+          [1.248, 0.021, 0.012, 0.011, s * 0.192],
+          [1.397, 0.049, 0.052, -0.113, s * 0.235],
+          [1.498, 0.031, 0.051, -0.288, s * 0.294],
+          [1.55, 0, 0, -0.549, s * 0.417],
+        ],
+        0,
+        0,
+        6,
+      )
+  }
+
+  for (const s of [-1, 1]) {
     const arm = s < 0 ? 2 : 4
     const elbow = arm + 1
-    const x = .301 * s
-    loft(arm, oilskin, [
-      [.988, .044, .049], [1.012, .102, .103], [1.114, .093, .102],
-      [1.278, .129, .143], [1.358, .12, .128], [1.421, .071, .09], [1.439, 0, 0],
-    ], x)
-    loft(arm, piping, [[1.187, .116, .126], [1.24, .129, .141]], x)
-    loft(elbow, navy, [
-      [.736, .077, .081], [.81, .087, .088], [.877, .094, .101],
-      [.925, .09, .088], [1.01, .105, .11], [1.099, 0, 0],
-    ], x)
-    loft(elbow, driver ? rim : glow, [[.761, .086, .09], [.794, .091, .093]], x)
-    const glove = skin
-    oval(elbow, glove, x, .685, .01, .065, .093, .073)
-    oval(elbow, glove, x - .035 * s, .677, .07, .031, .067, .038)
-    for (let j = -1; j <= 1; j++) {
-      oval(elbow, glove, x, .61, .046 * j, .036, j ? .069 : .086, .025, 0, 6)
+    const x = 0.301 * s
+    const bare = fast || s === (docker ? 1 : -1)
+    loft(
+      arm,
+      coat,
+      [
+        [bare ? 1.146 : 1.034, 0.095, 0.105],
+        [1.2, 0.116, 0.107],
+        [1.244, 0.098, 0.108],
+        [1.28, 0.119, 0.133],
+        [1.341, 0.124, 0.125],
+        [1.391, 0.1, 0.099],
+        [1.43, 0, 0],
+      ],
+      x,
+      0,
+      12,
+      -0.12 * s,
+      bare ? 0.126 : 0.075,
+    )
+    if (!bare || captain)
+      loft(
+        arm,
+        trim,
+        [
+          [1.19, 0.119, 0.114],
+          [1.227, 0.123, 0.119],
+        ],
+        x,
+        0,
+        12,
+        0.14 * s,
+      )
+    if (s === 1 && (docker || diver || captain)) {
+      loft(
+        arm,
+        diver ? iron + trim : lining,
+        [
+          [1.281, 0.137, 0.144],
+          [1.376, 0.132, 0.153],
+          [1.432, 0.091, 0.13],
+          [1.451, 0, 0],
+        ],
+        x,
+        0,
+        12,
+        -s * 0.27,
+        0.063,
+      )
+      for (let k = 0; k < 3; k++)
+        oval(arm, iron + trim, x + 0.057 * k, 1.321 - k * 0.018, 0.14 - 0.032 * k, 0.017, 0.017, 0.012)
     }
-
-    const hip = arm + 4
-    const knee = hip + 1
-    const legX = .135 * s
-    loft(hip, navy, [
-      [.393, 0, 0], [.443, .101, .112], [.565, .107, .117],
-      [.74, .116, .14], [.87, .095, .112], [.91, 0, 0],
-    ], legX)
-    loft(knee, ink, [
-      [.083, .081, .107], [.24, .089, .096], [.39, .103, .114],
-      [.47, .101, .112], [.531, 0, 0],
-    ], legX)
-    loft(knee, rim, [[.301, .104, .113], [.339, .107, .118]], legX)
-    loft(knee, navy, [
-      [.012, 0, 0], [.012, .114, .184, .055], [.062, .117, .19, .061],
-      [.116, .107, .175, .058], [.165, .089, .119], [.202, 0, 0],
-    ], legX)
+    if (bare)
+      loft(
+        arm,
+        face,
+        [
+          [0.982, 0.076, 0.064],
+          [1.144, 0.079, 0.087],
+          [1.192, 0.048, 0.045],
+        ],
+        x,
+        0,
+        10,
+      )
+    loft(
+      elbow,
+      bare ? face : lining,
+      [
+        [0.724, 0.051, 0.056],
+        [0.86, 0.079, 0.078],
+        [0.925, 0.083, 0.086],
+        [1.003, 0.095, 0.092],
+        [1.069, 0, 0],
+      ],
+      x,
+      0,
+      10,
+    )
+    loft(
+      elbow,
+      leather,
+      [
+        [0.728, 0.065, 0.065],
+        [0.805, 0.082, 0.084],
+      ],
+      x,
+      0,
+      10,
+      0.21 * s,
+      0.023,
+    )
+    for (let k = 0; k < 2; k++)
+      loft(
+        elbow,
+        fast ? trim : bare ? 0x937e69 : iron + trim,
+        [
+          [0.798 + k * 0.041, 0.08, 0.08],
+          [0.833 + k * 0.041, 0.087, 0.09],
+        ],
+        x,
+        0,
+        10,
+        s * (k ? -0.21 : 0.38),
+      )
+    oval(elbow, face, x, 0.689, 0.022, 0.054, 0.096, 0.081)
+    oval(elbow, face, x - 0.042 * s, 0.667, 0.089, 0.027, 0.077, 0.034)
+    for (let k = 0; k < 4; k++) {
+      loft(
+        elbow,
+        face,
+        [
+          [0.536 + Math.abs(k - 1) * 0.018, 0.006, 0.003, 0, -0.038 * s],
+          [0.601, 0.017, 0.018, 0, -0.011 * s],
+          [0.661, 0.021, 0.022],
+        ],
+        x,
+        0.081 - k * 0.037,
+        6,
+      )
+    }
+    const hip = arm + 4,
+      knee = hip + 1,
+      legX = 0.135 * s
+    loft(
+      hip,
+      charcoal,
+      [
+        [0.411, 0.071, 0.071],
+        [0.474, 0.096, 0.109],
+        [0.532, 0.096, 0.105],
+        [0.556, 0.108, 0.122],
+        [0.61, 0.093, 0.11],
+        [0.747, 0.108, 0.14],
+        [0.855, 0.086, 0.102],
+        [0.901, 0, 0],
+      ],
+      legX,
+      0,
+      10,
+    )
+    loft(
+      knee,
+      ink,
+      [
+        [0.087, 0.077, 0.077],
+        [0.274, 0.082, 0.088],
+        [0.399, 0.103, 0.101],
+        [0.462, 0.09, 0.11],
+        [0.53, 0, 0],
+      ],
+      legX,
+      0,
+      10,
+    )
+    loft(
+      knee,
+      leather,
+      [
+        [0.296, 0.096, 0.097],
+        [0.387, 0.11, 0.11],
+      ],
+      legX,
+      0,
+      10,
+      -0.18 * s,
+      0.039,
+    )
+    if (s === -1)
+      loft(
+        knee,
+        iron + trim,
+        [
+          [0.322, 0.11, 0.109],
+          [0.35, 0.108, 0.111],
+        ],
+        legX,
+        0,
+        10,
+        0.13,
+      )
+    loft(
+      knee,
+      leather,
+      [
+        [0.015, 0, 0],
+        [0.015, 0.109, 0.169, 0.069],
+        [0.05, 0.11, 0.18, 0.063],
+        [0.097, 0.099, 0.16, 0.059],
+        [0.144, 0.089, 0.117],
+        [0.19, 0.093, 0.104],
+        [0.212, 0, 0],
+      ],
+      legX,
+      0,
+      12,
+    )
   }
   const data = new VertexData()
   const normals: number[] = []
@@ -166,27 +950,112 @@ function tailor(driver: boolean) {
   return data
 }
 
-function costume(scene: Scene, type: Role) {
-  const mesh = new Mesh(type + '-template', scene)
-  tailor(type === 'driver').applyToMesh(mesh)
-  mesh.setEnabled(false)
-  const base = new StandardMaterial(type, scene)
-  base.specularColor.set(.08, .1, .13)
-  base.emissiveColor.set(.31, .31, .35)
-  const flash = base.clone(type + '-flash')
-  flash.disableLighting = true
-  flash.emissiveColor.set(1, .61, .42)
-  flash.useEmissiveAsIllumination = true
-  const suction = base.clone(type + '-suction')
-  suction.emissiveColor.set(.03, .36, .46)
-  suction.useEmissiveAsIllumination = true
+// world.ts feeds this scene material core0/core1 and impulse as
+// (world X, world Z, radius, intensity), plus the impulse's RGB colour.
+function crewPaint(scene: Scene) {
+  const material = new ShaderMaterial(
+    'Treibgut',
+    scene,
+    {
+      vertexSource: `
+      precision highp float;
+      attribute vec3 position, normal;
+      attribute vec4 color;
+      uniform mat4 world, viewProjection;
+      uniform vec4 core0, core1, impulse;
+      uniform vec3 impulseTint;
+      varying vec3 vNormal, vPosition, vLocal, vGlow;
+      varying vec4 vColor;
+      #include<bonesDeclaration>
+      float fade(vec2 p,vec4 lamp) {
+        return lamp.w*(1.-smoothstep(.0,max(.01,lamp.z),length(p-lamp.xy)));
+      }
+      void main(){
+        mat4 finalWorld=world;
+        #include<bonesVertex>
+        vec4 p=finalWorld*vec4(position,1.);
+        gl_Position=viewProjection*p;
+        vNormal=mat3(finalWorld)*normal;
+        vPosition=p.xyz;
+        vLocal=position;
+        vColor=color;
+        vGlow=.45*impulseTint*fade(p.xz,impulse)
+          +vec3(.04,.37,.45)*(fade(p.xz,core0)+fade(p.xz,core1));
+      }
+    `,
+      fragmentSource: `
+      precision highp float;
+      varying vec3 vNormal, vPosition, vLocal, vGlow;
+      varying vec4 vColor;
+      uniform vec3 cameraPosition, reaction;
+      // Stains follow the cloth in bind space, independent of animation phase.
+      float stain(vec3 p){
+        vec3 q=fract(floor(p)*vec3(.109,.103,.097));
+        q+=dot(q,q.zxy+33.33);
+        return fract((q.x+q.z)*q.y);
+      }
+      void main(){
+        vec3 n=normalize(vNormal), v=normalize(cameraPosition-vPosition);
+        vec3 light=normalize(vec3(-.84,.59,.31));
+        float sun=dot(n,light);
+        float edge=1.-abs(dot(n,v));
+        float rim=smoothstep(.55,.79,edge);
+        vec3 key=${isViolet ? 'vec3(.98,.92,1.14)' : 'vec3(1.14,1.00,.84)'};
+        vec3 shadow=${isViolet ? 'vec3(.59,.56,.71)' : 'vec3(.59,.57,.60)'};
+        vec3 tone=mix(shadow,key,smoothstep(-.17,-.045,sun));
+        tone+=key*.125*smoothstep(.50,.59,sun);
+        vec3 dye=vColor.rgb;
+        // Taper subpixel fibres at gameplay distances to avoid crawling.
+        vec3 cloth=vLocal+vLocal.yzx*vec3(.21,-.37,.13);
+        float blotch=stain(cloth*vec3(31.,14.,31.));
+        float grain=stain(cloth*vec3(113.,89.,113.));
+        float weave=1.-smoothstep(.004,.023,length(fwidth(vLocal)));
+        dye*=.98+.14*(grain-.5)*weave+.07*blotch-.18*step(.91,blotch);
+        vec3 c=dye*tone;
+        if(vColor.a>2.5)c*=.91+.10*step(.23,blotch);
+        if(vColor.a>1.5 && vColor.a<2.5) {
+          float glint=dot(n,normalize(v+light));
+          c+=key*(.26*smoothstep(.87,.90,glint)+.135*rim);
+        }
+        c+=key*rim*.22*max(0.,dot(n,light)+.37);
+        c*=1.-.7*smoothstep(.82,.98,edge);
+        c+=vGlow*(.2+.65*max(0.,n.y)+.65*rim);
+        c+=vec3(.03,.13,.20)*reaction.y*rim;
+        c+=reaction.x*vec3(1.,.51,.25)*(.23+.6*rim+.27*max(.0,sun));
+        if(vColor.a>3.5)c=vColor.rgb;
+        gl_FragColor=vec4(c,reaction.z);
+      }
+    `,
+    },
+    {
+      attributes: ['position', 'normal', 'color'],
+      uniforms: [
+        'world',
+        'viewProjection',
+        'cameraPosition',
+        'reaction',
+        'core0',
+        'core1',
+        'impulse',
+        'impulseTint',
+      ],
+    },
+  )
+  lightReceivers.add(material)
+  return material
+}
 
-  const shadow = new Mesh(type + '-shadow', scene)
+function wardrobe(scene: Scene) {
+  const paint = crewPaint(scene)
+  const patterns = new Map<Outfit, Mesh>()
+  const shadow = new Mesh('crew-shadow', scene)
   const data = new VertexData()
-  const positions = [0, .012, 0], indices: number[] = [], colors = [0, 0, 0, .72]
+  const positions = [0, 0.012, 0],
+    indices: number[] = [],
+    colors = [0, 0, 0, 0.72]
   for (let i = 0; i < 16; i++) {
-    positions.push(.48 * Math.cos(i * Math.PI / 8), .012, .34 * Math.sin(i * Math.PI / 8))
-    indices.push(0, 1 + i, 1 + (i + 1) % 16)
+    positions.push(0.48 * Math.cos((i * Math.PI) / 8), 0.012, 0.34 * Math.sin((i * Math.PI) / 8))
+    indices.push(0, 1 + i, 1 + ((i + 1) % 16))
     colors.push(0, 0, 0, 0)
   }
   const normals: number[] = []
@@ -198,73 +1067,106 @@ function costume(scene: Scene, type: Role) {
   data.applyToMesh(shadow)
   shadow.setEnabled(false)
   shadow.hasVertexAlpha = true
-  const shade = new StandardMaterial(type + '-shade', scene)
+  const shade = new StandardMaterial('crew-shade', scene)
   shade.disableLighting = true
   shadow.material = shade
-  return { mesh, shadow, base, flash, suction }
+  return { paint, patterns, shadow }
 }
 
-// Clones share vertex buffers and materials. Only the poses are per actor.
-const wardrobes = new WeakMap<Scene, Partial<Record<Role, ReturnType<typeof costume>>>>()
-
-export function createActor(scene: Scene, type: Role) {
-  const wardrobe = wardrobes.get(scene) ?? {}
-  wardrobes.set(scene, wardrobe)
-  const asset = wardrobe[type] ??= costume(scene, type)
+// Templates share vertex data. Only the pose and short hit response belong
+// to the instance. Use the same outfit on each client, including late arrivals.
+const wardrobes = new WeakMap<Scene, ReturnType<typeof wardrobe>>()
+export function createActor(scene: Scene, type: Role, id = 1) {
+  let asset = wardrobes.get(scene)
+  if (!asset) {
+    asset = wardrobe(scene)
+    wardrobes.set(scene, asset)
+  }
+  const styles = type === 'driver' ? dock : shoal
+  const style = styles[Math.max(0, id - 1) % styles.length]
+  let template = asset.patterns.get(style)
+  if (!template) {
+    template = new Mesh(style.job + '-template', scene)
+    tailor(style).applyToMesh(template)
+    template.setEnabled(false)
+    asset.patterns.set(style, template)
+  }
   const root = new TransformNode(type, scene)
-  const mesh = asset.mesh.clone(type, root)
+  const mesh = template.clone(type, root)
   const shadow = asset.shadow.clone('contact', root)
   mesh.setEnabled(true)
   shadow.setEnabled(true)
-  mesh.material = asset.base
+  mesh.material = asset.paint
   mesh.isPickable = shadow.isPickable = false
   const skeleton = rig(scene)
   mesh.skeleton = skeleton
   const driver = type === 'driver'
 
-  if (!driver) mesh.scaling.set(.83,.94,.88)
-  let step = Math.random() * 2 * Math.PI
-  let stride = 0, hover = 0, reach = 0, flash = 0
+  if (!driver) mesh.scaling.set(0.83, 0.94, 0.88)
+  // Golden-angle spacing avoids synchronous footfalls in a pack.
+  let step = (id * 2.39996) % (2 * Math.PI)
+  let stride = 0,
+    hover = 0,
+    reach = 0,
+    flash = 0
+  mesh.onBeforeDrawObservable.add(() => {
+    mesh.subMeshes[0].effect?.setFloat3('reaction', flash / 0.09, hover, mesh.visibility)
+  })
   const phase = step
   return {
     root,
-    opacity(value:number) { mesh.visibility=value },
-    update(timeSeconds: number, dtSeconds: number, moving: boolean, attacking: boolean,
-      pulled: boolean, hit: boolean, height: number, stagger: boolean, leap: boolean, dying = 0) {
+    opacity(value: number) {
+      mesh.visibility = value
+    },
+    update(
+      timeSeconds: number,
+      dtSeconds: number,
+      moving: boolean,
+      attacking: boolean,
+      pulled: boolean,
+      hit: boolean,
+      height: number,
+      stagger: boolean,
+      leap: boolean,
+      dying = 0,
+    ) {
       const blend = 1 - Math.exp(-13 * dtSeconds)
       stride += ((moving ? 1 : 0) - stride) * blend
       hover += ((pulled ? 1 : 0) - hover) * blend
       reach += ((attacking ? 1 : 0) - reach) * blend
-      flash = hit ? .09 : Math.max(0, flash - dtSeconds)
-      mesh.material = flash > 0 ? asset.flash : pulled ? asset.suction : asset.base
+      flash = hit ? 0.09 : Math.max(0, flash - dtSeconds)
       step += dtSeconds * (driver ? 6.7 : 10.6) * stride
       const breath = Math.sin(timeSeconds * 3.2 + phase)
       const wave = Math.sin(step) * stride
-      const sway = driver ? .106 * wave + .042 * breath : .036 * wave
-      const lean = (driver ? .16 : .40) + .31 * reach + .065 * stride - .38 * hover - (stagger ? .32 : 0)
-      const liftBack = stagger ? Math.min(1,height*2+.24) : 0
-      mesh.position.y = height + .014*breath + .043*Math.abs(wave) + hover*.055*breath
-      shadow.scaling.setAll(Math.max(.05, 1-height*.36-dying))
-      mesh.scaling.y = (driver?1:.94) * (1-dying**3)
-      mesh.rotation.x = liftBack*.6 + dying*1.1 + (leap ? .38:0)
-      mesh.position.y += .55*(liftBack+dying)
-      mesh.rotation.z = dying*(driver ? .72:-1.2) + hover*.28*breath
-      if (!driver) mesh.position.y -= .035*stride
-      mesh.position.x = sway * .43
+      const sway = driver ? 0.106 * wave + 0.042 * breath : 0.036 * wave
+      const lean = (driver ? 0.16 : 0.4) + 0.31 * reach + 0.065 * stride - 0.38 * hover - (stagger ? 0.32 : 0)
+      const liftBack = stagger ? Math.min(1, height * 2 + 0.24) : 0
+      mesh.position.y = height + 0.014 * breath + 0.043 * Math.abs(wave) + hover * 0.055 * breath
+      shadow.scaling.setAll(Math.max(0.05, 1 - height * 0.36 - dying))
+      mesh.scaling.y = (driver ? 1 : 0.94) * (1 - dying ** 3)
+      mesh.rotation.x = liftBack * 0.6 + dying * 1.1 + (leap ? 0.38 : 0)
+      mesh.position.y += 0.55 * (liftBack + dying)
+      mesh.rotation.z = dying * (driver ? 0.72 : -1.2) + hover * 0.28 * breath
+      if (!driver) mesh.position.y -= 0.035 * stride
+      mesh.position.x = sway * 0.43
       const b = skeleton.bones
-      b[0].setYawPitchRoll(wave * .13, lean - flash * 1.7, sway + hover * .15 * breath)
-      b[1].setYawPitchRoll(-wave * .12, -lean * .84 + .045 * breath, driver ? .13 : 0)
+      b[0].setYawPitchRoll(wave * 0.13, lean - flash * 1.7, sway + hover * 0.15 * breath)
+      b[1].setYawPitchRoll(-wave * 0.12, -lean * 0.84 + 0.045 * breath, driver ? 0.13 : 0)
       for (let i = 0; i < 2; i++) {
         const s = i ? 1 : -1
         const walk = s * wave
         const arm = 2 + i * 2
         const hip = arm + 4
-        const swing = -.63 + s*.18 + walk*(driver ? .37:.89) - 1.22*reach + liftBack*.72
-        b[arm].setYawPitchRoll(-s * .14, swing - hover * .4, s * (.095 + .79 * hover + .92 * liftBack))
-        b[arm + 1].setYawPitchRoll(0, driver ? -.29 + .19 * reach : -.54 - .47 * stride - .25 * reach, -s * .12)
-        b[hip].setYawPitchRoll(0, -.57 * walk - .26 * hover - liftBack*.5, s * .045)
+        const swing = -0.63 + s * 0.18 + walk * (driver ? 0.37 : 0.89) - 1.22 * reach + liftBack * 0.72
+        b[arm].setYawPitchRoll(-s * 0.14, swing - hover * 0.4, s * (0.095 + 0.79 * hover + 0.92 * liftBack))
+        b[arm + 1].setYawPitchRoll(
+          0,
+          driver ? -0.29 + 0.19 * reach : -0.54 - 0.47 * stride - 0.25 * reach,
+          -s * 0.12,
+        )
+        b[hip].setYawPitchRoll(0, -0.57 * walk - 0.26 * hover - liftBack * 0.5, s * 0.045)
         const lift = Math.max(0, s * Math.cos(step)) * stride
-        b[hip + 1].setYawPitchRoll(0, .08 + .66 * lift + hover * .62, 0)
+        b[hip + 1].setYawPitchRoll(0, 0.08 + 0.66 * lift + hover * 0.62, 0)
       }
     },
     dispose() {

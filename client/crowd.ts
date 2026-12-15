@@ -28,7 +28,7 @@ export function crowd(scene: Scene) {
         const pose = blend(enemy, after, alpha)
         let actor = bodies.get(enemy.id)
         if (!actor) {
-          actor = { ...createActor(scene, enemy.kind), age: 0, height: 0 }
+          actor = { ...createActor(scene, enemy.kind, enemy.id), age: 0, height: 0 }
           bodies.set(enemy.id, actor)
         }
         actor.root.position.set(pose.x, pose.y, pose.z)

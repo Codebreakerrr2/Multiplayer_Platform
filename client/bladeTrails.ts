@@ -8,7 +8,7 @@ const hues = {
   slash1: [0x41ffff, 0x1272ff],
   slash2: [0xafffff, 0x4c46ff],
   slash3: [0xffe989, 0xff5414],
-  cut: [0xff4abf, 0x9400ff],
+  cut: [0xe8ffff, 0x7857ff],
 }
 
 /** Mirror the actor's three authored paths. Time zero is the impact tick.

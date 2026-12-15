@@ -27,7 +27,7 @@ Diese Integration verbindet den düsteren Art-Rework mit den neuen Bewegungs- un
 
 Die importierten CC0-Clips, das Fußkontakt-System und die Katana-Bewegungen stammen aus `feature/flutbruch-motion`. Die Lichtvarianten, Materialien, Schatten und sechs unterschiedlichen Zombie-Outfits stammen aus `feature/flutbruch-art`.
 
-**Hinweis:** Diese Integration benötigt noch einen vollständigen Build- und Gameplay-Test. Die bisherigen Testberichte beziehen sich jeweils auf die getrennten Branches.
+Der [Integrationsbericht](docs/integration.md) dokumentiert die Fehlerkorrekturen, den getesteten Produktionsbuild und beide Lichtstimmungen im [aktuellen Gameplayvideo](docs/integration/gameplay.mp4). Die früheren Berichte zeigen die getrennten Feature-Branches.
 
 ## Lokal starten
 
@@ -49,7 +49,8 @@ Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustas
 | Eingabe | Aktion | Energie | Wieder bereit nach |
 | --- | --- | ---: | ---: |
 | Maus und WASD | Umsehen und relativ zur Kamera laufen | – | – |
-| Shift halten | Sprinten bis 9,5 m/s | – | – |
+| V + WASD | Gehen mit 1,73 m/s | – | – |
+| Shift + WASD | Sprint bis 9,5 m/s, Übergang in den Ninja-Sprint | – | – |
 | Leertaste | Springen, in der Luft mit WASD nachsteuern | – | bei Bodenkontakt |
 | Strg links oder C | Dash in Bewegungsrichtung, im Stand nach vorn | 0 | 1,2 s |
 | Linksklick | Katana, bis zu drei schnelle Klicks pro Kombo | 0 | je nach Schlag |

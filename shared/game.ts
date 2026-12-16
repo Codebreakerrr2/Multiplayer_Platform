@@ -92,6 +92,7 @@ export interface Player extends Motion {
   combo: 0 | 1 | 2 | 3
 }
 export interface Enemy extends Position {
+  storm?: boolean
   id: number
   kind: import('./crew').CrewRole
   travel?: number

@@ -60,7 +60,7 @@ export function hazards(scene: Scene) {
     },
     update(s: Snapshot, tick: number) {
       dots = lines = 0
-      const judge = s.enemies.find((e) => e.kind === 'hammerBoss')
+      const judge = s.enemies.find((e) => e.kind === 'hammerBoss' && !e.storm)
       panel.hidden = !judge
       if (judge) {
         const e = judge

@@ -139,3 +139,9 @@ mit `npm ci --prefix tools/roadside` und anschließend
 Das Spiel lädt zur Laufzeit keine Modelle von Drittanbietern.
 Für die Kaufbestätigung werden die bereits dokumentierten Aufnahmen
 `magazine.mp3` und `weaponBuy.mp3` zusammen abgespielt.
+
+## Ashen Valley · Gewitter
+
+[kindland – rain and thunders](https://opengameart.org/content/rain-and-thunders), 25. März 2014.
+Die Quellseite kennzeichnet Dark_Rainy_Night(ambience).ogg als [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Lokale Ausschnitte als MP3, Regen ab Sekunde 5 für 19 Sekunden (mono), Donner ab 89,84 Sekunden für 6 Sekunden mit Ausblende.

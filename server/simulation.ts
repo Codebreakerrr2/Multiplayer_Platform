@@ -914,8 +914,8 @@ export class Simulation {
   private endVerdict(e: Enemy, b: Brain, miss: boolean) {
     e.attacking = false
     e.attackStart = e.attackTicks = e.charge = undefined
-    b.recovery = miss ? builds.hammerBoss.missRecovery : builds.hammerBoss.recovery
-    e.exposedUntil = miss ? this.state.tick + b.recovery : undefined
+    b.recovery = e.storm ? 36 : miss ? builds.hammerBoss.missRecovery : builds.hammerBoss.recovery
+    e.exposedUntil = miss || e.storm ? this.state.tick + b.recovery : undefined
     b.strike = 0
   }
 
@@ -924,7 +924,7 @@ export class Simulation {
     const mode = e.verdict!,
       spec = verdicts[mode]
     if (mode === 'rush') {
-      e.charge = Math.ceil(distance(e, e.aim!) / 0.4)
+      e.charge = Math.ceil(distance(e, e.aim!) / (e.storm ? 0.21 : 0.4))
       b.contacts = new Set()
       this.events.push({ type: 'attack', enemy: e.id, cue: 'stampede', ...at(e) })
       return
@@ -964,10 +964,11 @@ export class Simulation {
     if (e.charge) {
       const x = e.x,
         z = e.z
-      const next = { x: x + Math.sin(e.yaw) * 0.4, z: z + Math.cos(e.yaw) * 0.4 }
+      const pace = e.storm ? 0.21 : 0.4
+      const next = { x: x + Math.sin(e.yaw) * pace, z: z + Math.cos(e.yaw) * pace }
       if (walkable(next, 0.73) && traverse(e, next)) {
         Object.assign(e, next)
-        e.travel! += 0.4
+        e.travel! += pace
       } else e.charge = 1
       for (const p of players)
         if (
@@ -983,7 +984,7 @@ export class Simulation {
     }
     if (e.attacking) {
       closeGap(e, b)
-      if (--b.strike > 0 && (e.verdict === 'rush' || !inContact(e, players, 2.2))) return
+      if (--b.strike > 0 && (e.storm || e.verdict === 'rush' || !inContact(e, players, 2.2))) return
       this.resolveJudgeStrike(e, b, players)
       return
     }
@@ -1005,14 +1006,14 @@ export class Simulation {
       e.verdict = mode
       e.attacking = true
       e.attackStart = s.tick
-      b.strike = e.attackTicks = spec.windup
+      b.strike = e.attackTicks = e.storm ? (mode === 'rush' ? 36 : 27) : spec.windup
       b.advanceLeft = mode === 'rush' ? 0 : Math.max(0, d - spec.reach)
       const length =
         mode === 'rush' ? Math.min(13, d + 2.4) : mode === 'slam' ? Math.min(d, 2.4 + b.advanceLeft) : 0
       const dest = { x: e.x + Math.sin(e.yaw) * length, z: e.z + Math.cos(e.yaw) * length }
       e.aim = { ...dest, y: groundAt(dest.x, dest.z) }
       this.events.push({ type: 'attack', enemy: e.id, cue: 'bell', ...at(e) })
-      if (mode !== 'rush' && d <= 2.2) this.resolveJudgeStrike(e, b, players)
+      if (!e.storm && mode !== 'rush' && d <= 2.2) this.resolveJudgeStrike(e, b, players)
     } else {
       const x = e.x,
         z = e.z
@@ -1026,7 +1027,7 @@ export class Simulation {
       }
       const elapsed = b.sprintStart === undefined ? Infinity : s.tick - b.sprintStart
       const burst = Math.max(0, Math.min(1, (elapsed + 1) / 6, (39 - elapsed) / 8, (d - 4.9) / 1.1))
-      approach(e, target, builds.hammerBoss.speed + 3.25 * burst)
+      approach(e, target, e.storm ? 2.12 : builds.hammerBoss.speed + 3.25 * burst)
       e.travel! += distance(e, { x, z })
     }
   }
@@ -1214,7 +1215,7 @@ export class Simulation {
       if (e.kind === 'hammerBoss') this.judge(e, b, alive)
       else if (e.kind === 'spitter') this.spitter(e, b, waypoint(e, alive, this.via, this.valley))
       else this.pursue(e, b, alive, this.via)
-      if (!e.falling && !e.height && !e.charge) this.contact(e, b, alive)
+      if (!e.storm && !e.falling && !e.height && !e.charge) this.contact(e, b, alive)
     }
     s.enemies = s.enemies.filter((e) => {
       if (e.hp) return true

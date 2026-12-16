@@ -90,7 +90,8 @@ void main() {
   float disk=length(d-moon);
   sky+=dusk*vec3(1.,.51,.19)*(.35*exp(-disk*7.)+(1.-smoothstep(.056,.059,disk))*(1.-ash*.6));
   sky=mix(sky,sky*vec3(.71,.74,.98)+vec3(.054,.095,.17)*(1.-smoothstep(.0,.63,h)),smoothstep(89.,120.,eye.x));
-  gl_FragColor=vec4(sky,1.);
+  sky=mix(sky,vec3(.039,.068,.117)+vec3(.14,.155,.19)*cloud,weather.x*.83);
+  gl_FragColor=vec4(sky+weather.y*vec3(.36,.44,.54),1.);
 }`
 
 const magicLight = `
@@ -287,7 +288,7 @@ void main() {
   c=mix(c,mist,min(.98,haze));
   c+=.045*highLight*glow*smoothstep(22.,35.,dist)*max(0.,n.y);
   c+=highLight*glow*smoothstep(16.,62.,dist)*.053;
-  gl_FragColor=vec4(c,1.);
+  gl_FragColor=vec4(c*(1.-.19*weather.x)+weather.y*vec3(.15,.19,.28),1.);
 }`
 
 export const valleyFloor = `
@@ -327,5 +328,6 @@ void main(){
  stone*=1.-contactShadow(pos);
  vec3 mist=mix(mix(fogColor,vec3(.58,.235,.127),.69*smoothstep(20.,57.,eye.x)),vec3(.235,.267,.364),smoothstep(78.,111.,eye.x));
  float haze=.29*smoothstep(10.,49.,dist)+.68*smoothstep(30.,95.,dist);
- gl_FragColor=vec4(mix(stone,mist,min(.98,haze)),1.);
+ stone=mix(stone,stone*.61+vec3(.16,.23,.32)*smoothstep(.42,.7,puddle)*(.3+glint),weather.x);
+ gl_FragColor=vec4(mix(stone,mist*(1.-.28*weather.x),min(.98,haze))+weather.y*vec3(.15,.20,.27),1.);
 }`

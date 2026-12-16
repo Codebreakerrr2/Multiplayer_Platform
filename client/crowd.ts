@@ -11,6 +11,7 @@ type Body = Actor & {
   head?: ReturnType<Actor['detachHead']>
   pieces?: ReturnType<Actor['split']>
   death?: CrewHit
+  deferred?: number
   age: number
   pose: Enemy
 }
@@ -51,7 +52,7 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
         pose.height = enemy.height + ((after?.height ?? enemy.height) - enemy.height) * alpha
         let actor = bodies.get(enemy.id)
         if (!actor) {
-          actor = { ...createActor(scene, enemy.kind, enemy.id), age: 0, pose }
+          actor = { ...createActor(scene, enemy.kind, enemy.id, enemy.storm), age: 0, pose }
           bodies.set(enemy.id, actor)
           const pending = impacts.get(enemy.id)
           if (pending) {
@@ -71,7 +72,18 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
           const core = a.cores.find((c) => c.life > 0 && inCorePath(enemy, c))
           actor.resistCore(core ? Math.atan2(core.x - pose.x, core.z - pose.z) - pose.yaw : undefined)
         }
-        actor.update(pose, tick, dt, visibility(pose, hero, camera), longJump)
+        if (
+          distance(pose, hero) > 23 &&
+          !enemy.attacking &&
+          !enemy.storm &&
+          actor.deferred !== undefined &&
+          actor.deferred < 0.05
+        ) {
+          actor.deferred += dt
+          continue
+        }
+        actor.update(pose, tick, dt + (actor.deferred ?? 0), visibility(pose, hero, camera), longJump)
+        actor.deferred = 0
       }
       for (const [id, body] of bodies) {
         // Start on the slash event, even while interpolation still shows

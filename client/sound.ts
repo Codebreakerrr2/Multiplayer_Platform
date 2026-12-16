@@ -133,6 +133,8 @@ function unlock() {
     for (const key of Object.keys(mix) as SoundKey[]) {
       for (let i = 0; i < mix[key][3]; i++) void load(audio, filename(key, i))
     }
+    void load(audio, 'rain')
+    void load(audio, 'thunder')
     void load(audio, 'harbour')
     if (wreck) void load(audio, 'wreck')
   }
@@ -190,7 +192,11 @@ export function footstep({ x, z }: Point, sprint: boolean, where?: Point) {
   sound(sprint ? 'sprint' : 'step', where)
 }
 
-export function sound(key: SoundKey, position?: Point, playback: boolean | { rate: number; gain: number } = false) {
+export function sound(
+  key: SoundKey,
+  position?: Point,
+  playback: boolean | { rate: number; gain: number } = false,
+) {
   if (!audio || muted || !Number(volume.value)) return
   const [level, rank, limit, count] = mix[key]
   const distance = position ? Math.hypot(position.x - listenerX, position.z - listenerZ) : 0
@@ -292,4 +298,19 @@ export function ambience(enabled: boolean) {
   }
   loop('harbour', 0.17)
   if (wreck) loop('wreck', 0.28, wreck)
+}
+
+export function weatherAudio(wet: number, thunder: boolean) {
+  if (!audio || !playing) return
+  if (wet > 0) loop('rain', wet * 0.47)
+  const gain = loops.get('rain')?.gain.gain
+  if (gain && Math.abs(gain.value - wet * 0.47) > 0.003)
+    gain.setTargetAtTime(wet * 0.47, audio.currentTime, 0.12)
+  const clip = buffers.get('thunder')
+  if (thunder && clip) {
+    const source = audio.createBufferSource()
+    source.buffer = clip
+    source.connect(bus)
+    source.start()
+  }
 }

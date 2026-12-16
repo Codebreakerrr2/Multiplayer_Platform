@@ -67,6 +67,11 @@ test('Unlisted, stale, malformed or repeated choices cannot grant a card or trig
     s = sim.state,
     p = s.players[0],
     build = p.progress!
+  Object.assign(s.run!.director!, {
+    queued: 0,
+    spawned: s.run!.director!.budget,
+    defeated: s.run!.director!.budget,
+  })
   s.enemies = []
   sim.step()
   const draft = structuredClone(build.draft!)
@@ -150,6 +155,11 @@ test('One player can act while their partner waits. Timeout takes card one befor
   const sim = start(false),
     s = sim.state,
     [a, b] = s.players
+  Object.assign(s.run!.director!, {
+    queued: 0,
+    spawned: s.run!.director!.budget,
+    defeated: s.run!.director!.budget,
+  })
   s.enemies = []
   sim.step()
   const first = b.progress!.draft!.choices[0]
@@ -238,8 +248,13 @@ test('Equal contributions without assists give both teammates four decisions bef
     s = sim.state,
     [a, b] = s.players
   for (let wave = 1; wave <= 4; wave++) {
-    const crew = s.enemies.slice().sort((x, y) => x.kind.localeCompare(y.kind))
+    const crew = Array.from({ length: s.run!.director!.budget }, (_, i) => s.enemies[i % s.enemies.length])
     for (const [i, e] of crew.entries()) payKill(s, e, (i % 2 ? a : b).id, new Set(), false)
+    Object.assign(s.run!.director!, {
+      queued: 0,
+      spawned: s.run!.director!.budget,
+      defeated: s.run!.director!.budget,
+    })
     s.enemies = []
     sim.step()
     for (const p of s.players) assert.equal(p.progress!.draft?.level, wave + 1)

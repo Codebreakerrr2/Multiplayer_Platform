@@ -39,6 +39,7 @@ test('Five cleared waves decide the run, including a boss, independent of the ol
   const sim = start(),
     s = sim.state
   s.tick += MATCH
+  s.run!.director!.next += MATCH
   sim.step()
   assert.equal(s.phase, 'playing')
   assert.equal(s.run!.wave, 1)
@@ -49,6 +50,11 @@ test('Five cleared waves decide the run, including a boss, independent of the ol
       waves[i],
     )
     assert.ok(s.enemies.every((e) => e.x < 48))
+    Object.assign(s.run!.director!, {
+      queued: 0,
+      spawned: s.run!.director!.budget,
+      defeated: s.run!.director!.budget,
+    })
     s.enemies = []
     sim.step()
     if (i < 4) {
@@ -106,6 +112,11 @@ test('Station checks range, ownership, balance and input sequence on server', ()
 test('Duo pays once, collision lasts through opening, Titanherz is personal', () => {
   const sim = start(false),
     s = sim.state
+  Object.assign(s.run!.director!, {
+    queued: 0,
+    spawned: s.run!.director!.budget,
+    defeated: s.run!.director!.budget,
+  })
   s.enemies = []
   const [a, b] = s.players
   for (const p of s.players) {

@@ -53,7 +53,7 @@ function surroundings(scene: Scene, layer: 'sky' | 'pier', valley = false) {
       precision highp float;
       varying vec3 pos;
       varying vec3 eye;
-      uniform float t;
+      uniform vec2 weather;uniform float t;
       uniform vec2 extent;
       ${grain}
       ${palette}
@@ -61,7 +61,7 @@ function surroundings(scene: Scene, layer: 'sky' | 'pier', valley = false) {
     },
     {
       attributes: ['position'],
-      uniforms: ['worldViewProjection', 'cameraPosition', 't', 'extent', ...magicUniforms],
+      uniforms: ['worldViewProjection', 'cameraPosition', 't', 'extent', 'weather', ...magicUniforms],
       samplers: layer === 'pier' ? ['paving', 'actors'] : [],
     },
   )
@@ -92,11 +92,11 @@ function enamel(scene: Scene) {
         tint=color;
         gl_Position=worldViewProjection*vec4(position,1.);
       }`,
-      fragmentSource: 'precision highp float;\n' + paintedSurface,
+      fragmentSource: 'precision highp float;\n' + 'uniform vec2 weather;' + paintedSurface,
     },
     {
       attributes: ['position', 'color'],
-      uniforms: ['worldViewProjection', 'world', 'cameraPosition', ...magicUniforms],
+      uniforms: ['worldViewProjection', 'world', 'cameraPosition', 'weather', ...magicUniforms],
     },
   )
   paint.backFaceCulling = false
@@ -121,6 +121,7 @@ export function buildWorld(scene: Scene, valley = true) {
 
   // These lights are created by the effects pool *after* buildWorld. Sample
   // them at draw time so the wet floor also responds on the first frame.
+
   const pools = [Vector4.Zero(), Vector4.Zero()]
   const impulse = Vector4.Zero()
   const tint = Color3.Black()
@@ -151,7 +152,10 @@ export function buildWorld(scene: Scene, valley = true) {
         .setColor3('impulseTint', tint)
     }
   })
-  return (timeSeconds: number, run?: import('../shared/survival').Run, tick = 0) => {
+  return (timeSeconds: number, run?: import('../shared/survival').Run, tick = 0, weather = [0, 0]) => {
+    const [wet, flash] = weather
+    for (const m of [deck, sky, paint]) m.setVector2('weather', { x: wet, y: flash })
+    ambient.intensity = (isViolet ? 0.77 : 0.7) * (1 - 0.29 * wet) + flash * 0.78
     gateMotion(run, tick)
     ash.setFloat('t', timeSeconds)
     halos.setFloat('t', timeSeconds)

@@ -22,6 +22,7 @@ import {
   openingTicks,
   available,
   nearby,
+  budgets,
   rewards,
   waves,
   type Offer,
@@ -84,7 +85,7 @@ export function buy(
         run.arc = { owner: p.id, start: s.tick }
         break
       case 'bell': {
-        if (!summon || s.enemies.some((e) => e.kind === 'hammerBoss')) return
+        if (!summon || s.enemies.some((e) => e.kind === 'hammerBoss' && !e.storm)) return
         const spot = [
           [154, -65],
           [138, -65],
@@ -137,12 +138,30 @@ export function payKill(
     if (s.run!.nextWave) s.run!.nextWave = Math.max(s.run!.nextWave, s.tick + 3 * HZ)
     for (const p of s.players) credit(p, trialReward)
   }
-  const value = rewards[e.kind]
+  const d = s.run?.director
+  if (d && !special) d.defeated++
+  const wave = s.run!.wave
+  const base = e.kind === 'hammerBoss' || special || !d || d.defeated <= waves[wave - 1].length
+  if (e.storm) s.run!.bountyUntil = s.tick + HZ * 3
+  const value = e.storm
+    ? 240
+    : base
+      ? rewards[e.kind]
+      : Math.ceil(rewards[e.kind] * [0.24, 0.12, 0.05, 0.025, 0.01][wave - 1])
+  const xp = e.storm ? 8 : base ? xpFor[e.kind] : 1 / [2, 2, 3, 7, 80][wave - 1]
   for (const p of s.players) {
-    if (p.id === owner || helpers.has(p.id) || p.id === captor)
-      p.progress!.xp += Math.round(xpFor[e.kind] * (p.id === owner ? 1 : 0.75))
+    if (p.id === owner || helpers.has(p.id) || p.id === captor) {
+      const points = xp * (p.id === owner ? 1 : 0.75)
+      if (base) p.progress!.xp += Math.round(points)
+      else {
+        const total = points + (p.wallet!.xpRemainder ?? 0)
+        p.progress!.xp += Math.floor(total)
+        p.wallet!.xpRemainder = total % 1
+      }
+    }
     if (special) continue
-    if (p.id === owner) credit(p, value + (head ? 35 : 0))
+    if (e.storm) credit(p, value)
+    else if (p.id === owner) credit(p, value + (head ? Math.ceil(value * 0.35) : 0))
     else if (helpers.has(p.id)) credit(p, Math.round(value * 0.6))
   }
 }
@@ -193,22 +212,43 @@ function approachPoints(p: Player, party: Player[]) {
 
 function launch(s: Snapshot, spawn: Spawn) {
   const run = s.run!
-  const party = s.players.filter((p) => p.hp)
   const roles = [...waves[run.wave - 1]]
   if (!s.solo) roles.push('driver', 'driver', run.wave > 1 ? 'runner' : 'driver')
+  run.tempest = undefined
+  const budget = budgets[run.wave - 1]
+  run.director = {
+    budget,
+    spawned: 0,
+    defeated: 0,
+    alive: 0,
+    queued: budget,
+    cap: [20, 21, 22, 23, 24][run.wave - 1],
+    next: s.tick + 60,
+    start: s.tick,
+    interval: 60,
+  }
+  deploy(s, spawn, roles)
+}
+function deploy(s: Snapshot, spawn: Spawn, roles: CrewRole[], storm = false) {
+  const run = s.run!,
+    d = run.director!
+  const party = s.players.filter((p) => p.hp)
+  if (!party.length) return
   const alternatives = new Map<Player, ReturnType<typeof approachPoints>>()
-  const placed: { x: number; z: number }[] = []
+  const placed: { x: number; z: number }[] = [...s.enemies]
   for (const [i, kind] of roles.entries()) {
-    const p = party[i % party.length]
+    const p = party[d.spawned % party.length]
     // Approach in groups from the front and flanks, avoiding terraces and locked districts.
     const heading = p.yaw + (run.wave === 1 ? 0 : (((run.wave - 1) % 3) - 1) * 0.52)
     const offset = ((i % 5) - 2) * 0.24 + (i >= 5 ? (run.wave === 1 ? 0.18 : i >= 10 ? -1.45 : 1.55) : 0)
     const candidates = Array.from({ length: 100 }, (_, k) => {
-      const a = heading + offset + k * 2.39996
+      const a = heading + (storm ? (i - 1) * 0.21 : offset) + k * 2.39996
       const r =
-        k > 45
-          ? 6.6 + (k % 5)
-          : (kind === 'hammerBoss' ? 15 : 9) + (i % 3) * 1.3 + Math.floor(i / 5) * 2 + (k % 4)
+        storm && k === 0
+          ? 17
+          : k > 45
+            ? 6.6 + (k % 5)
+            : (kind === 'hammerBoss' ? 15 : 9) + (i % 3) * 1.3 + Math.floor(i / 5) * 2 + (k % 4)
       return { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r }
     })
     const safe = (q: { x: number; z: number }) =>
@@ -216,13 +256,29 @@ function launch(s: Snapshot, spawn: Spawn) {
       walkable({ ...q, passages: p.passages }, 0.82) &&
       party.every((other) => distance(q, other) > 6) &&
       placed.every((other) => distance(q, other) > 1.3)
-    let q = candidates.find(safe)
+    const hidden = (q: { x: number; z: number }) =>
+      party.every(
+        (o) =>
+          distance(q, o) > 16 ||
+          !clear(o, q, 0.1) ||
+          (q.x - o.x) * Math.sin(o.yaw) + (q.z - o.z) * Math.cos(o.yaw) < distance(q, o) * 0.45,
+      )
+    let q = candidates.find((q) => hidden(q) && safe(q))
     if (!q) {
       if (!alternatives.has(p)) alternatives.set(p, approachPoints(p, party))
-      q = alternatives.get(p)!.find((b) => placed.every((o) => distance(b, o) > 1.3))
+      q = alternatives.get(p)!.find((b) => hidden(b) && placed.every((o) => distance(b, o) > 1.3))
     }
     if (q) {
       spawn(q.x, q.z, kind)
+      if (storm) {
+        const e = s.enemies.at(-1)!
+        e.storm = true
+        e.hp = e.maxHp = s.solo ? 390 : 560
+        run.tempest!.remaining--
+      }
+      d.spawned++
+      d.queued--
+      d.alive++
       placed.push(q)
     }
   }
@@ -242,6 +298,7 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
   }
   for (const e of s.enemies) e.passages = mask
   if (run.trial?.status === 'active') {
+    run.director!.alive = s.enemies.filter((e) => e.id !== run.trial!.boss).length
     if (run.nextWave) run.nextWave++
     return
   }
@@ -253,7 +310,46 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
     }
     return
   }
-  if (s.enemies.length) return
+  const d = run.director!
+  d.alive = s.enemies.length
+  const group = run.tempest?.group ?? 0
+  if (
+    run.wave >= 4 &&
+    group < (run.wave === 4 ? 1 : 5) &&
+    d.spawned >= group * 480 &&
+    s.tick - d.start >= 8 * HZ &&
+    !run.tempest?.remaining &&
+    !s.enemies.some((e) => e.storm)
+  ) {
+    const p = s.players.find((p) => p.hp)!
+    run.tempest = {
+      at: s.tick,
+      x: p.x + Math.sin(p.yaw) * 15,
+      z: p.z + Math.cos(p.yaw) * 15,
+      remaining: 3,
+      group: group + 1,
+    }
+  }
+  const front = run.tempest
+  if (front?.remaining && s.tick >= front.at + HZ && (s.tick - front.at) % 10 === 0) {
+    deploy(s, spawn, Array(Math.min(front.remaining, d.queued, d.cap - d.alive)).fill('hammerBoss'), true)
+  }
+  // Reserve three slots before the warning, even if nobody is killing yet.
+  const reserve =
+    front?.remaining ||
+    (run.wave >= 4 && (!group || (run.wave === 5 && group < 5 && d.spawned >= group * 480 - 3)) ? 3 : 0)
+  if (d.queued > reserve && s.tick >= d.next && d.alive < d.cap - reserve) {
+    const deck = waves[run.wave - 1].filter((k) => k !== 'hammerBoss')
+    const count = Math.min(d.queued - reserve, d.cap - d.alive - reserve, d.alive < d.cap * 0.55 ? 3 : 1)
+    d.interval = Math.round([32, 26, 21, 17, 14][run.wave - 1] * (0.8 + d.alive / d.cap))
+    d.next = s.tick + d.interval
+    deploy(
+      s,
+      spawn,
+      Array.from({ length: count }, (_, i) => deck[(d.spawned + i) % deck.length]),
+    )
+  }
+  if (s.enemies.length || d.queued || d.defeated < d.budget) return
   s.acid = []
   s.cores = []
   for (const p of s.players) {

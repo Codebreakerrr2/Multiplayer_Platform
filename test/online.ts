@@ -470,7 +470,7 @@ async function checkSurvivalDuo() {
   )
   assert.equal(latest().cores.length, 0)
   // Both players contribute to the first wave using live snapshots only.
-  const stop = Date.now() + 8500
+  const stop = Date.now() + 45000
   while (!latest().run!.nextWave && Date.now() < stop) {
     const s = latest()
     for (const [i, p] of s.players.entries()) {
@@ -492,7 +492,7 @@ async function checkSurvivalDuo() {
     b.frames.has(clear.tick),
   )
   assert.deepEqual(clear, b.frames.get(clear.tick))
-  assert.equal(clear.kills, 9)
+  assert.equal(clear.kills, 30)
   assert.ok(clear.players.every((p) => p.wallet!.marks > 400))
   const payer = clear.players[0].wallet!.marks >= clear.players[1].wallet!.marks ? 0 : 1
   assert.ok(clear.players[payer].wallet!.marks >= 950)
@@ -536,7 +536,7 @@ async function checkSurvivalDuo() {
     10000,
   )
   // Keep the same two clients for a legitimate plant visit. No injected state.
-  const second = Date.now() + 9500
+  const second = Date.now() + 90000
   while (!latest().run!.nextWave && Date.now() < second) {
     const s = latest()
     for (const [i, p] of s.players.entries()) {
@@ -544,7 +544,7 @@ async function checkSurvivalDuo() {
       const e = targets[i] ?? targets[0]
       if (e)
         send(i, {
-          equip: 'pistol',
+          equip: p.ammo.pistol.loaded || p.ammo.pistol.reserve ? 'pistol' : 'katana',
           yaw: Math.atan2(e.x - p.x, e.z - p.z),
           pitch: Math.atan2(
             EYE_HEIGHT - e.y - e.height - (e.kind === 'runner' ? 1.65 : 1.84),
@@ -594,8 +594,8 @@ async function checkSurvivalDuo() {
   await travel(121.5, -2.8)
   const smith = funds(0) > funds(1) ? 0 : 1,
     prior = funds(smith)
-  send(smith, { buy: 'forge' })
-  send(smith, { buy: 'forge' })
+  send(smith, { equip: 'pistol', buy: 'forge' })
+  send(smith, { equip: 'pistol', buy: 'forge' })
   await until('Einmalige Rune', () => !!latest().players[smith].wallet!.runes?.pistol)
   assert.equal(funds(smith), prior - 1350)
   await travel(125.5, -5.7)

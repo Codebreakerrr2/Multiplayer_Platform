@@ -117,7 +117,9 @@ export function runHud(s: Snapshot, p: Player) {
       ? 'Windhof   /   Prüfung'
       : run.nextWave
         ? 'Nächste Welle  ' + (run.wave + 1)
-        : s.enemies.length + ' Gegner'
+        : run.director
+          ? run.director.defeated + ' / ' + run.director.budget + ' besiegt'
+          : s.enemies.length + ' Gegner'
   if (clock.textContent !== text) clock.textContent = text
   if (wave.textContent !== sub) wave.textContent = sub
 }

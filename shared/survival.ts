@@ -31,8 +31,23 @@ export interface Wallet {
   heart: boolean
   runes?: Partial<Record<Gun, true>>
   refills?: number
+  xpRemainder?: number
 }
+export const budgets = [30, 90, 270, 810, 2430]
 export interface Run {
+  tempest?: { at: number; x: number; z: number; remaining: number; group: number }
+  bountyUntil?: number
+  director?: {
+    budget: number
+    spawned: number
+    alive: number
+    defeated: number
+    queued: number
+    cap: number
+    next: number
+    start: number
+    interval: number
+  }
   wave: number
   started: number
   nextWave: number

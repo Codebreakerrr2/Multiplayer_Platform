@@ -13,6 +13,7 @@ import { hazards } from './hazards'
 import { crowd } from './crowd'
 import { createEffects } from './effects'
 import { Controls } from './input'
+import { storm } from './storm'
 import { Boom } from './camera'
 import { Prediction, Timeline, blendPlayer } from './timeline'
 import { el, feedback, updateHud } from './hud'
@@ -183,6 +184,7 @@ export async function makeGame(send: (input: Input) => void) {
     (key) => new URLSearchParams(location.search).get(key) === '1',
   )
   if (valley) await (await import('./roadside')).roadside(scene)
+  const weather = valley ? storm(scene, software || quality.value === 'low') : undefined
   const environment = buildWorld(scene, valley)
   const effects = createEffects(scene)
   const local = avatar(scene, false, effects),
@@ -727,24 +729,29 @@ export async function makeGame(send: (input: Input) => void) {
     }
     contacts.clear()
     effects.update(t, dt, cores, hands)
-    environment(t, a.run, a.tick + (b.tick - a.tick) * alpha)
+    const clock = a.tick + (b.tick - a.tick) * alpha
+    environment(t, a.run, clock, weather?.(a.run, clock, camera.position))
     const trial = state.run?.trial
     const message =
-      trial?.status === 'active'
-        ? 'WINDHOF   /   EISENRICHTER   ·   ' + Math.ceil((trial.end - state.tick) / HZ) + ' s'
-        : trial && state.tick - trial.end < 3 * HZ
-          ? trial.status === 'won'
-            ? 'PRÜFUNG BESTANDEN   +' + trialReward + ' ◆'
-            : 'PRÜFUNG ABGELAUFEN'
-          : now < reminder
-            ? 'Zu wenig Energie'
-            : controls.dragMode
-              ? 'Kamera mit gedrücktem Mausrad drehen'
-              : !state.run && state.left > MATCH - 4 * HZ && showHint
-                ? me.weapon !== 'katana'
-                  ? 'LMT  Schuss   /   R  Nachladen   /   1  Katana'
-                  : 'Sog mit RMT  ·  Dann 3 × Linksklick'
-                : ''
+      (state.run?.bountyUntil ?? 0) > state.tick
+        ? 'STURMRIESE   +240 ◆ FÜR ALLE'
+        : state.run?.tempest && state.tick - state.run.tempest.at < 105
+          ? 'BLITZEINSCHLAG   /   STURMRIESEN'
+          : trial?.status === 'active'
+            ? 'WINDHOF   /   EISENRICHTER   ·   ' + Math.ceil((trial.end - state.tick) / HZ) + ' s'
+            : trial && state.tick - trial.end < 3 * HZ
+              ? trial.status === 'won'
+                ? 'PRÜFUNG BESTANDEN   +' + trialReward + ' ◆'
+                : 'PRÜFUNG ABGELAUFEN'
+              : now < reminder
+                ? 'Zu wenig Energie'
+                : controls.dragMode
+                  ? 'Kamera mit gedrücktem Mausrad drehen'
+                  : !state.run && state.left > MATCH - 4 * HZ && showHint
+                    ? me.weapon !== 'katana'
+                      ? 'LMT  Schuss   /   R  Nachladen   /   1  Katana'
+                      : 'Sog mit RMT  ·  Dann 3 × Linksklick'
+                    : ''
     if (notice.textContent !== message) notice.textContent = message
     if (profile) engine._drawCalls.fetchNewFrame()
     scene.render()

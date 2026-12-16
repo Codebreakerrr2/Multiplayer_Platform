@@ -17,7 +17,7 @@ import { CrewMotion, fallTime, type CrewHit } from './crewMotion'
 import { fallingPiece, type Landing } from './katanaFall'
 import type { Enemy } from '../shared/game'
 
-import { builds, type CrewRole as Role } from '../shared/crew'
+import { builds, stormScale, type CrewRole as Role } from '../shared/crew'
 type Section = [height: number, width: number, depth: number, offsetZ?: number, offsetX?: number]
 
 // Absolute pivot coordinates in the neutral pose. Section centres use the same
@@ -61,7 +61,9 @@ const shoal = [
 ] as const
 const judges = [{ job: 'judge', coat: 0x68252b, trim: 0xbc8847, lining: 0x312534, skin: 0x887477 }] as const
 const plague = [{ job: 'plague', coat: 0x413047, trim: 0xc2a468, lining: 0x241d35, skin: 0x857894 }] as const
+const stormSkin = { ...dock[3], coat: 0x233145, trim: 0x7896a3, skin: 0x596779 }
 type Outfit =
+  | typeof stormSkin
   | (typeof residents)[number]
   | (typeof judges)[number]
   | (typeof plague)[number]
@@ -78,7 +80,11 @@ const ink = 0x141219,
   charcoal = 0x28262c,
   salt = 0xbfb099
 
-function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 | 'head' | 'body' = 0) {
+function tailor(
+  { job, coat, trim, lining, skin }: Outfit,
+  part: -1 | 0 | 1 | 'head' | 'body' = 0,
+  storm = false,
+) {
   const positions: number[] = [],
     indices: number[] = [],
     colors: number[] = []
@@ -1036,6 +1042,36 @@ function tailor({ job, coat, trim, lining, skin }: Outfit, part: -1 | 0 | 1 | 'h
         )
       }
     }
+    if (storm) {
+      const rock = iron + 0x354456,
+        ice = ember + 0x69dfff
+      oval(arm, rock, s * 0.31, 1.34, 0, 0.222, 0.205, 0.211, s * 0.32, 14)
+      oval(elbow, flesh + 0x637681, s * 0.31, 0.89, 0.036, 0.152, 0.277, 0.167)
+      oval(elbow, rock, s * 0.31, 0.66, 0.06, 0.148, 0.156, 0.143)
+      oval(arm + 4, rock, s * 0.14, 0.65, 0, 0.139, 0.225, 0.161)
+      oval(arm + 5, rock, s * 0.14, 0.265, 0.01, 0.129, 0.19, 0.139)
+      for (let j = 0; j < 4; j++) {
+        const a = s * (0.21 + j * 0.072),
+          y = 1.42 - j * 0.035
+        loft(
+          arm,
+          iron + 0x536479,
+          [
+            [y, 0.087, 0.12],
+            [y + 0.17, 0.061, 0.071, 0, s * 0.055],
+            [y + 0.41 - j * 0.047, 0.002, 0.003, -0.04, s * 0.13],
+          ],
+          a,
+          -0.04,
+          6,
+        )
+        oval(arm, ice, a, y + 0.06, 0.117, 0.012, 0.074, 0.013, -s * 0.44)
+        oval(elbow, iron + 0x192132, s * 0.31, 0.78 + j * 0.06, 0.047, 0.162, 0.024, 0.17)
+      }
+      oval(1, ice, s * 0.063, 1.64, 0.183, 0.068, 0.018, 0.024, s * 0.25)
+      for (let j = 0; j < 4; j++)
+        oval(0, ice, s * (0.064 + j * 0.032), 1.12 + j * 0.065, 0.193, 0.054, 0.012, 0.023, -s * 0.53)
+    }
     const hip = arm + 4,
       knee = hip + 1,
       legX = 0.135 * s
@@ -1334,7 +1370,7 @@ const wardrobes = new WeakMap<Scene, ReturnType<typeof wardrobe>>()
 const [watch, constable, orderly, hollow, feral] = residents
 const townsfolk = [watch, orderly, constable, hollow, dock[0], dock[1], dock[2], dock[3]]
 const sprinters = [feral, shoal[0], shoal[1]]
-export function createActor(scene: Scene, type: Role, id = 1) {
+export function createActor(scene: Scene, type: Role, id = 1, storm = false) {
   let asset = wardrobes.get(scene)
   if (!asset) {
     asset = wardrobe(scene)
@@ -1350,11 +1386,11 @@ export function createActor(scene: Scene, type: Role, id = 1) {
           : type === 'driver'
             ? townsfolk
             : sprinters
-  const style = styles[Math.max(0, id - 1) % styles.length]
+  const style = storm ? stormSkin : styles[Math.max(0, id - 1) % styles.length]
   let template = asset.patterns.get(style)
   if (!template) {
     template = new Mesh(style.job + '-template', scene)
-    tailor(style).applyToMesh(template)
+    tailor(style, 0, storm).applyToMesh(template)
     template.setEnabled(false)
     asset.patterns.set(style, template)
   }
@@ -1369,6 +1405,7 @@ export function createActor(scene: Scene, type: Role, id = 1) {
   mesh.skeleton = skeleton
   const [width, height, depth] = builds[type].scale
   mesh.scaling.set(width, height, depth)
+  if (storm) mesh.scaling.set(...stormScale)
   let detached: TransformNode | undefined
   const motion = new CrewMotion(id, type)
   let flash = 0,

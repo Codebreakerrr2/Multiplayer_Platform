@@ -1,7 +1,7 @@
 import { inValley, lintels } from '../shared/valley'
 import { obstacles, groundAt, guns, type Enemy, type Player, type Position, type Gun } from '../shared/game'
 
-import { builds, CREW_SCALE } from '../shared/crew'
+import { builds, CREW_SCALE, stormScale } from '../shared/crew'
 import { EYE_HEIGHT } from '../shared/camera'
 
 // Intersection distance along a unit ray. Parallel rays outside a slab miss.
@@ -62,7 +62,7 @@ export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
     for (const e of enemies) {
       if (!e.hp) continue
       const base = e.y + e.height,
-        scale = builds[e.kind].scale[1]
+        scale = e.storm ? stormScale[1] : builds[e.kind].scale[1]
       const body = box(o, d, e.x, base + 0.706 * scale, e.z, 0.315 * scale, 0.706 * scale, 0.29 * scale)
       const x = e.x - o.x,
         y = base + 1.614 * scale - o.y,
@@ -97,6 +97,7 @@ export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
     const damage = gun === 'rifle' ? (head ? 78 : 25) : gun === 'pistol' ? (head ? 110 : 34) : head ? 36 : 20
     const heart =
       target.kind === 'hammerBoss' &&
+      !target.storm &&
       !head &&
       Math.abs(contact.y - target.y - 1.196 * builds.hammerBoss.scale[1]) < 0.32 &&
       Math.abs(

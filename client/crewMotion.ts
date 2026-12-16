@@ -707,6 +707,15 @@ export class CrewMotion {
       pose[11] += 0.6 * snap
     }
     const values = tracks.values
+    if (p.storm && !death) {
+      const lift = ease(attack / 0.58) * (1 - ease((attack - 0.74) / 0.26)) * attacking
+      pose[3] += 0.19 + exposed * 0.32 - lift * 0.45
+      pose[4] += 0.14 * follow * side
+      pose[7] = -0.46 - 2.37 * lift + 0.23 * pose[5]
+      pose[9] = -0.48 - 2.37 * lift - 0.23 * pose[5]
+      pose[8] = pose[10] = -0.36 - 0.39 * lift
+      pose[11] = 0.31 + lift * 0.27
+    }
     const baseWeight = (boss ? 0.23 : 0.32) * (1 - dead) * (1 - attacking)
     bones[0].setYawPitchRoll(
       pose[5] + baseWeight * values[C.Twist],

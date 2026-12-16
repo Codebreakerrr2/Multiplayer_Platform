@@ -152,7 +152,7 @@ async function draftInDuo(a: Page, b: Page) {
       await page.waitForFunction(() => document.getElementById('xp')?.textContent === '0 / 100 XP')
       await page.keyboard.press('2')
       await page.waitForTimeout(200)
-      for (let turn = 0; turn < 24; turn++) {
+      for (let turn = 0; turn < 120; turn++) {
         const attacking = await page.evaluate(async (i) => {
           const s = await new Promise<Snapshot>((resolve) => {
             const canvas = document.getElementById('game')!
@@ -168,7 +168,8 @@ async function draftInDuo(a: Page, b: Page) {
               { signal: controller.signal },
             )
           })
-          if (s.run?.nextWave || !s.enemies.length) return false
+          if (s.run?.nextWave) return false
+          if (!s.enemies.length) return true
           const p = s.players[i]
           const sorted = s.enemies
             .slice()

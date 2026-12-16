@@ -98,7 +98,18 @@ export class Trails {
         precision highp float;
         varying vec4 color;
         varying float wing;
+        varying vec3 worldPoint;
         void main() {
+          if(wing>6.){
+            vec3 p=worldPoint*8.;
+            float edge=abs(wing-8.);
+            float v=sin(p.x+p.y*.63+cos(p.z*1.7))+cos(p.z*.86-p.y*.72+sin(p.x*1.4));
+            float vein=sin(p.y*2.+v*2.+p.z);
+            float fuel=clamp(1.-edge+.18*v+.065*vein,0.,1.);
+            vec3 hot=mix(color.rgb*.56,vec3(1.,.79,.24),pow(fuel,3.8));
+            gl_FragColor=vec4(hot+color.rgb*.35,smoothstep(.04,.53,fuel)*color.a*(1.-smoothstep(.72,1.,edge)));
+            return;
+          }
           // Mist and dust have a soft painted edge without the bright centre.
           if (wing > 2.) {
             float opacity = 1. - smoothstep(.56,1.,abs(wing - 4.));
@@ -153,7 +164,15 @@ export class Trails {
   }
 
   /** Local +Z is the caster's forward vector. Begin and end each strip with width 0. */
-  point(x: number, y: number, z: number, width: number, color: number, alpha = 1, mist = false) {
+  point(
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    color: number,
+    alpha = 1,
+    mist: boolean | 'flame' = false,
+  ) {
     const px = this.x + x * this.cos + z * this.sin
     const pz = this.z + z * this.cos - x * this.sin
     this.vertex(px, this.y + y, pz, width, color, alpha, mist)
@@ -208,7 +227,7 @@ export class Trails {
     width: number,
     color: number,
     alpha: number,
-    mist = false,
+    mist: boolean | 'flame' = false,
     flat = false,
   ) {
     if (this.count === capacity) return
@@ -241,7 +260,7 @@ export class Trails {
       this.data[k++] = px + nx * s
       this.data[k++] = y + ny * s
       this.data[k++] = pz + nz * s
-      this.data[k++] = (this.liquid ? (flat ? 4 : 0) : mist ? 4 : 0) + (wide ? s : 0)
+      this.data[k++] = (this.liquid ? (flat ? 4 : 0) : mist === 'flame' ? 8 : mist ? 4 : 0) + (wide ? s : 0)
       this.data[k++] = (color >> 16) / 255
       this.data[k++] = ((color >> 8) & 255) / 255
       this.data[k++] = (color & 255) / 255

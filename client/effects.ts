@@ -21,7 +21,7 @@ const orange = 0xff733e,
 const cyan = 0x45ebff,
   violet = 0x9166ff,
   ice = 0xd4faff
-const tones = { lightning: 0x7867ff, push: orange, pull: aqua, core: violet, cut: cyan }
+const tones = { fire: 0xff5818, lightning: 0x7867ff, push: orange, pull: aqua, core: violet, cut: cyan }
 const duration = {
   push: 0.42,
   pull: 0.55,
@@ -442,7 +442,7 @@ export function createEffects(scene: Scene) {
       // Expire the prediction even if the server rejects an overlapping cast.
       previewTime = 0.85
     },
-    update(t: number, dt: number, cores: readonly Core[], hands: Field[] = []) {
+    update(t: number, dt: number, cores: readonly Core[], hands: Field[] = [], heat: Field[] = []) {
       lines.begin()
       impulse.intensity = 0
       if (target) {
@@ -534,7 +534,7 @@ export function createEffects(scene: Scene) {
       spray.begin()
       blood.draw(spray, dt)
       spray.finish()
-      lens([...live, ...waves], seams)
+      lens([...live, ...waves, ...heat], seams)
       lines.finish()
     },
     reset() {

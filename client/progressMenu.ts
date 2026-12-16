@@ -15,6 +15,7 @@ import { closeMap } from './valleyMap'
 import './powers.css'
 
 const tones = {
+  fire: '#ff8a4c',
   lightning: '#91bcff',
   pull: '#68e0ce',
   core: '#a8bcff',
@@ -24,7 +25,7 @@ const tones = {
   dash: '#f9ce82',
   blade: '#f9ce82',
 }
-const categories = { unlock: 'Neue Kraft', upgrade: 'Verstärkung', passive: 'Passiv' }
+const categories = { evolution: 'Evolution', unlock: 'Neue Kraft', upgrade: 'Verstärkung', passive: 'Passiv' }
 function art(id: CardId) {
   const { icon: glyph } = cards[id]
   const strokes = Array.from({ length: 24 }, (_, j) => {

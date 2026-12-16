@@ -462,7 +462,7 @@ export async function makeGame(send: (input: Input) => void) {
         if (self) showHint = false
         if (!actor) return
         actor.play(e.power, e.yaw)
-        if (e.power === 'lightning') elements.charge(e.player)
+        if (e.power === 'lightning' || e.power === 'fire') elements.charge(e.player, e.power)
         else effects.windup(e.power, actor.root.position, e.yaw)
         if (e.power === 'cut') sound('charge', where)
         if (e.power === 'core') {
@@ -472,7 +472,12 @@ export async function makeGame(send: (input: Input) => void) {
         }
         break
       case 'cast':
-        if (e.power === 'lightning') {
+        if (e.inferno || e.power === 'fire') {
+          elements.wave(e.player, actor?.palm() ?? e, e.yaw, e.range, !!e.inferno)
+          sound('collapse', where, { gain: 0.71, rate: 1.28 })
+        }
+        if (e.power === 'fire') sound('push', where, { gain: 0.8, rate: 0.73 })
+        else if (e.power === 'lightning') {
           elements.strike(e.player, actor?.palm() ?? e, e.chain ?? [])
           sound('lightning', where)
         } else if (e.power === 'core') {
@@ -516,7 +521,7 @@ export async function makeGame(send: (input: Input) => void) {
             contacts.set(e.player, e)
         }
         const kind = e.source === 'wall' ? 'wall' : e.kill ? 'kill' : 'hit'
-        if (e.source === 'lightning') break
+        if (e.source === 'lightning' || e.source === 'fire') break
         effects.blood(e)
         effects.burst(kind, e.impact ?? { ...e, y: e.y + 1 }, e.yaw, 1)
         if ((e.blade?.reaction === 'diagonal' || e.zone === 'head') && e.kill) {
@@ -771,7 +776,7 @@ export async function makeGame(send: (input: Input) => void) {
     }
     contacts.clear()
     elements.update(t, dt, a, (id) => actors.get(id)?.palm())
-    effects.update(t, dt, cores, hands)
+    effects.update(t, dt, cores, hands, elements.heat)
     const clock = a.tick + (b.tick - a.tick) * alpha
     environment(t, a.run, clock, weather?.(a.run, clock, camera.position))
     const trial = state.run?.trial

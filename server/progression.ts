@@ -32,9 +32,14 @@ function draw(p: Progress) {
   const newPowers = allowed.filter((id) => cards[id].kind === 'unlock')
   // First choose a play style. On the second draft always offer a stronger basic skill.
   if (p.level === 2) take(['pull'])
-  if (p.level === 2) take(['lightning'])
-  take(newPowers)
+  if (p.level === 2) take(['lightning', 'fire'])
+  // Four drafts per run. Offer the missing counterpart and surface an evolution once it is legal.
+  if (p.owned.includes('lightning') && !p.owned.includes('core')) take(['core'])
+  else if (p.owned.includes('core') && !p.owned.includes('lightning')) take(['lightning'])
+  else take(newPowers)
   if (p.level === 3) take(['force'])
+  if (options.length < 3) take(['tempest', 'inferno'])
+  if (options.length < 3) take(['hellfire', 'spread', 'overload', 'chain'])
   while (options.length < 3 && options.length < allowed.length) take(allowed)
   for (let i = options.length - 1; i > 0; i--) {
     const j = randomInt(i + 1)

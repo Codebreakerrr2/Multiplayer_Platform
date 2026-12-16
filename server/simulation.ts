@@ -1,4 +1,4 @@
-import { chainTargets, shock, statusRules } from './elements'
+import { chainTargets, shock, statusRules, ignite, tickBurns } from './elements'
 import { applyProgress } from './progression'
 import { has, equipped, powerRange } from '../shared/progression'
 import { ValleyRoutes } from './valleyRoutes'
@@ -66,7 +66,7 @@ function newPlayer(id: string, index: number): Player {
     pitch: 0.23,
     hp: 100,
     energy: 100,
-    cooldowns: { lightning: 0, push: 0, pull: 0, core: 0, cut: 0 },
+    cooldowns: { fire: 0, lightning: 0, push: 0, pull: 0, core: 0, cut: 0 },
     ack: 0,
     ready: false,
   }
@@ -786,11 +786,21 @@ export class Simulation {
       return
     }
     const end = key === 'core' ? coreTarget({ ...p, yaw, pitch }) : aimPoint(p, yaw, range, 0)
-    this.events.push({ type: 'cast', player: p.id, power: key, yaw, range: distance(p, end), ...at(p) })
+    const inferno = key === 'push' && has(p, 'fire') && has(p, 'inferno')
+    this.events.push({
+      type: 'cast',
+      player: p.id,
+      power: key,
+      yaw,
+      range: distance(p, end),
+      ...at(p),
+      ...(inferno && { inferno }),
+    })
     if (key === 'core') {
       const origin = { ...aimPoint(p, yaw, 0.5), y: p.y + 2.06 }
       const duration = DURATION + (has(p, 'orbit') ? HZ : 0)
       s.cores.push({
+        ...(has(p, 'tempest') && has(p, 'lightning') && { electric: true }),
         ...origin,
         origin,
         target: { x: end.x, z: end.z },
@@ -812,7 +822,11 @@ export class Simulation {
       const d = distance(p, e)
       const forward = dx * (e.x - p.x) + dz * (e.z - p.z)
       const side = dz * (e.x - p.x) - dx * (e.z - p.z)
-      if (key === 'cut') {
+      if (key === 'fire') {
+        if (d > range || forward < d * 0.8 || Math.abs(e.y + e.height - p.y) > 2.5) continue
+        this.damage(e, p.id, 'fire', 54, towards(p, e))
+        if (e.hp) ignite(e, p, s.tick)
+      } else if (key === 'cut') {
         if (forward < -0.65 || forward > distance(p, end) + 0.2 || Math.abs(side) > 1.85) continue
         this.launch(e, p.id, yaw, 5, 3, 14)
         this.damage(e, p.id, key, has(p, 'rift') ? 135 : 100, yaw + 1.19, 'cut')
@@ -832,11 +846,12 @@ export class Simulation {
             e,
             p.id,
             angle,
-            (has(p, 'force') ? 36 : 24) * build.push,
+            (has(p, 'force') ? 36 : 24) * (inferno ? 1.32 : 1) * build.push,
             6.1 * build.lift,
             e.kind === 'runner' ? 25 : 22,
           )
           this.damage(e, p.id, key, 44, angle)
+          if (inferno && e.hp) ignite(e, p, s.tick)
         }
       }
       hits++
@@ -900,6 +915,11 @@ export class Simulation {
           e.falling = true
           this.damage(e, core.owner, 'collapse', 76, yaw)
           continue
+        }
+        if (core.electric && age > 0 && age % 15 === 0) {
+          this.damage(e, core.owner, 'lightning', 14, towards(core, e))
+          if (!e.hp) continue
+          shock(e, s.tick, !!s.players.find((p) => p.id === core.owner)?.progress?.owned.includes('overload'))
         }
         const angle = (b.orbit = (b.orbit ?? 0) + (0.046 + 0.007 * (e.id % 4)))
         const radius =
@@ -1233,6 +1253,7 @@ export class Simulation {
       this.brains.delete(trial.boss)
     }
     for (const e of s.enemies) if (e.shocked && e.shocked.until <= s.tick) delete e.shocked
+    tickBurns(s, (e, owner, amount) => this.damage(e, owner, 'fire', amount, e.yaw + Math.PI))
     for (const core of s.cores) core.life--
     if (!s.run) this.reinforce()
     for (const p of s.players) this.updatePlayer(p)

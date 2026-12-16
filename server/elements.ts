@@ -2,6 +2,7 @@ import { clear, POWERS, type Enemy, type Position, type Player, type Snapshot } 
 import { has } from '../shared/progression'
 
 export const statusRules = {
+  burning: { duration: 90, extended: 150, period: 15, damage: 10, radius: 2.6 },
   shocked: { duration: 45, stun: 20, resist: { heavy: 7, hammerBoss: 0 }, bonus: 1.3 },
 } as const
 export function shock(e: Enemy, tick: number, amplified = false) {
@@ -48,7 +49,7 @@ export function chainTargets(s: Snapshot, p: Player, yaw: number, pitch: number)
         if (along <= 0 || miss > 1.05 + d * 0.15) continue
         cost = miss / (d + 2) + d * 0.002
       }
-      if (cost < score && clear(from, q)) {
+      if (cost < score && clear({ ...from, passages: p.passages }, q)) {
         best = i
         score = cost
       }
@@ -57,4 +58,42 @@ export function chainTargets(s: Snapshot, p: Player, yaw: number, pitch: number)
     out.push(pool.splice(best, 1)[0])
   }
   return out
+}
+
+export function ignite(e: Enemy, p: Player, tick: number, secondary = false) {
+  const r = statusRules.burning,
+    old = e.burning
+  // Refresh lifetime, never stack a second damage clock or postpone the next tick.
+  e.burning = {
+    owner: p.id,
+    until: Math.max(old?.until ?? 0, tick + (has(p, 'hellfire') ? r.extended : r.duration)),
+    next: old?.next ?? tick + r.period,
+    spread: !secondary && has(p, 'spread'),
+  }
+}
+export function tickBurns(s: Snapshot, damage: (e: Enemy, owner: string, amount: number) => void) {
+  const r = statusRules.burning
+  for (const e of s.enemies) {
+    const b = e.burning
+    if (!e.hp || !b) continue
+    if (s.tick >= b.next) {
+      b.next += r.period
+      damage(e, b.owner, r.damage)
+      if (b.spread) {
+        const p = s.players.find((p) => p.id === b.owner)
+        const next = s.enemies.find(
+          (n) =>
+            n.hp &&
+            !n.burning &&
+            gap({ ...e, y: e.y + e.height }, { ...n, y: n.y + n.height }) <= r.radius &&
+            clear(e, n),
+        )
+        if (next && p) {
+          b.spread = false
+          ignite(next, p, s.tick, true)
+        }
+      }
+    }
+    if (s.tick >= b.until) delete e.burning
+  }
 }

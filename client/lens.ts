@@ -26,6 +26,12 @@ vec2 warp(vec4 lens,float phase,float wave,vec2 uv){
  vec2 aspect=vec2(clipPlane.z,1.);
  vec2 q=(uv-lens.xy)*aspect/lens.z;
  float r=length(q);
+ if(wave<0.){
+   if(r>1.5)return uv;
+   float fade=(1.-smoothstep(.2,1.5,r))*smoothstep(lens.w-1.6,lens.w+.4,depthAt(uv));
+   float n=sin(q.y*24.+wave+sin(q.x*13.+wave*.47))*cos(q.x*9.+q.y*6.-wave);
+   return uv+vec2(.004*n,.002*cos(q.x*12.+wave))*fade;
+ }
  if(r>4.6||r<.88)return uv;
  float edge=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
  float fade=smoothstep(.0,.038,edge)*(1.-smoothstep(2.9,4.6,r));

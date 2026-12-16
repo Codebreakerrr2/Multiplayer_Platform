@@ -50,7 +50,7 @@ export async function inspectMotion(trace: (Snapshot | GameEvent)[]) {
         effects.windup(e.power, actor.root.position, e.yaw)
         break
       case 'cast':
-        if (e.power !== 'core' && e.power !== 'lightning') effects.burst(e.power, e, e.yaw, e.range)
+        if (e.power !== 'core' && e.power !== 'lightning' && e.power !== 'fire') effects.burst(e.power, e, e.yaw, e.range)
         break
       case 'hurt':
         actor.play('hurt')

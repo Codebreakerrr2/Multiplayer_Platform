@@ -2,7 +2,7 @@ import type { Power, Player } from './game'
 
 export type Active = Exclude<Power, 'push'>
 export const bindings = ['RMT', 'Q', 'E'] as const
-export const preferred: Record<Active, number> = { pull: 0, core: 1, cut: 2, lightning: 1 }
+export const preferred: Record<Active, number> = { pull: 0, core: 1, cut: 2, lightning: 1, fire: 2 }
 const soloLevels = [0, 100, 245, 430, 675]
 const duoLevels = [0, 100, 215, 375, 575]
 export const thresholds = (solo: boolean) => (solo ? soloLevels : duoLevels)
@@ -13,11 +13,47 @@ type Card = {
   name: string
   effect: string
   icon: Power | 'blade' | 'bolt' | 'dash'
-  kind: 'unlock' | 'upgrade' | 'passive'
+  kind: 'unlock' | 'upgrade' | 'passive' | 'evolution'
   power?: Active
   requires: readonly string[]
 }
 export const cards = {
+  fire: {
+    name: 'Flammenwelle',
+    icon: 'fire',
+    kind: 'unlock',
+    power: 'fire',
+    requires: [],
+    effect: 'Entfessle einen Feuerfächer über 11 m. Getroffene Gegner brennen 3 s.',
+  },
+  hellfire: {
+    name: 'Höllenfeuer',
+    icon: 'fire',
+    kind: 'upgrade',
+    requires: ['fire'],
+    effect: 'Deine Flammen brennen 5 statt 3 Sekunden.',
+  },
+  spread: {
+    name: 'Flammenübertragung',
+    icon: 'fire',
+    kind: 'upgrade',
+    requires: ['fire'],
+    effect: 'Jeder direkt entzündete Gegner steckt einen Nachbarn an.',
+  },
+  inferno: {
+    name: 'Inferno-Stoß',
+    icon: 'fire',
+    kind: 'evolution',
+    requires: ['fire'],
+    effect: 'Almighty Push schleudert Gegner weiter und setzt sie in Brand.',
+  },
+  tempest: {
+    name: 'Gewitterkern',
+    icon: 'lightning',
+    kind: 'evolution',
+    requires: ['core', 'lightning'],
+    effect: 'Die Singularität schockt gefangene Gegner jede halbe Sekunde.',
+  },
   lightning: {
     name: 'Blitzkette',
     icon: 'lightning',
@@ -133,7 +169,7 @@ export const has = (p: Player, id: CardId) => !!p.progress?.owned.includes(id)
 export function equipped(p: Player, power: Power) {
   return (
     power === 'push' ||
-    (!p.wallet && !p.progress && power !== 'lightning') ||
+    (!p.wallet && !p.progress && power !== 'lightning' && power !== 'fire') ||
     !!(
       p.progress?.slots.includes(power) &&
       p.progress.owned.some((id) => {

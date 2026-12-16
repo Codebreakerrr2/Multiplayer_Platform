@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Simulation } from '../server/simulation'
-import { chainTargets, shock } from '../server/elements'
+import { chainTargets, shock, ignite, tickBurns } from '../server/elements'
 import { applyProgress } from '../server/progression'
 import { POWERS, type Power } from '../shared/game'
 import { type CardId } from '../shared/progression'
@@ -72,4 +72,54 @@ test('A fourth power goes into reserve and can be rebound without adding slots',
   assert.deepEqual(b.slots, ['pull', 'core', 'cut'])
   applyProgress(b, { kind: 'bind', power: 'lightning', slot: 1 }, 2)
   assert.deepEqual(b.slots, ['pull', 'lightning', 'cut'])
+})
+
+test('Fire cone rejects rear targets, burns without immobilizing, and respects the equipped slot', () => {
+  const { sim, s, p } = arena()
+  assert.equal(cast(sim, 'fire').length, 0)
+  const rear = sim['spawn'](69, -66, 'driver')
+  cast(sim, 'fire', ['fire', 'hellfire'])
+  const hot = s.enemies[0],
+    x = hot.x
+  assert.ok(hot.burning)
+  assert.equal(hot.burning.until, s.tick + 150)
+  assert.equal(rear.burning, undefined)
+  assert.equal(hot.hp, 41)
+  for (let i = 0; i < 15; i++) sim.step()
+  assert.equal(hot.hp, 31)
+  assert.ok(hot.x < x)
+  assert.equal(p.progress!.slots.length, 3)
+})
+test('Reigniting preserves the damage clock. A secondary burn cannot propagate', () => {
+  const { s, p } = arena()
+  p.progress!.owned = ['fire', 'spread']
+  const [a, b, c] = s.enemies
+  s.enemies = [a, b, c]
+  ignite(a, p, 0)
+  ignite(a, p, 12)
+  const hit: number[] = []
+  for (let i = 1; i <= 102; i++) {
+    s.tick = i
+    tickBurns(s, (e) => hit.push(e.id))
+  }
+  assert.equal(hit.filter((id) => id === a.id).length, 6)
+  assert.equal(a.burning, undefined)
+  assert.equal(b.burning?.spread, false)
+  assert.equal(c.burning, undefined)
+})
+test('Inferno and Tempest require their component powers and an evolution card', () => {
+  for (const evolved of [false, true]) {
+    const { sim, s } = arena()
+    cast(sim, 'push', evolved ? ['fire', 'inferno'] : ['fire'])
+    assert.equal(!!s.enemies[0].burning, evolved)
+    assert.ok(s.enemies[0].stagger)
+    const storm = arena()
+    cast(storm.sim, 'core', evolved ? ['core', 'lightning', 'tempest'] : ['core', 'lightning'])
+    assert.equal(!!storm.s.cores[0].electric, evolved)
+    for (let i = 0; i < 31; i++) storm.sim.step()
+    assert.equal(
+      storm.s.enemies.some((e) => !!e.shocked && e.hp < 95),
+      evolved,
+    )
+  }
 })

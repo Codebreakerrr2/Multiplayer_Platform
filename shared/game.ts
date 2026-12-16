@@ -24,6 +24,7 @@ import { WEST, HALF_X, HALF_Z, BLOCKS, BODY, groundAt } from './level'
 export { HALF_X, HALF_Z, BLOCKS, BODY, groundAt }
 
 export const POWERS = {
+  fire: { cost: 32, cooldown: 135, windup: 12, range: 11, label: 'Flammenwelle' },
   lightning: { cost: 28, cooldown: 110, windup: 10, range: 18, label: 'Blitzkette' },
   push: { cost: 0, cooldown: 26, windup: 3, range: 8, label: 'Stoß' },
   pull: { cost: 12, cooldown: 75, windup: 4, range: 13, label: 'Sog' },
@@ -96,6 +97,7 @@ export interface Player extends Motion {
   combo: 0 | 1 | 2 | 3
 }
 export interface Enemy extends Position {
+  burning?: { owner: string; until: number; next: number; spread: boolean }
   shocked?: { until: number; stunUntil: number; amplified: boolean }
   storm?: boolean
   id: number
@@ -124,6 +126,7 @@ export const LIFT_DELAY = 15
 export const ASCENT = 60
 export const ALTITUDE = 14
 export interface Core extends Position {
+  electric?: boolean
   origin: Position
   target: Point
   vx: number
@@ -200,6 +203,7 @@ export type GameEvent = Position &
         range: number
         airCut?: AirCut
         chain?: Position[]
+        inferno?: boolean
       }
     | {
         type: 'hit'

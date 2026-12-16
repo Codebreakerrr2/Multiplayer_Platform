@@ -6,6 +6,8 @@ import { gateX, offers, arcZone } from '../shared/survival'
 import { verdicts, builds, catchStride, type CrewRole } from '../shared/crew'
 import { TERRACES, GATES as gates } from '../shared/level'
 import {
+  MAX_PLAYERS,
+  MIN_COOP,
   BLOCKS,
   SLASHES,
   type Strike,
@@ -48,6 +50,7 @@ const at = (p: Position) => ({ x: p.x, y: p.y, z: p.z })
 function newPlayer(id: string, index: number): Player {
   return {
     id,
+    seat: index,
     ...atRest(8, -4 + index * 1.8),
     weapon: 'katana',
     ammo: {
@@ -299,8 +302,19 @@ export class Simulation {
 
   add(id: string) {
     const s = this.state
-    if (s.players.length >= (s.solo ? 1 : 2) || s.players.some((p) => p.id === id)) return
-    s.players.push(newPlayer(id, s.players.length))
+    if (
+      s.phase === 'playing' ||
+      s.players.length >= (s.solo ? 1 : MAX_PLAYERS) ||
+      s.players.some((p) => p.id === id)
+    )
+      return false
+    if (s.phase !== 'lobby') this.returnToLobby()
+    let seat = 0
+    while (s.players.some((p) => p.seat === seat)) seat++
+    s.players.push(newPlayer(id, seat))
+    s.players.sort((a, b) => a.seat - b.seat)
+    s.disconnected = false
+    return true
   }
 
   private clearWave() {
@@ -314,9 +328,18 @@ export class Simulation {
   remove(id: string) {
     const s = this.state
     if (!s.players.some((p) => p.id === id)) return
-    s.players = s.players.filter((p) => p.id !== id).map((p, index) => newPlayer(p.id, index))
-    s.phase = 'lobby'
+    s.players = s.players.filter((p) => p.id !== id)
+    this.controls.delete(id)
+    // Keep the remaining team's positions, drafts and ongoing environmental effects.
+    if (s.phase === 'playing' && s.players.length >= MIN_COOP) return
+    this.returnToLobby()
     s.disconnected = true
+  }
+
+  private returnToLobby() {
+    const s = this.state
+    s.players = s.players.map((p) => newPlayer(p.id, p.seat))
+    s.phase = 'lobby'
     this.clearWave()
   }
 
@@ -325,9 +348,9 @@ export class Simulation {
     const player = s.players.find((p) => p.id === id)
     if (!player || s.phase === 'playing') return
     player.ready = true
-    if (s.players.length !== (s.solo ? 1 : 2) || !s.players.every((p) => p.ready)) return
+    if (s.players.length < (s.solo ? 1 : MIN_COOP) || !s.players.every((p) => p.ready)) return
     this.clearWave()
-    s.players = s.players.map((p, index) => newPlayer(p.id, index))
+    s.players = s.players.map((p) => newPlayer(p.id, p.seat))
     for (const p of s.players)
       this.controls.set(p.id, { queue: [], taps: [], recover: 0, comboUntil: 0, invulnerable: 0 })
     s.phase = 'playing'

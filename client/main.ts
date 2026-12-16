@@ -4,7 +4,8 @@ import { Client, type Room } from '@colyseus/sdk'
 import { icon } from './icons'
 import { el } from './hud'
 import { sound } from './sound'
-import { HZ, type Snapshot, type GameEvent, type Input } from '../shared/game'
+import { uniforms } from './team'
+import { HZ, MAX_PLAYERS, MIN_COOP, type Snapshot, type GameEvent, type Input } from '../shared/game'
 import type { makeGame } from './game'
 
 // The menu is the only place to change the baked materials. A new scene
@@ -52,6 +53,13 @@ const menu = el('menu')
 const code = el<HTMLInputElement>('code')
 const ready = el<HTMLButtonElement>('ready')
 const hint = el('hint')
+const roster = el('roster')
+const seats = uniforms.map(({ accent }) => {
+  const seat = document.createElement('span')
+  seat.style.setProperty('--seat', accent)
+  roster.append(seat)
+  return seat
+})
 let room: Room | undefined
 let game: Awaited<ReturnType<typeof makeGame>> | undefined
 let gameLoading: Promise<void> | undefined
@@ -98,9 +106,9 @@ function disconnect(message?: string) {
 function lobby(s: Snapshot) {
   const me = s.players.find((p) => p.id === room?.sessionId)
   if (!me) return
-  const other = s.players.find((p) => p.id !== me.id)
+  const alone = s.players.length < MIN_COOP
   if (s.solo && s.phase === 'lobby') return
-  if (!s.solo && !other && document.pointerLockElement) document.exitPointerLock()
+  if (!s.solo && s.disconnected && !me.ready && document.pointerLockElement) document.exitPointerLock()
   const ended = s.phase === 'won' || s.phase === 'lost'
   if (playing && ended && s.run) {
     el('result').textContent =
@@ -124,7 +132,7 @@ function lobby(s: Snapshot) {
   } else if (playing && ended) {
     // A win outranks any defeat, then compare eliminations at equal survival time.
     const seconds = Math.floor((60 * HZ - s.left) / HZ)
-    const key = s.solo ? 'bestSolo' : 'bestDuo'
+    const key = s.solo ? 'bestSolo' : s.players.length === 2 ? 'bestDuo' : 'bestTeam' + s.players.length
     const score = seconds * 1000 + s.kills
     const previous = Number(localStorage.getItem(key) ?? 0)
     const best = Math.max(previous, score)
@@ -149,28 +157,34 @@ function lobby(s: Snapshot) {
   el('invite').hidden = s.solo || ended
   el('result').hidden = !ended
   el('record').hidden = !ended
-  el('count').textContent = s.solo ? 'Solo' : s.players.length + ' / 2'
+  el('count').textContent = s.solo ? 'Solo' : s.players.length + ' / ' + MAX_PLAYERS
+  roster.hidden = s.solo
+  if (!s.solo)
+    seats.forEach((seat, index) => {
+      const p = s.players.find((player) => player.seat === index)
+      const text = 'S' + (index + 1) + (p === me ? ' · Du' : '') + (p?.ready ? ' ✓' : p ? '' : ' · Frei')
+      if (seat.textContent !== text) seat.textContent = text
+      seat.classList.toggle('free', !p)
+      seat.classList.toggle('ready', !!p?.ready)
+    })
   el('readyText').textContent = me.ready ? 'Bereit' : s.phase === 'lobby' ? 'Bereit machen' : 'Revanche'
-  ready.disabled = !game || (!other && !s.solo) || me.ready
+  ready.disabled = !game || (alone && !s.solo) || me.ready
+  const confirmed = s.players.filter((p) => p.ready).length
   const info = s.solo
     ? s.phase === 'won'
       ? 'Aschenstadt ist sicher. Starte eine neue Partie mit der Revanche.'
       : 'Weiche mit C aus. Halte dir mit F den Rücken frei und wähle nach der ersten Welle eine Kraft.'
-    : !other
+    : alone
       ? s.disconnected
-        ? 'Dein Partner hat die Verbindung getrennt. Der Raum bleibt für einen neuen Beitritt offen.'
-        : 'Teile den Link oder den Raumcode mit deinem Partner.'
+        ? 'Verbindung getrennt. Du kannst den Raumcode erneut teilen.'
+        : 'Teile den Link oder den Raumcode mit bis zu drei Mitspielern.'
       : !game
-        ? 'Aschenstadt wird geladen …'
+        ? 'Aschental wird geladen …'
         : me.ready
-          ? 'Du bist bereit. Warte auf deinen Partner. Esc gibt die Maus frei.'
-          : other.ready
-            ? 'Dein Partner ist bereit. Mit deiner Bestätigung startet die Welle.'
-            : s.phase === 'lost'
-              ? 'Ihr seid beide gefallen. Bestätigt die Revanche zu zweit.'
-              : s.phase === 'won'
-                ? 'Ihr habt die Flut überlebt. Noch eine Runde?'
-                : 'Dein Partner ist da. Sobald ihr beide bereit seid, startet die Welle.'
+          ? confirmed + ' von ' + s.players.length + ' bereit. Esc gibt die Maus frei.'
+          : ended
+            ? 'Für die Revanche müssen alle im Raum bestätigen.'
+            : 'Wartet, bis alle im Raum sind. Sobald alle bereit sind, startet die Partie.'
   if (hint.textContent !== info) hint.textContent = info
 }
 
@@ -232,7 +246,7 @@ async function connect(id?: string, single = false) {
         disconnect(
           single
             ? 'Verbindung verloren. Bitte starte eine neue Runde.'
-            : 'Verbindung verloren. Du kannst mit dem Raumcode erneut beitreten.',
+            : 'Verbindung verloren. Sobald der Raum wieder offen ist, kannst du erneut beitreten.',
         )
     }
     joined.onLeave(lost)
@@ -267,7 +281,7 @@ async function connect(id?: string, single = false) {
       screen(id ? 'join' : 'home')
       error(
         id
-          ? 'Raum nicht gefunden, bereits voll oder nicht erreichbar. Prüfe den Code.'
+          ? 'Raum voll, Partie läuft bereits oder Code ungültig.'
           : 'Verbindung zum Spielserver fehlgeschlagen. Bitte versuche es erneut.',
       )
     }

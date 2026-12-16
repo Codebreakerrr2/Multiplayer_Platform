@@ -4,7 +4,7 @@ import type { Snapshot } from '../shared/game'
 import { WALKWAY } from '../shared/level'
 
 // No shared browser profile, injected game state or test-only server commands.
-const url = new URL(process.argv[2] ?? 'http://127.0.0.1:3000/')
+const url = new URL(process.argv[2] ?? 'http://127.0.0.1:3014/')
 url.searchParams.set('stats', '1')
 url.searchParams.set('classic', '1')
 const browsers: Browser[] = []
@@ -256,7 +256,7 @@ try {
   await a.waitForFunction(() => document.getElementById('readyText')?.textContent === 'Bereit')
   await b.click('#leave')
   await a.waitForFunction(
-    () => !document.pointerLockElement && document.getElementById('count')?.textContent === '1 / 2',
+    () => !document.pointerLockElement && document.getElementById('count')?.textContent === '1 / 4',
   )
   assert.equal(new URL(a.url()).searchParams.has('look'), false)
   await b.goto(a.url())

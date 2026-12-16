@@ -95,7 +95,7 @@ void main() {
 }`
 
 const magicLight = `
-uniform vec4 core0, core1, impulse;
+uniform vec4 core0, core1, core2, core3, impulse;
 uniform vec3 impulseTint;
 float pool(vec2 p, vec4 light) {
   if(light.w<=0.) return 0.;
@@ -104,7 +104,7 @@ float pool(vec2 p, vec4 light) {
   return falloff*falloff*light.w;
 }
 vec3 magic(vec2 p) {
-  float core=pool(p,core0)+pool(p,core1);
+  float core=pool(p,core0)+pool(p,core1)+pool(p,core2)+pool(p,core3);
   return vec3(.034,.32,.4)*min(1.85,core)+impulseTint*pool(p,impulse)*.68;
 }
 `

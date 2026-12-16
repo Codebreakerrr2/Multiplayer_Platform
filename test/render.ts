@@ -1,6 +1,6 @@
 import { chromium } from 'playwright-core'
 
-const url = new URL(process.argv[2] ?? 'http://127.0.0.1:3000/')
+const url = new URL(process.argv[2] ?? 'http://127.0.0.1:3014/')
 url.searchParams.set('stats', '1')
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,

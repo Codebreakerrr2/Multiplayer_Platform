@@ -2,13 +2,13 @@
 #game { touch-action:none; outline:none }
 #hud { --edge:clamp(14px,2.4vw,48px); pointer-events:none; font:600 19px var(--condensed); user-select:none }
 #hurt { background:radial-gradient(ellipse, transparent 37%,#ee3f1266 84%,#ed290fa8); opacity:0 }
-.objective,#ally,#vitals,.score,#notice,#watch,#partnerTag,#skills,#streak {
+.objective,#ally,#vitals,.score,#notice,#watch,.partnerTag,#skills,#streak {
   position:absolute; background:#15151be0; border: 1px solid #e7dece33;
   padding:10px 16px; border-radius:3px; box-shadow:0 3px 14px #17151a26;
 }
 .objective,#ally,#vitals,.health,.energy,.score,#skills,.skill { display:flex; align-items:center; gap:10px }
 .objective,#vitals,.score { top:var(--edge) }
-.objective,#skills,#notice,#watch,#partnerTag { left:50%; transform:translateX(-50%); white-space:nowrap }
+.objective,#skills,#notice,#watch,.partnerTag { left:50%; transform:translateX(-50%); white-space:nowrap }
 .objective { flex-direction:column; gap:0; padding:4px 21px 6px; border-top:3px solid var(--orange); background:linear-gradient(180deg,#17151bf2,#17151bc0) }
 #clock,.score b { font:italic 900 29px/1.1 var(--heavy); font-variant-numeric:tabular-nums }
 #clock.last { color:#ff955f }
@@ -25,9 +25,12 @@ meter { appearance:none; border:none; width:clamp(68px,11vw,195px); height:9px; 
 meter::-webkit-meter-bar { border:0; border-radius:0; background:none }
 meter::-webkit-meter-optimum-value { background:var(--bar,#fff6e3) }
 meter::-moz-meter-bar { background:var(--bar,#fff6e3) }
-#energy,#allyHealth { --bar:var(--teal) }
+#energy { --bar:var(--teal) }
 #ally { left:var(--edge); top:calc(var(--edge) + 74px); font-size:16px; padding:6px 10px }
-#ally svg { width:18px; color:var(--teal) }
+#ally { flex-direction:column; gap:4px; font-variant-numeric:tabular-nums }
+#ally div { display:grid; grid-template-columns:23px auto 25px; align-items:center; gap:6px; color:var(--bar) }
+#ally span { text-align:right }
+#ally .out { opacity:.63 }
 #ally meter { width:80px; height:6px }
 #skills { bottom:var(--edge); padding:0; gap:3px; background:none; border:none; box-shadow:none }
 .skill { padding:9px 13px; font-size:18px; background:linear-gradient(120deg,#17161af5,#24232ae6); border-bottom:2px solid var(--tone); box-shadow:0 3px 16px #0e0c1346; border-radius:2px }
@@ -47,14 +50,14 @@ meter::-moz-meter-bar { background:var(--bar,#fff6e3) }
 #hit { width:31px; height:31px; opacity:0; color:var(--teal) }
 #hit::after,#hit::before { content:''; position:absolute; inset:0 14px; border-block:9px solid; transform:rotate(45deg) }
 #hit::after { transform:rotate(-45deg) }
-#notice,#watch,#partnerTag { font-size:17px }
+#notice,#watch,.partnerTag { font-size:17px }
 #notice {
   top:calc(var(--edge) + 63px); right:var(--edge); left:auto; transform:none;
   padding:6px 11px; font-size:16px; border:0; border-right:2px solid var(--orange);
 }
 #notice:empty { display:none }
 #watch { top:17% }
-#partnerTag { padding:3px 8px; color:var(--teal); font-size:14px; transform:translate(-50%,-100%) }
+.partnerTag { padding:3px 8px; color:var(--teal); font-size:14px; transform:translate(-50%,-100%) }
 #resume { pointer-events:auto; background:#11101988; display:grid; place-items:center }
 .pause button { margin-top:14px; justify-content:center }
 #hud.spectate :is(#aim,#skills,#vitals,#notice) { display:none }

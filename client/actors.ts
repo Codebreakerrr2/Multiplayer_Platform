@@ -1192,7 +1192,7 @@ function tailor(
   return data
 }
 
-// world.ts feeds this scene material core0/core1 and impulse as
+// world.ts feeds this scene material all four core lights and impulse as
 // (world X, world Z, radius, intensity), plus the impulse's RGB colour.
 function crewPaint(scene: Scene) {
   const material = new ShaderMaterial(
@@ -1204,7 +1204,7 @@ function crewPaint(scene: Scene) {
       attribute vec3 position, normal;
       attribute vec4 color;
       uniform mat4 world, viewProjection;
-      uniform vec4 core0, core1, impulse;
+      uniform vec4 core0, core1, core2, core3, impulse;
       uniform vec3 impulseTint;
       varying vec3 vNormal, vPosition, vLocal, vGlow;
       varying vec4 vColor;
@@ -1222,7 +1222,7 @@ function crewPaint(scene: Scene) {
         vLocal=position;
         vColor=color;
         vGlow=.45*impulseTint*fade(p.xz,impulse)
-          +vec3(.04,.37,.45)*(fade(p.xz,core0)+fade(p.xz,core1));
+          +vec3(.04,.37,.45)*(fade(p.xz,core0)+fade(p.xz,core1)+fade(p.xz,core2)+fade(p.xz,core3));
       }
     `,
       fragmentSource: `
@@ -1294,6 +1294,8 @@ function crewPaint(scene: Scene) {
         'reaction',
         'core0',
         'core1',
+        'core2',
+        'core3',
         'impulse',
         'impulseTint',
       ],

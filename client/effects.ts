@@ -10,7 +10,7 @@ import { dodge, footfall } from './footprints'
 import { bladeTrail, strikes } from './bladeTrails'
 import type { Slash } from './heroBlade'
 import { createLens, type Rift, type Field } from './lens'
-import { DURATION } from '../shared/game'
+import { DURATION, MAX_PLAYERS } from '../shared/game'
 import { contour, singularity, pressureWave } from './singularity'
 
 const tau = 2 * Math.PI
@@ -373,8 +373,8 @@ export function createEffects(scene: Scene) {
   const blood = new Blood()
   const spray = new Trails(scene, true)
   const lens = createLens(scene)
-  const shells = [pressureWave(scene), pressureWave(scene)]
-  const fields = [singularity(scene), singularity(scene)]
+  const shells = Array.from({ length: MAX_PLAYERS }, () => pressureWave(scene))
+  const fields = Array.from({ length: MAX_PLAYERS }, () => singularity(scene))
   const impulse = new PointLight('Impulslicht', new Vector3(), scene)
   impulse.range = 5.2
   impulse.intensity = 0
@@ -384,7 +384,7 @@ export function createEffects(scene: Scene) {
   const pulses: Pulse[] = []
 
   // Only the strongest current pulse lights the deck. Sharing the light keeps
-  // the shader cost fixed when the two players cast at the same time.
+  // the shader cost fixed when multiple players cast at the same time.
   function illuminate(kind: 'cut' | 'push' | 'pull', p: Pulse) {
     const fade = clamp(1 - p.age / 0.3)
     const intensity = (kind === 'cut' ? 1.1 : 0.92) * fade * fade

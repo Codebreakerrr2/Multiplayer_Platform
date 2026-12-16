@@ -1,12 +1,11 @@
 import { Simulation } from '../server/simulation'
 import { HZ } from '../shared/game'
 import assert from 'node:assert/strict'
-for (const solo of [true, false]) {
-  const sim = new Simulation(solo, false, false, true)
-  for (const id of solo ? ['a'] : ['a', 'b']) {
-    sim.add(id)
-    sim.ready(id)
-  }
+for (const count of process.argv.includes('--squad') ? [4] : [1, 2]) {
+  const sim = new Simulation(count === 1, false, false, true)
+  const ids = ['a', 'b', 'c', 'd'].slice(0, count)
+  for (const id of ids) sim.add(id)
+  for (const id of ids) sim.ready(id)
   const s = sim.state,
     seen = new Set<number>()
   let giants = 0,
@@ -24,7 +23,7 @@ for (const solo of [true, false]) {
       seen.add(e.id)
       if (e.storm) giants++
       else if (e.kind === 'hammerBoss') judges++
-      sim['damage'](e, 'a', 'arc', 5000, 0)
+      sim['damage'](e, count === 4 ? ids[seen.size % count] : 'a', 'arc', 5000, 0)
     }
     sim.step()
     ms.push(performance.now() - t)
@@ -35,7 +34,7 @@ for (const solo of [true, false]) {
     if (d.defeated === d.budget && last !== d.budget) {
       last = d.budget
       console.log({
-        solo,
+        players: count,
         last,
         peak,
         seconds: (s.tick - d.start) / HZ,

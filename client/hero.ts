@@ -1,3 +1,4 @@
+import { uniforms } from './team'
 import { HERO_SCALE } from '../shared/camera'
 import { Bone } from '@babylonjs/core/Bones/bone'
 import { Skeleton } from '@babylonjs/core/Bones/skeleton'
@@ -74,7 +75,8 @@ function rig(scene: Scene) {
 
 // Tailored ovals, tapering curves and cloth sections share one skinned draw.
 // Vertex alpha selects cloth (1), inlay (2), skin (3) or hair (4).
-function outfit(partner: boolean) {
+function outfit(seat: number) {
+  const partner = seat % 2 === 1
   const pos: number[] = [],
     indices: number[] = [],
     colors: number[] = []
@@ -177,10 +179,7 @@ function outfit(partner: boolean) {
   const ivory = 0xe7d5b6,
     seam = pigment(rescue.shirt),
     sole = pigment(rescue.shoes)
-  const shell = partner ? 0x718e84 : 0x993636
-  const fold = partner ? 0x374947 : 0x65262b
-  const highlight = partner ? 0x95ab9e : 0xb54b42
-  const scarf = partner ? 0x89aa99 : 0xcb443b
+  const { shell, fold, highlight, scarf } = uniforms[seat]
   const leather = 0x4c3733,
     hide = 0x695046,
     gold = 0xc39a62
@@ -1317,7 +1316,7 @@ function cel(scene: Scene) {
       varying vec3 vNormal, vPosition, vRest;
       varying vec4 vColor;
       uniform vec3 eye, aura, impulseTint;
-      uniform vec4 core0, core1, impulse;
+      uniform vec4 core0, core1, core2, core3, impulse;
       uniform float pulse, cameraFade;
       const vec3 lamp = ${isViolet ? 'vec3(.92,.9,1.04)' : 'vec3(1.08,.94,.79)'};
       const vec3 sky = ${isViolet ? 'vec3(.68,.69,.87)' : 'vec3(.73,.73,.77)'};
@@ -1371,7 +1370,7 @@ function cel(scene: Scene) {
           tint*=weave;
           tint+=lamp*.038*smoothstep(.53,.84,edge)*lit;
         }
-        float pool=reflected(core0,1.7,n,edge)+reflected(core1,1.7,n,edge);
+        float pool=reflected(core0,1.7,n,edge)+reflected(core1,1.7,n,edge)+reflected(core2,1.7,n,edge)+reflected(core3,1.7,n,edge);
         tint+=vec3(.075,.24,.31)*min(pool,1.55);
         tint+=impulseTint*reflected(impulse,1.1,n,edge)*.48+.034*aura*pulse;
         tint*=1.-.46*smoothstep(.83,.97,edge);
@@ -1393,6 +1392,8 @@ function cel(scene: Scene) {
         'aura',
         'core0',
         'core1',
+        'core2',
+        'core3',
         'impulse',
         'impulseTint',
       ],
@@ -1435,12 +1436,13 @@ const charge = {
   cut: new Color3(0.52, 0.63, 0.95),
   dash: new Color3(0.1, 0.78, 1),
 }
-export function createHero(scene: Scene, partner: boolean) {
+export function createHero(scene: Scene, slot: boolean | number) {
+  const seat = Number(slot)
   const root = new TransformNode('Hafenwacht', scene)
   const model = new Mesh('Flutläuferin', scene)
   model.parent = root
   root.scaling.setAll(HERO_SCALE)
-  outfit(partner).applyToMesh(model)
+  outfit(seat).applyToMesh(model)
   model.isPickable = false
   const material = cel(scene)
   model.material = material
@@ -1561,7 +1563,7 @@ export function createHero(scene: Scene, partner: boolean) {
         impact = strike * hold + blade.impact
       const energy =
         (windup * 0.36 + impact * 0.77) * (technique && action !== 'cut' ? 0.54 : 1) + dash * 0.42
-      const breath = Math.sin(time * 2.7 + (partner ? 1.2 : 0))
+      const breath = Math.sin(time * 2.7 + seat * 1.2)
       const altitude = motion?.height ?? 0
       shadow.position.y = -altitude / HERO_SCALE
       shadow.visibility = 1 / (1 + altitude * 0.95)
@@ -1592,11 +1594,7 @@ export function createHero(scene: Scene, partner: boolean) {
         0.12 * drive + 0.12 * rush + 0.23 * fall - 0.11 * land,
         0.05 * Math.cos(time * 3.5) - 0.12 * side,
       )
-      const blink = Math.max(
-        dead,
-        hurt,
-        ease(1 - Math.abs(((time + (partner ? 1 : 0)) % 3.8) - 3.6) * 11) * (1 - impact),
-      )
+      const blink = Math.max(dead, hurt, ease(1 - Math.abs(((time + seat) % 3.8) - 3.6) * 11) * (1 - impact))
       b[22].setScale(lid.set(1, 1 - 0.997 * blink, 1))
       b[23].setPosition(lid.set(0, 0.145 - 0.021 * blink, 0.129 + 0.006 * blink))
       b[23].setScale(lid.set(1, 1 - 0.59 * blink, 1))

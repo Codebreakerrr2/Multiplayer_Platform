@@ -6,7 +6,7 @@ import type { Snapshot, GameEvent } from '../shared/game'
 
 // The route is driven exclusively by real keyboard and mouse events against
 // the regular Solo room. Read #game's optional diagnostics for the verdict.
-const url = new URL(process.argv[2] ?? 'http://127.0.0.1:3000')
+const url = new URL(process.argv[2] ?? 'http://127.0.0.1:3014')
 url.searchParams.set('stats', '1')
 const out = process.env.CAPTURE_DIR
 const browser = await chromium.launch({

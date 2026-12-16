@@ -7,7 +7,7 @@ import { HZ, MATCH, RUN, distance, type GameEvent, type Input, type Snapshot } f
 import { WALKWAY } from '../shared/level'
 
 // Run against a normal server. Both clients see only messages sent over the wire.
-const endpoint = process.argv[2] ?? 'http://127.0.0.1:3000'
+const endpoint = process.argv[2] ?? 'http://127.0.0.1:3014'
 const connections: Room[] = []
 
 function observe(room: Room) {
@@ -48,6 +48,83 @@ async function checkSolo() {
   await a.room.leave()
 }
 
+async function checkSquad() {
+  const host = observe(await new Client(endpoint).create('kai', {}))
+  const id = host.room.roomId
+  const peers = [host]
+  for (let i = 1; i < 4; i++) peers.push(observe(await new Client(endpoint).joinById(id)))
+  const latest = () => Array.from(host.frames.values()).at(-1)!
+  const locked = async () =>
+    assert.rejects(new Client(endpoint).joinById(id).then(observe), {
+      code: ErrorCode.MATCHMAKE_INVALID_ROOM_ID,
+    })
+  await until('Vier Plätze in der Koop-Lobby', () => latest()?.players.length === 4)
+  await locked()
+  for (const peer of peers.slice(0, 3)) peer.room.send('ready')
+  await until(
+    'Drei bereit, die Lobby wartet auf die vierte Person',
+    () => latest().phase === 'lobby' && latest().players.filter((p) => p.ready).length === 3,
+  )
+  peers[3].room.send('ready')
+  await until('Alle vier starten im Busdepot', () =>
+    peers.every((p) => Array.from(p.frames.values()).some((s) => s.phase === 'playing' && s.run?.wave === 1)),
+  )
+  for (const [i, p] of peers.entries())
+    p.room.send('input', {
+      seq: 1,
+      round: latest().round,
+      forward: 0,
+      right: 0,
+      yaw: Math.PI / 2 + i * 0.05,
+      pitch: 0,
+      sprint: false,
+      jump: false,
+      dash: false,
+      power: 'push',
+      melee: false,
+    } satisfies Input)
+  await until('Vier getrennte Eingaben und vier bestätigte Stöße auf allen Clients', () =>
+    peers.every(
+      (p) =>
+        new Set(
+          p.events
+            .filter((e) => e.type === 'cast' && e.power === 'push')
+            .map((e) => ('player' in e ? e.player : '')),
+        ).size === 4,
+    ),
+  )
+  const frame = latest()
+  await until('Identischer Spielzustand bei vier Clients', () => peers.every((p) => p.frames.has(frame.tick)))
+  for (const peer of peers) assert.deepEqual(peer.frames.get(frame.tick), frame)
+  assert(frame.players.every((p, i) => p.seat === i && p.ack === 1 && p.id === peers[i].room.sessionId))
+  await peers[1].room.leave()
+  await until(
+    'Nach Ausstieg zu dritt in derselben Welle',
+    () =>
+      latest().phase === 'playing' &&
+      latest().players.length === 3 &&
+      latest().run?.started === frame.run?.started,
+  )
+  await locked()
+  await peers[2].room.leave()
+  await until(
+    'Weiter zu zweit mit den ursprünglichen Plätzen',
+    () =>
+      latest().phase === 'playing' &&
+      latest()
+        .players.map((p) => p.seat)
+        .join() === '0,3',
+  )
+  await peers[3].room.leave()
+  await until(
+    'Letzter Spieler zurück in offener Lobby',
+    () => latest().phase === 'lobby' && latest().players.length === 1,
+  )
+  const guest = observe(await new Client(endpoint).joinById(id))
+  await until('Erneute Einladung über denselben Code', () => latest().players.length === 2)
+  await Promise.all([guest.room.leave(), host.room.leave()])
+}
+
 async function checkDuo() {
   const a = observe(await new Client(endpoint).create('kai', { classic: true }))
   const id = a.room.roomId
@@ -55,9 +132,6 @@ async function checkDuo() {
     code: ErrorCode.MATCHMAKE_INVALID_CRITERIA,
   })
   let b = observe(await new Client(endpoint).joinById(id))
-  await assert.rejects(new Client(endpoint).joinById(id).then(observe), {
-    code: ErrorCode.MATCHMAKE_INVALID_ROOM_ID,
-  })
   assert.notEqual(a.room.sessionId, b.room.sessionId)
 
   // Compare matching simulation ticks, independent of delivery time on each socket.
@@ -85,12 +159,15 @@ async function checkDuo() {
 
   a.room.send('ready')
   await both(
-    'Privater Raum mit zwei Plätzen',
+    'Zwei Spieler in der privaten Lobby',
     (s) => s.phase === 'lobby' && s.players.length === 2 && me(s).ready,
   )
   b.room.send('ready')
   const start = await both('Gemeinsamer Start', (s) => s.phase === 'playing' && s.enemies.length > 0)
 
+  await assert.rejects(new Client(endpoint).joinById(id).then(observe), {
+    code: ErrorCode.MATCHMAKE_INVALID_ROOM_ID,
+  })
   function control(peer: typeof a, state: Snapshot = start) {
     let seq = 0
     const player = state.players.find((p) => p.id === peer.room.sessionId)!
@@ -610,6 +687,7 @@ async function checkSurvivalDuo() {
 }
 
 try {
+  await checkSquad()
   await checkSurvivalDuo()
   await checkJudge()
   await checkAcid()

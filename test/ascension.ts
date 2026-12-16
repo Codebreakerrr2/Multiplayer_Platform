@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert'
 import type { Snapshot } from '../shared/game'
 
 // Run against the normal production server. The partner uses only public room inputs.
-const url = process.argv[2] ?? 'http://127.0.0.1:3000'
+const url = process.argv[2] ?? 'http://127.0.0.1:3014'
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
   for (const dual of [false, true]) {

@@ -1,3 +1,4 @@
+import { uniforms } from './team'
 import { ProgressMenu } from './progressMenu'
 import { closeMap } from './valleyMap'
 import { atGate, atService, nearby, available, offers, trialReward } from '../shared/survival'
@@ -41,8 +42,13 @@ import {
   type Snapshot,
 } from '../shared/game'
 
-export function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeof createEffects>) {
-  const model = createHero(scene, partner)
+export function avatar(
+  scene: Scene,
+  partner: boolean,
+  effects: ReturnType<typeof createEffects>,
+  seat = Number(partner),
+) {
+  const model = createHero(scene, seat)
   const { root } = model
   let action: Parameters<typeof model.update>[3] = null
   let age = 0,
@@ -64,7 +70,8 @@ export function avatar(scene: Scene, partner: boolean, effects: ReturnType<typeo
     get ninja() {
       return model.ninja
     },
-    reset() {
+    reset(remote = partner) {
+      partner = remote
       model.reset()
       action = null
       first = grounded = true
@@ -187,15 +194,26 @@ export async function makeGame(send: (input: Input) => void) {
   const weather = valley ? storm(scene, software || quality.value === 'low') : undefined
   const environment = buildWorld(scene, valley)
   const effects = createEffects(scene)
-  const local = avatar(scene, false, effects),
-    other = avatar(scene, true, effects)
+  // Pool at most one rig per seat across rematches and room changes.
+  type Actor = ReturnType<typeof avatar>
+  const rigs: Actor[] = [avatar(scene, false, effects)]
+  const actors = new Map<string, Actor>()
+  let local = rigs[0]
+  const tags = uniforms.map(({ accent }, seat) => {
+    const tag = document.createElement('span')
+    tag.className = 'partnerTag'
+    tag.textContent = '◆  S' + (seat + 1)
+    tag.style.color = accent
+    tag.hidden = true
+    el('partnerTags').append(tag)
+    return tag
+  })
   let judgeGait: { id: number; phase: number; stride: number; foot: number; travel: number } | undefined
   const danger = hazards(scene)
   const enemies = crowd(scene, (p) => sound('bodyDrop', p))
   const controls = new Controls(canvas)
   const progressMenu = new ProgressMenu(controls)
-  const label = el('partnerTag'),
-    notice = el('notice'),
+  const notice = el('notice'),
     arrow = el('incoming')
   let timeline = new Timeline(),
     prediction = new Prediction(),
@@ -224,7 +242,7 @@ export async function makeGame(send: (input: Input) => void) {
   const bladeAudio = new Map<string, { due: number; step: Strike; where?: Point }>()
   let lastInput = 0,
     timer = 0
-  let state: Snapshot, me: Player, ally: Player | undefined
+  let state: Snapshot, me: Player, watching: Player
   const profile = new URLSearchParams(location.search).has('stats')
   function resize() {
     const budget =
@@ -258,11 +276,12 @@ export async function makeGame(send: (input: Input) => void) {
     collapsed.clear()
     bladeAudio.clear()
     anticipation = 0
-    local.reset()
-    other.reset()
+    for (const actor of actors.values()) actor.reset()
+    actors.clear()
+    for (const tag of tags) tag.hidden = true
     danger.reset()
     enemies.reset()
-    label.hidden = el('hud').hidden = true
+    el('hud').hidden = true
   }
 
   function snapshot(s: Snapshot, id: string) {
@@ -299,7 +318,22 @@ export async function makeGame(send: (input: Input) => void) {
         )
       }
     }
-    ally = state.players.find((p) => p.id !== id)
+    watching = me.hp ? me : (state.players.find((p) => p.hp) ?? me)
+    for (const [key, actor] of actors) {
+      if (s.players.some((p) => p.id === key)) continue
+      actor.reset()
+      actors.delete(key)
+      contacts.delete(key)
+      bladeAudio.delete(key)
+      chargeHands.delete(key)
+    }
+    for (const p of s.players) {
+      if (actors.has(p.id)) continue
+      const actor = (rigs[p.seat] ??= avatar(scene, p.id !== id, effects, p.seat))
+      actor.reset(p.id !== id)
+      actors.set(p.id, actor)
+    }
+    local = actors.get(id)!
     if (!running) {
       prediction = new Prediction()
       timeline = new Timeline()
@@ -313,8 +347,6 @@ export async function makeGame(send: (input: Input) => void) {
       }
       showHint = true
       notice.textContent = ''
-      other.reset()
-      local.reset()
       running = true
       el('hud').hidden = false
       resize()
@@ -334,7 +366,7 @@ export async function makeGame(send: (input: Input) => void) {
     timeline.push(state)
     prediction.reconcile(me)
     progressMenu.update(state, me)
-    updateHud(state, me, ally)
+    updateHud(state, me, watching)
   }
 
   function event(e: GameEvent) {
@@ -374,7 +406,7 @@ export async function makeGame(send: (input: Input) => void) {
         d[key] = String(Number(d[key] ?? 0) + 1)
       }
     }
-    const actor = self ? local : other
+    const actor = actors.get(e.player)
     const where = self ? undefined : e
     const now = performance.now()
     switch (e.type) {
@@ -382,7 +414,7 @@ export async function makeGame(send: (input: Input) => void) {
         sound(e.gun === 'rifle' ? 'rifleReload' : e.gun === 'pistol' ? 'magazine' : 'shell', where)
         break
       case 'shot':
-        actor.fire(e.gun)
+        actor?.fire(e.gun)
         sound(e.gun, where)
         if (self) {
           targets = damage = heads = 0
@@ -397,6 +429,7 @@ export async function makeGame(send: (input: Input) => void) {
           showHint = false
           anticipation = 0
         }
+        if (!actor) return
         actor.align(name, e.yaw)
         effects.windup(name, actor.root.position, e.yaw)
         bladeAudio.set(e.player, {
@@ -407,7 +440,7 @@ export async function makeGame(send: (input: Input) => void) {
         break
       }
       case 'slash': {
-        actor.contact(e.step, e.yaw)
+        actor?.contact(e.step, e.yaw)
         const name = `slash${e.step}` as const
         if (bladeAudio.delete(e.player)) sound(name, where)
         effects.burst(name, e, e.yaw, e.range)
@@ -424,6 +457,7 @@ export async function makeGame(send: (input: Input) => void) {
       }
       case 'windup':
         if (self) showHint = false
+        if (!actor) return
         actor.play(e.power, e.yaw)
         effects.windup(e.power, actor.root.position, e.yaw)
         if (e.power === 'cut') sound('charge', where)
@@ -435,7 +469,7 @@ export async function makeGame(send: (input: Input) => void) {
         break
       case 'cast':
         if (e.power === 'core') {
-          effects.preview(null)
+          if (self) effects.preview(null)
           sound('pull', where)
           sound('core', { x: e.x + Math.sin(e.yaw) * e.range, z: e.z + Math.cos(e.yaw) * e.range })
         } else {
@@ -450,7 +484,7 @@ export async function makeGame(send: (input: Input) => void) {
       case 'dash':
         bladeAudio.delete(e.player)
         if (!self) {
-          actor.play('dash', ally?.yaw)
+          actor?.play('dash', e.yaw)
           effects.burst('dash', e, e.yaw, DASH_RANGE)
           sound('dash', e)
         }
@@ -465,7 +499,7 @@ export async function makeGame(send: (input: Input) => void) {
       case 'hit': {
         enemies.hit(e)
         if (e.zone === 'heart') sound('clang', e)
-        if (e.source === 'katana' && e.blade) {
+        if (actor && e.source === 'katana' && e.blade) {
           const prior = contacts.get(e.player)
           if (
             !prior ||
@@ -515,7 +549,7 @@ export async function makeGame(send: (input: Input) => void) {
         break
       }
       case 'hurt':
-        actor.play('hurt')
+        actor?.play('hurt')
         sound('hurt', where)
         if (self) {
           feedback('hurt')
@@ -630,27 +664,27 @@ export async function makeGame(send: (input: Input) => void) {
     const { a, b, alpha } = timeline.sample(dt)
     const input = controls.read(state.round, seq + 1, false)
     const hero = me.hp ? prediction.sample(input, debt) : me
-    const sprint = hero.grounded && !hero.dashLeft && Math.hypot(hero.vx, hero.vz) > RUN + 0.7
     local.pose(hero, me, controls.pitch, controls.yaw, t, dt, now < anticipation)
     let eye = hero,
       yaw = controls.yaw,
       pitch = controls.pitch
-    if (ally) {
-      const before = a.players.find((p) => p.id === ally!.id)!
-      const after = b.players.find((p) => p.id === ally!.id)!
+    for (const teammate of state.players) {
+      if (teammate.id === me.id) continue
+      const before = a.players.find((p) => p.id === teammate.id) ?? teammate
+      const after = b.players.find((p) => p.id === teammate.id) ?? teammate
       const partner = blendPlayer(before, after, alpha)
-      other.pose(partner, ally, partner.pitch, partner.yaw, t, dt)
-      if (!me.hp) {
+      actors.get(teammate.id)!.pose(partner, teammate, partner.pitch, partner.yaw, t, dt)
+      if (teammate === watching) {
         eye = partner
         yaw = partner.yaw
         pitch = partner.pitch
       }
     }
+    const sprint = eye.grounded && !eye.dashLeft && Math.hypot(eye.vx, eye.vz) > RUN + 0.7
     const view = boom.pose(eye, yaw, pitch, sprint, dt, t)
     camera.position.set(view.x, view.y, view.z)
     const gap = distance(eye, view)
-    local.cameraDistance(me.hp ? gap : Infinity)
-    other.cameraDistance(me.hp ? Infinity : gap)
+    for (const [id, actor] of actors) actor.cameraDistance(id === watching.id ? gap : Infinity)
     const cores = a.cores
       .filter((c) => !collapsed.has(c.owner))
       .map((c) => {
@@ -666,7 +700,7 @@ export async function makeGame(send: (input: Input) => void) {
       })
     const hands = []
     for (const [id, start] of chargeHands) {
-      const actor = id === me.id ? local : other,
+      const actor = actors.get(id)!,
         age = (now - start) / 1000
       const core = cores.find((c) => c.owner === id)
       if (age > 1.3 || (core && (core.duration ?? DURATION) - core.life >= 5)) {
@@ -724,7 +758,7 @@ export async function makeGame(send: (input: Input) => void) {
     danger.update(a, a.tick + (b.tick - a.tick) * alpha)
     enemies.update(t, dt, a, b, alpha, eye, view)
     for (const [id, hit] of contacts) {
-      const tip = (id === me.id ? local : other).bladeTip()
+      const tip = actors.get(id)!.bladeTip()
       if (hit.blade && hit.blade.step !== 'cut') effects.edge(tip, hit, hit.blade.step)
     }
     contacts.clear()
@@ -761,6 +795,8 @@ export async function makeGame(send: (input: Input) => void) {
       canvas.dataset.y = String(me.y)
       canvas.dataset.grounded = String(me.grounded)
       canvas.dataset.ninja = String(local.ninja)
+      canvas.dataset.heroes = String(actors.size)
+      canvas.dataset.watching = String(watching.seat + 1)
       canvas.dataset.speed = String(Math.hypot(me.vx, me.vz))
       canvas.dataset.vy = String(me.vy)
       canvas.dataset.draws = String(engine._drawCalls.current)
@@ -774,19 +810,30 @@ export async function makeGame(send: (input: Input) => void) {
       )
       canvas.dataset.triangles = String(scene.getActiveIndices() / 3)
     }
-    label.hidden = true
-    if (ally?.hp && me.hp) {
-      const anchor = other.root.position.clone()
-      anchor.y += 2.15
+    for (const tag of tags) tag.hidden = true
+    for (const p of state.players) {
+      if (!p.hp || p.id === watching.id) continue
+      const anchor = actors.get(p.id)!.root.position.clone()
+      anchor.y += 2.25
       const pos = Vector3.Project(
         anchor,
         Matrix.IdentityReadOnly,
         scene.getTransformMatrix(),
         camera.viewport.toGlobal(canvas.clientWidth, canvas.clientHeight),
       )
-      label.hidden = pos.z < 0 || pos.z > 1 || pos.y < 0
-      label.style.left = pos.x + 'px'
-      label.style.top = pos.y + 'px'
+      if (
+        pos.z < 0 ||
+        pos.z > 1 ||
+        pos.y < 0 ||
+        pos.y > canvas.clientHeight ||
+        pos.x < 0 ||
+        pos.x > canvas.clientWidth
+      )
+        continue
+      const tag = tags[p.seat]
+      tag.hidden = false
+      tag.style.left = pos.x + 'px'
+      tag.style.top = pos.y + 'px'
     }
   }
 

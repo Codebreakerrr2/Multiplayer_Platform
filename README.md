@@ -1,6 +1,6 @@
 # Himmelsflut · Aschenstadt
 
-**Überlebe fünf Wellen zwischen Aschenhof und Windhof.** Solo und Koop starten auf der Ostseite des Friedhofs. Am Ende jeder Welle bleiben zehn Sekunden für Käufe und einen Positionswechsel. Wer noch steht, erhält bis zu 25 Lebenspunkte zurück. In Welle fünf kommt der Eisenrichter.
+**Überlebe fünf Wellen zwischen Aschenhof und Windhof.** Solo und Koop mit bis zu vier Personen starten am Busdepot. Am Ende jeder Welle bleiben zehn Sekunden für Käufe und einen Positionswechsel. Wer noch steht, erhält bis zu 25 Lebenspunkte zurück. In Welle fünf kommt der Eisenrichter.
 
 Du startest mit Katana und Pistole. **1** zieht das Katana, **2** die aktuelle Schusswaffe. Der Waffenstand liegt vor dem Tor auf der linken Seite. Ein Kauf ersetzt deine bisherige Schusswaffe. Der Munitionsvorrat gilt pro Waffe für die ganze Partie.
 
@@ -8,14 +8,14 @@ Du startest mit Katana und Pistole. **1** zieht das Katana, **2** die aktuelle S
 | --- | --- | ---: | --- |
 | Waffenstand | G | 700 | Schrotflinte |
 | Waffenstand | B | 1.100 | Sturmgewehr |
-| Altstadttor | G | 950 | Öffnet den Weg zum Altmarkt für beide Spieler |
+| Altstadttor | G | 950 | Öffnet den Weg zum Altmarkt für das gesamte Team |
 | Titanherz am Altmarkt | G | 1.200 | Heilt dich und erhöht dein maximales Leben auf 150 |
 
-Jeder Abschuss bringt je nach Gegner 100 bis 1.500 Flutmarken. Ein tödlicher Kopftreffer bringt weitere 35. Wer beim Ausschalten geholfen hat, bekommt 60 % des Grundwerts. Dazu kommen für beide pro Welle 350 plus 50 mal die Wellennummer. Die Revanche setzt Guthaben, Ausrüstung, Tor und Titanherz zurück.
+Jeder Abschuss bringt je nach Gegner 100 bis 1.500 Flutmarken. Ein tödlicher Kopftreffer bringt weitere 35. Wer beim Ausschalten geholfen hat, bekommt 60 % des Grundwerts. Dazu kommen für alle pro Welle 350 plus 50 mal die Wellennummer. Die Revanche setzt Guthaben, Ausrüstung, Tor und Titanherz zurück.
 
 Im Altmarkt führen Gassen zwischen sechs Häusern zu Marktständen, einem Brunnen und einem erhöhten Weg. Am Brunnen teilt sich die Straße. Links geht es über den gedeckten Nordsteg, rechts durch Stollen 07. Beide Wege führen zum Windhof. Die Scheune hat vorne und hinten ein offenes Tor. Die glühenden Risse im Asphalt sind rein optisch.
 
-[Abnahme der fünf Wellen](docs/ashen-survival-m1.md) · [Übersicht und Spielbilder](docs/aschenhof.md) · [Abendrot](http://localhost:3000/?look=a) · [Mondlicht](http://localhost:3000/?look=b)
+[Abnahme der fünf Wellen](docs/ashen-survival-m1.md) · [Übersicht und Spielbilder](docs/aschenhof.md) · [Abendrot](http://localhost:3014/?look=a) · [Mondlicht](http://localhost:3014/?look=b)
 
 ![Vom Nordkai zum Windhof](docs/nordkai.jpg)
 
@@ -30,7 +30,7 @@ npm ci
 npm run dev
 ```
 
-Im vorhandenen Checkout genügen auf diesem Branch die letzten beiden Befehle. Öffne [localhost auf Port 3000](http://localhost:3000) und wähle **Solo starten**. Vite liefert den Babylon.js-Client aus. Der Colyseus-Server läuft im selben Prozess. Auch Solo benötigt diesen Server. Starte lokal nur einen Entwicklungsserver gleichzeitig, da Vite einen eigenen WebSocket-Port belegt. Nach Serveränderungen den Prozess neu starten.
+Im vorhandenen Checkout genügen auf diesem Branch die letzten beiden Befehle. Öffne [localhost auf Port 3014](http://localhost:3014) und wähle **Solo starten**. Vite liefert den Babylon.js-Client aus. Der Colyseus-Server läuft im selben Prozess. Auch Solo benötigt diesen Server. Starte lokal nur einen Entwicklungsserver gleichzeitig, da Vite einen eigenen WebSocket-Port belegt. Nach Serveränderungen den Prozess neu starten.
 
 ## Der erste Versuch
 
@@ -60,16 +60,17 @@ Jede Figur startet mit 100 Leben und 100 Energie. Pro Sekunde kommen zehn Energi
 
 Unter **Optionen** stellst du Lautstärke, Mausempfindlichkeit und 3D-Auflösung ein. Die Automatik begrenzt auf erkannten Software-Renderern die Pixelzahl stärker. Wenn die Mausfreigabe des Browsers blockiert ist, klicke **Weiterspielen** und drehe die Kamera mit gedrücktem Mausrad.
 
-## Zu zweit spielen
+## Koop mit zwei bis vier Spielern
 
-1. Beide öffnen dieselbe erreichbare Spieladresse. Im lokalen Netz geht das über die LAN-Adresse des Rechners mit dem Server und Port 3000, sofern die Firewall dies zulässt. Auf zwei Rechnern führt `localhost` jeweils zum eigenen Rechner.
-2. Wähle **Koop-Raum erstellen** und **Link kopieren**. Dein Partner öffnet den Link. Alternativ gibt er unter **Raum beitreten** den zehnstelligen Code ein. Der Raum ist ungelistet. Wer den Code kennt, kann den freien Platz belegen.
-3. Sobald die Szene geladen ist, klicken beide **Bereit machen**. Deine Figur trägt Karminrot, dein Partner Salbeigrün. Wer ausscheidet, sieht dem anderen zu. Es reicht, wenn eine Person die Minute überlebt.
-4. Bei Sieg oder Niederlage wählen beide **Revanche**. Verlässt jemand die Partie oder verliert die Verbindung, endet der Versuch. Solange eine Person in der Lobby bleibt, funktioniert der bisherige Link für den Wiedereinstieg.
+1. Alle öffnen dieselbe Spieladresse. Im lokalen Netz funktioniert die LAN-Adresse des Rechners mit dem Server und Port 3014, sofern die Firewall dies zulässt. Auf jedem Rechner verweist `localhost` auf das eigene Gerät.
+2. Wähle **Koop-Raum erstellen**. Teile den Link oder den zehnstelligen Code. Mit **Raum beitreten** können bis zu drei andere Spieler den Code eingeben.
+3. Wartet, bis die Lobby alle gewünschten Plätze zeigt. Sobald alle Anwesenden **Bereit machen** gewählt haben, startet das Spiel ab zwei Personen. Neue Beitritte sind während der Runde gesperrt.
+4. Plätze S1 bis S4 behalten ihre Farben während der Partie. Wer ausscheidet, sieht einem lebenden Teammitglied zu. Die übrigen Spieler können weiterspielen, solange mindestens zwei verbunden sind. Bleibt nur eine Person übrig, öffnet sich die Lobby wieder mit demselben Code.
+5. Für die **Revanche** stimmen wieder alle zu. Der Vierer-Browsertest läuft mit `npm run test:squad` gegen den lokalen Spielserver. `node --import tsx test/horde.ts --squad` prüft alle fünf Wellen mit vier simulierten Spielern und automatisierten Abschüssen.
 
 ## Über das Internet bereitstellen
 
-Auf einem für beide erreichbaren Node-Host im Projektverzeichnis ausführen.
+Auf einem für alle erreichbaren Node-Host im Projektverzeichnis ausführen.
 
 ```sh
 npm ci --include=dev
@@ -77,11 +78,11 @@ npm run build
 npm start
 ```
 
-Der Server lauscht auf `0.0.0.0` und dem Port aus `PORT` (Standard 3000). Eine dauerhaft laufende Instanz liefert die gebaute Webseite, das Matchmaking und WebSockets an derselben Adresse aus. Statisches Hosting allein reicht dafür nicht. Ein HTTPS-Reverse-Proxy muss alle Pfade einschließlich `/matchmake/` weiterleiten und WebSocket-Upgrades erlauben. Beispiel für Caddy mit eigener Domain und lokalem Spielserver.
+Der Server lauscht auf `0.0.0.0` und dem Port aus `PORT` (Standard 3014). Eine dauerhaft laufende Instanz liefert die gebaute Webseite, das Matchmaking und WebSockets an derselben Adresse aus. Statisches Hosting allein reicht dafür nicht. Ein HTTPS-Reverse-Proxy muss alle Pfade einschließlich `/matchmake/` weiterleiten und WebSocket-Upgrades erlauben. Beispiel für Caddy mit eigener Domain und lokalem Spielserver.
 
 ```caddyfile
 spiel.example.org {
-    reverse_proxy 127.0.0.1:3000
+    reverse_proxy 127.0.0.1:3014
 }
 ```
 
@@ -92,7 +93,7 @@ Die Domain muss auf den Host zeigen. Für Caddy müssen die öffentlichen Ports 
 - Der Colyseus-Server simuliert mit 30 Schritten und verschickt 15 Zustände pro Sekunde. Er entscheidet über Bewegung, Treffer, Gegner, Leben, Energie, Abklingzeiten und Runde. Der Client sagt auch Sprung und Dash voraus, gleicht offene Eingaben ab und interpoliert fremde Figuren. Kamera, Skelett, Partikel, Licht und räumliches Audio laufen lokal in Babylon.js.
 - [Leveldaten](shared/level.ts) und [Bewegung](shared/game.ts) verbinden Gelände, Kollisionen und Navigation. Die [Cartoon Engine](docs/cartoon-engine.md) liefert Farben, Laufparameter und Maße. Figuren, Katana, Halle und Wrack sind eigene 3D-Modelle. Die 50 lokalen Tondateien verwenden [externe CC0-Quellen](ASSET_CREDITS.md).
 - [Der Testbericht der vorherigen Fassung](docs/testbericht.md) dokumentiert 33 Tests, eine aufgezeichnete Spielsequenz, zwei SDK-Clients, Koop in zwei Chromium-Prozessen, eine vollständige Solo-Runde und Messwerte. Für den nächsten Spieltest bleiben insbesondere Hardware mit dedizierter GPU, zwei unabhängige Internetanschlüsse und die Beurteilung von Eingabegefühl und Klang durch Menschen offen.
-- Das Spiel umfasst einen befestigten Friedhof mit zwei Außenhöfen, zwei Gegnertypen und bis zu 16 Gegner allein oder 22 zu zweit. Die Kollisionen folgen vereinfachten Grundrissen. Es gibt keinen Doppelsprung, kein Luftkampfsystem, keine Wiederbelebung und keine rückwirkende Trefferberechnung. Räume leben im Arbeitsspeicher. Alte Clients müssen nach dem Serverwechsel neu laden.
+- Das Spiel umfasst einen befestigten Friedhof mit zwei Außenhöfen, zwei Gegnertypen und bis zu 16 Gegner allein oder 22 im klassischen Koop. Die Kollisionen folgen vereinfachten Grundrissen. Es gibt keinen Doppelsprung, kein Luftkampfsystem, keine Wiederbelebung und keine rückwirkende Trefferberechnung. Räume leben im Arbeitsspeicher. Alte Clients müssen nach dem Serverwechsel neu laden.
 
 ## Ausgangsmaterial
 

@@ -186,12 +186,21 @@ export function beginRun(s: Snapshot, spawn: Spawn) {
 
 // Narrow alleys may have too few spawn points in direct sight. Walk out
 // around the corner using the same closed gates and body clearance as pursuit.
+function hiddenFromParty(q: { x: number; z: number }, party: Player[]) {
+  return party.every((o) => {
+    const d = distance(q, o)
+    return (
+      d > 16 || (q.x - o.x) * Math.sin(o.yaw) + (q.z - o.z) * Math.cos(o.yaw) < d * 0.45 || !clear(o, q, 0.1)
+    )
+  })
+}
+
 function approachPoints(p: Player, party: Player[]) {
   const start = { x: p.x, z: p.z, passages: p.passages }
   const queue = [start],
     seen = new Set<string>(),
     points: typeof queue = []
-  for (let i = 0; i < queue.length && points.length < 64; i++) {
+  for (let i = 0; i < queue.length && i < 1800 && points.length < 32; i++) {
     const a = queue[i]
     for (const [dx, dz] of [
       [1, 0],
@@ -204,7 +213,9 @@ function approachPoints(p: Player, party: Player[]) {
       if (seen.has(key) || !walkable(b) || !clear(a, b, BODY - 0.0001)) continue
       seen.add(key)
       queue.push(b)
-      if (walkable(b, 0.82) && party.every((other) => distance(b, other) > 6)) points.push(b)
+      // Only count usable positions. A squad facing outwards may see the entire near ring.
+      if (walkable(b, 0.82) && party.every((other) => distance(b, other) > 6) && hiddenFromParty(b, party))
+        points.push(b)
     }
   }
   return points
@@ -236,19 +247,22 @@ function deploy(s: Snapshot, spawn: Spawn, roles: CrewRole[], storm = false) {
   if (!party.length) return
   const alternatives = new Map<Player, ReturnType<typeof approachPoints>>()
   const placed: { x: number; z: number }[] = [...s.enemies]
+  const first = d.spawned
   for (const [i, kind] of roles.entries()) {
-    const p = party[d.spawned % party.length]
+    const p = party[(first + i) % party.length]
     // Approach in groups from the front and flanks, avoiding terraces and locked districts.
     const heading = p.yaw + (run.wave === 1 ? 0 : (((run.wave - 1) % 3) - 1) * 0.52)
     const offset = ((i % 5) - 2) * 0.24 + (i >= 5 ? (run.wave === 1 ? 0.18 : i >= 10 ? -1.45 : 1.55) : 0)
-    const candidates = Array.from({ length: 100 }, (_, k) => {
+    const candidates = Array.from({ length: party.length >= 3 ? 132 : 100 }, (_, k) => {
       const a = heading + (storm ? (i - 1) * 0.21 : offset) + k * 2.39996
       const r =
-        storm && k === 0
-          ? 17
-          : k > 45
-            ? 6.6 + (k % 5)
-            : (kind === 'hammerBoss' ? 15 : 9) + (i % 3) * 1.3 + Math.floor(i / 5) * 2 + (k % 4)
+        k >= 100
+          ? 18 + (k % 5)
+          : storm && k === 0
+            ? 17
+            : k > 45
+              ? 6.6 + (k % 5)
+              : (kind === 'hammerBoss' ? 15 : 9) + (i % 3) * 1.3 + Math.floor(i / 5) * 2 + (k % 4)
       return { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r }
     })
     const safe = (q: { x: number; z: number }) =>
@@ -256,17 +270,10 @@ function deploy(s: Snapshot, spawn: Spawn, roles: CrewRole[], storm = false) {
       walkable({ ...q, passages: p.passages }, 0.82) &&
       party.every((other) => distance(q, other) > 6) &&
       placed.every((other) => distance(q, other) > 1.3)
-    const hidden = (q: { x: number; z: number }) =>
-      party.every(
-        (o) =>
-          distance(q, o) > 16 ||
-          !clear(o, q, 0.1) ||
-          (q.x - o.x) * Math.sin(o.yaw) + (q.z - o.z) * Math.cos(o.yaw) < distance(q, o) * 0.45,
-      )
-    let q = candidates.find((q) => hidden(q) && safe(q))
+    let q = candidates.find((q) => hiddenFromParty(q, party) && safe(q))
     if (!q) {
       if (!alternatives.has(p)) alternatives.set(p, approachPoints(p, party))
-      q = alternatives.get(p)!.find((b) => hidden(b) && placed.every((o) => distance(b, o) > 1.3))
+      q = alternatives.get(p)!.find((b) => placed.every((o) => distance(b, o) > 1.3))
     }
     if (q) {
       spawn(q.x, q.z, kind)

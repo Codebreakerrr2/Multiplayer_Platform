@@ -14,6 +14,7 @@
     "test": "tsx --test test/*.test.ts",
     "test:online": "tsx test/online.ts",
     "test:browser": "tsx test/browser.ts",
+    "test:squad": "tsx test/squadBrowser.ts",
     "bench": "tsx test/performance.ts",
     "bench:browser": "tsx test/render.ts",
     "test:survival": "tsx test/survival.ts",

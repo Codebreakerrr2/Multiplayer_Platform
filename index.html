@@ -20,15 +20,15 @@
     </div>
     <div class="objective"><b id="clock">01:00</b><span id="wave">Flut 01</span></div>
     <div id="runHud" hidden><div id="balance"></div><div id="route"></div><div id="offer"></div></div><div class="score"><span data-icon="skull"></span><b id="kills">0</b></div>
-    <div id="ally"><span data-icon="team"></span> <span>Partner</span><meter id="allyHealth" max="100"></meter></div>
-    <div id="partnerTag" hidden>◆ &nbsp; PARTNER</div>
+    <div id="ally" hidden aria-label="Team"></div>
+    <div id="partnerTags"></div>
     <div id="aim"></div><div id="confirm"></div><div id="loadout"></div><div id="hit"></div>
     <div id="notice"></div>
     <div id="skills"></div>
     <div id="powerXp" hidden><div><b id="level"></b><span id="xp"></span></div><div class="xpTrack"><i></i></div><small id="buildHint"></small></div>
     <div id="powers" role="dialog" aria-modal="true" aria-labelledby="powerTitle" hidden></div>
     <div id="streak"></div><div id="incoming"></div>
-    <div id="watch" hidden>Ausgeschieden · Du siehst deinem Partner zu</div>
+    <div id="watch" hidden>Ausgeschieden</div>
     <div id="resume" hidden><div class="pause">
       <h2>Im Einsatz</h2><p>Die Welle läuft weiter.</p>
       <button id="focus" class="primary">Weiterspielen</button>
@@ -45,7 +45,7 @@
       </div>
     </header>
     <main>
-      <div class="eyebrow"><i></i>Survival <span></span> Solo &amp; Koop</div>
+      <div class="eyebrow"><i></i>Survival <span></span> Solo &amp; Koop · 2–4 Spieler</div>
       <h1>Himmels<em>flut</em></h1>
       <div id="home">
         <div class="place"><span data-icon="pin"></span> Aschental <i>/</i> Busdepot</div>
@@ -69,6 +69,7 @@
       <div id="lobby" hidden>
         <div class="statusline"><span id="phase">Privater Raum</span><span id="count"></span></div>
         <div class="invite" id="invite"><strong id="roomCode"></strong><button id="copy"><span data-icon="copy"></span><span id="copyLabel">Link kopieren</span></button></div>
+        <div id="roster" aria-label="Plätze im Koop-Raum" hidden></div>
         <div id="result" hidden></div><div id="record" hidden></div><p id="hint" role="status"></p>
         <button id="ready" class="primary"><span data-icon="check"></span><span id="readyText">Bereit</span><span data-icon="arrow"></span></button>
         <button id="leave" class="back"><span data-icon="back"></span>Raum verlassen</button>

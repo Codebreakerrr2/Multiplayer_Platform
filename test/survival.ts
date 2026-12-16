@@ -14,7 +14,7 @@ import {
 
 // Long-running acceptance check. The client can only see snapshots and send
 // normal inputs. Instant target selection gives this bot a humanly unfair edge.
-const url = process.argv[2] ?? 'http://127.0.0.1:3000'
+const url = process.argv[2] ?? 'http://127.0.0.1:3014'
 const room = await new Client(url).create('kai', { solo: true, classic: true })
 room.reconnection.enabled = false
 let frame: Snapshot | undefined

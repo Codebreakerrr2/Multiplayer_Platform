@@ -2,6 +2,8 @@ import type { Progress, ProgressAction } from './progression'
 import { inValley, valleyWalls, allOpen, bounds, platform } from './valley'
 import { gateX, type Wallet, type Run, type Offer } from './survival'
 // Fixed server steps. Distances are in metres, all timers are in ticks.
+export const MAX_PLAYERS = 4
+export const MIN_COOP = 2
 export const HZ = 30
 export const MATCH = HZ * 60
 export const DURATION = 3 * HZ
@@ -75,6 +77,7 @@ export const guns = {
 export type Gun = keyof typeof guns
 export type Weapon = Gun | 'katana'
 export interface Player extends Motion {
+  seat: number
   wallet?: Wallet
   progress?: Progress
   id: string

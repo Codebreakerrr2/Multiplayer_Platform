@@ -12,10 +12,10 @@ const fragment = `
 precision highp float;
 varying vec2 vUV;
 uniform sampler2D textureSampler,depthMap;
-uniform vec4 lens0,lens1;
+uniform vec4 lens0,lens1,lens2,lens3;
 uniform vec4 seamA[6],seamB[6];
 uniform int seamCount;
-uniform vec2 strength,shock;
+uniform vec4 strength,shock;
 uniform vec3 clipPlane;
 float depthAt(vec2 uv){
  float d=texture2D(depthMap,uv).r;
@@ -61,6 +61,8 @@ vec2 shear(vec2 uv,vec4 a,vec4 b){
 void main(){
  vec2 uv=warp(lens0,strength.x,shock.x,vUV);
  uv=warp(lens1,strength.y,shock.y,uv);
+ uv=warp(lens2,strength.z,shock.z,uv);
+ uv=warp(lens3,strength.w,shock.w,uv);
  for(int i=0;i<6;i++){
    if(i>=seamCount)break;
    uv=shear(uv,seamA[i],seamB[i]);
@@ -74,7 +76,7 @@ export function createLens(scene: Scene) {
   const pass = new PostProcess(
     'Raumkrümmung',
     'source:' + fragment.replace(/\s+/g, ' '),
-    ['lens0', 'lens1', 'strength', 'shock', 'clipPlane', 'seamA', 'seamB', 'seamCount'],
+    ['lens0', 'lens1', 'lens2', 'lens3', 'strength', 'shock', 'clipPlane', 'seamA', 'seamB', 'seamCount'],
     ['depthMap'],
     1,
     null,
@@ -117,9 +119,21 @@ export function createLens(scene: Scene) {
       effect.setFloatArray4('seamA', starts)
       effect.setFloatArray4('seamB', ends)
     }
-    effect.setFloat2('strength', fields[0]?.compression ?? 0, fields[1]?.compression ?? 0)
-    effect.setFloat2('shock', fields[0]?.wave ?? 0, fields[1]?.wave ?? 0)
-    for (let i = 0; i < 2; i++) {
+    effect.setFloat4(
+      'strength',
+      fields[0]?.compression ?? 0,
+      fields[1]?.compression ?? 0,
+      fields[2]?.compression ?? 0,
+      fields[3]?.compression ?? 0,
+    )
+    effect.setFloat4(
+      'shock',
+      fields[0]?.wave ?? 0,
+      fields[1]?.wave ?? 0,
+      fields[2]?.wave ?? 0,
+      fields[3]?.wave ?? 0,
+    )
+    for (let i = 0; i < 4; i++) {
       const f = fields[i]
       if (!f) {
         effect.setFloat4('lens' + i, 0, 0, 0, 0)

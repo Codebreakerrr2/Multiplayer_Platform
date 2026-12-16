@@ -1,3 +1,4 @@
+import { uniforms } from './team'
 import type { Snapshot, Player } from '../shared/game'
 import { doors, platform, ridges, plots, river, fieldBeds, barnWalls, tanks } from '../shared/valley'
 import { highways } from './valleySurface'
@@ -113,11 +114,12 @@ export function valleyMap(s: Snapshot, self: Player) {
     c.restore()
     if (!open) label(String(g.price), u + (g.alongX ? 0 : 55), v + (g.alongX ? 49 : 6), 21, '#ffb875')
   }
-  for (const p of s.players) {
+  for (const p of [...s.players.filter((p) => p !== self), self]) {
+    if (!p.hp) continue
     c.save()
     c.translate(x(p.x), z(p.z - platform))
     c.rotate(p.yaw)
-    c.fillStyle = p.id === self.id ? '#71faff' : '#ffffff'
+    c.fillStyle = p.id === self.id ? '#71faff' : uniforms[p.seat].accent
     c.strokeStyle = '#09121b'
     c.lineWidth = 5
     c.beginPath()
@@ -129,6 +131,7 @@ export function valleyMap(s: Snapshot, self: Player) {
     c.stroke()
     c.fill()
     c.restore()
+    if (p !== self) label('S' + (p.seat + 1), x(p.x), z(p.z - platform) - 29, 18, uniforms[p.seat].accent)
   }
   label('ASCHENTAL', 155, 50, 29)
   label('M   SCHLIESSEN', 1254, 49, 21)

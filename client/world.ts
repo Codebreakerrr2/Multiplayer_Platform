@@ -19,7 +19,7 @@ import { isViolet, lightReceivers } from './art'
 import { castShadows } from './castShadows'
 import { palette, grain, skyColor, valleyFloor, floorColor, paintedSurface } from './harborLight'
 
-const magicUniforms = ['core0', 'core1', 'impulse', 'impulseTint']
+const magicUniforms = ['core0', 'core1', 'core2', 'core3', 'impulse', 'impulseTint']
 
 function surroundings(scene: Scene, layer: 'sky' | 'pier', valley = false) {
   const mesh =
@@ -122,7 +122,7 @@ export function buildWorld(scene: Scene, valley = true) {
   // These lights are created by the effects pool *after* buildWorld. Sample
   // them at draw time so the wet floor also responds on the first frame.
 
-  const pools = [Vector4.Zero(), Vector4.Zero()]
+  const pools = Array.from({ length: 4 }, () => Vector4.Zero())
   const impulse = Vector4.Zero()
   const tint = Color3.Black()
   scene.onBeforeRenderObservable.add(() => {
@@ -148,6 +148,8 @@ export function buildWorld(scene: Scene, valley = true) {
       surface
         .setVector4('core0', pools[0])
         .setVector4('core1', pools[1])
+        .setVector4('core2', pools[2])
+        .setVector4('core3', pools[3])
         .setVector4('impulse', impulse)
         .setColor3('impulseTint', tint)
     }

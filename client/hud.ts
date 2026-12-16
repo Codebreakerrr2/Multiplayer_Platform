@@ -1,3 +1,4 @@
+import { uniforms } from './team'
 import { bindings, thresholds, type Active, preferred } from '../shared/progression'
 import { runHud } from './runHud'
 import { HZ, POWERS, type Snapshot, type Player, type Power } from '../shared/game'
@@ -29,7 +30,19 @@ function display(id: string, text: string) {
   if (node.textContent !== text) node.textContent = text
 }
 
-export function updateHud(state: Snapshot, me: Player, ally?: Player) {
+const teammateRows = uniforms.map(({ accent }, seat) => {
+  const row = document.createElement('div')
+  row.style.setProperty('--bar', accent)
+  row.innerHTML =
+    '<b>S' +
+    (seat + 1) +
+    '</b><meter aria-label="Lebenspunkte Spieler ' +
+    (seat + 1) +
+    '"></meter><span></span>'
+  el('ally').append(row)
+  return { row, meter: row.querySelector('meter')!, value: row.querySelector('span')! }
+})
+export function updateHud(state: Snapshot, me: Player, watching: Player) {
   el('hud').classList.toggle('spectate', me.hp <= 0)
   el('watch').hidden = me.hp > 0
   runHud(state, me)
@@ -77,12 +90,19 @@ export function updateHud(state: Snapshot, me: Player, ally?: Player) {
   el<HTMLMeterElement>('health').value = me.hp
   el<HTMLMeterElement>('health').style.setProperty('--bar', me.hp <= 33 ? '#ff7042' : '#fff6e3')
   el<HTMLMeterElement>('energy').value = me.energy
-  el('ally').hidden = !ally
-  if (ally) {
-    el<HTMLMeterElement>('allyHealth').max = ally.wallet?.heart ? 150 : 100
-    el<HTMLMeterElement>('allyHealth').value = ally.hp
-    el('ally').children[1].textContent = ally.hp > 0 ? 'Partner' : 'Ausgeschieden'
-  }
+  el('ally').hidden = state.solo
+  if (!me.hp) display('watch', 'Ausgeschieden · Du siehst Spieler ' + (watching.seat + 1) + ' zu')
+  if (!state.solo)
+    teammateRows.forEach(({ row, meter, value }, seat) => {
+      const p = state.players.find((player) => player.seat === seat)
+      row.hidden = !p || p === me
+      if (row.hidden || !p) return
+      meter.max = p.wallet?.heart ? 150 : 100
+      meter.value = p.hp
+      row.classList.toggle('out', !p.hp)
+      const text = p.hp ? String(p.hp) : 'Aus'
+      if (value.textContent !== text) value.textContent = text
+    })
   const p = me.progress
   el('powerXp').hidden = !p || !me.hp
   if (p) {

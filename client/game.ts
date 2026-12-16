@@ -12,6 +12,7 @@ import { buildWorld } from './world'
 import { createHero } from './hero'
 import { hazards } from './hazards'
 import { crowd } from './crowd'
+import { ElementFX } from './elements'
 import { createEffects } from './effects'
 import { Controls } from './input'
 import { storm } from './storm'
@@ -194,6 +195,7 @@ export async function makeGame(send: (input: Input) => void) {
   const weather = valley ? storm(scene, software || quality.value === 'low') : undefined
   const environment = buildWorld(scene, valley)
   const effects = createEffects(scene)
+  const elements = new ElementFX(scene)
   // Pool at most one rig per seat across rematches and room changes.
   type Actor = ReturnType<typeof avatar>
   const rigs: Actor[] = [avatar(scene, false, effects)]
@@ -271,6 +273,7 @@ export async function makeGame(send: (input: Input) => void) {
     controls.release()
     ambience(false)
     effects.reset()
+    elements.reset()
     contacts.clear()
     chargeHands.clear()
     collapsed.clear()
@@ -459,7 +462,8 @@ export async function makeGame(send: (input: Input) => void) {
         if (self) showHint = false
         if (!actor) return
         actor.play(e.power, e.yaw)
-        effects.windup(e.power, actor.root.position, e.yaw)
+        if (e.power === 'lightning') elements.charge(e.player)
+        else effects.windup(e.power, actor.root.position, e.yaw)
         if (e.power === 'cut') sound('charge', where)
         if (e.power === 'core') {
           collapsed.delete(e.player)
@@ -468,7 +472,10 @@ export async function makeGame(send: (input: Input) => void) {
         }
         break
       case 'cast':
-        if (e.power === 'core') {
+        if (e.power === 'lightning') {
+          elements.strike(e.player, actor?.palm() ?? e, e.chain ?? [])
+          sound('lightning', where)
+        } else if (e.power === 'core') {
           if (self) effects.preview(null)
           sound('pull', where)
           sound('core', { x: e.x + Math.sin(e.yaw) * e.range, z: e.z + Math.cos(e.yaw) * e.range })
@@ -509,6 +516,7 @@ export async function makeGame(send: (input: Input) => void) {
             contacts.set(e.player, e)
         }
         const kind = e.source === 'wall' ? 'wall' : e.kill ? 'kill' : 'hit'
+        if (e.source === 'lightning') break
         effects.blood(e)
         effects.burst(kind, e.impact ?? { ...e, y: e.y + 1 }, e.yaw, 1)
         if ((e.blade?.reaction === 'diagonal' || e.zone === 'head') && e.kill) {
@@ -762,6 +770,7 @@ export async function makeGame(send: (input: Input) => void) {
       if (hit.blade && hit.blade.step !== 'cut') effects.edge(tip, hit, hit.blade.step)
     }
     contacts.clear()
+    elements.update(t, dt, a, (id) => actors.get(id)?.palm())
     effects.update(t, dt, cores, hands)
     const clock = a.tick + (b.tick - a.tick) * alpha
     environment(t, a.run, clock, weather?.(a.run, clock, camera.position))

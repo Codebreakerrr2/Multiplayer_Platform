@@ -24,6 +24,7 @@ import { WEST, HALF_X, HALF_Z, BLOCKS, BODY, groundAt } from './level'
 export { HALF_X, HALF_Z, BLOCKS, BODY, groundAt }
 
 export const POWERS = {
+  lightning: { cost: 28, cooldown: 110, windup: 10, range: 18, label: 'Blitzkette' },
   push: { cost: 0, cooldown: 26, windup: 3, range: 8, label: 'Stoß' },
   pull: { cost: 12, cooldown: 75, windup: 4, range: 13, label: 'Sog' },
   cut: { cost: 22, cooldown: 93, windup: 7, range: 16, label: 'Raumriss' },
@@ -95,6 +96,7 @@ export interface Player extends Motion {
   combo: 0 | 1 | 2 | 3
 }
 export interface Enemy extends Position {
+  shocked?: { until: number; stunUntil: number; amplified: boolean }
   storm?: boolean
   id: number
   kind: import('./crew').CrewRole
@@ -190,7 +192,15 @@ export type GameEvent = Position &
   (
     | { type: 'shot' | 'reload'; player: string; gun: Gun }
     | { type: 'swing' | 'slash'; player: string; step: Strike; yaw: number; range: number }
-    | { type: 'windup' | 'cast'; player: string; power: Power; yaw: number; range: number; airCut?: AirCut }
+    | {
+        type: 'windup' | 'cast'
+        player: string
+        power: Power
+        yaw: number
+        range: number
+        airCut?: AirCut
+        chain?: Position[]
+      }
     | {
         type: 'hit'
         player: string

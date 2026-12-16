@@ -145,3 +145,7 @@ Für die Kaufbestätigung werden die bereits dokumentierten Aufnahmen
 [kindland – rain and thunders](https://opengameart.org/content/rain-and-thunders), 25. März 2014.
 Die Quellseite kennzeichnet Dark_Rainy_Night(ambience).ogg als [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 Lokale Ausschnitte als MP3, Regen ab Sekunde 5 für 19 Sekunden (mono), Donner ab 89,84 Sekunden für 6 Sekunden mit Ausblende.
+
+## Blitzkette
+
+[Electricity Sound Effects](https://opengameart.org/content/electricity-sound-effects-0) von Brian MacIntosh, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Aufnahmen eines Tesla-Generators, `spark.wav` und `continuousspark.wav`. Für `public/audio/lightning.mp3` in Tonhöhe und Timing bearbeitet, mit kurzem Echo gemischt und begrenzt.

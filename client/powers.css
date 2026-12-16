@@ -270,3 +270,8 @@
     text-align: right;
   }
 }
+
+#skill-lightning { --tone:#92bbff }
+.reserve { display:flex; gap:1em; justify-content:center }
+.reserve button { padding:8px 14px; background:#282842; border:1px solid #9396cf; border-radius:4px }
+.reserve [aria-pressed=true] { color:#80efef; border-color:currentColor }

@@ -4,6 +4,7 @@ import {
   cards,
   choiceSeconds,
   defaultSlot,
+  type Active,
   type CardId,
   type Progress,
   type ProgressAction,
@@ -14,6 +15,7 @@ import { closeMap } from './valleyMap'
 import './powers.css'
 
 const tones = {
+  lightning: '#91bcff',
   pull: '#68e0ce',
   core: '#a8bcff',
   cut: '#dbacff',
@@ -51,7 +53,7 @@ export class ProgressMenu {
   private panel = document.getElementById('powers')!
   private build?: Progress
   private mode: 'draft' | 'layout' | null = null
-  private source?: number
+  private source?: Active
   private replace?: CardId
   private waiting = false
   private acceptAfter = 0
@@ -62,7 +64,10 @@ export class ProgressMenu {
       const target = (e.target as Element).closest('button')
       if (!target) return
       if (target.hasAttribute('data-close')) this.close(true)
-      else this.choose(Number(target.dataset.index))
+      else if (target.dataset.reserve && this.mode === 'layout' && !this.waiting) {
+        this.source = target.dataset.reserve as Active
+        this.render()
+      } else this.choose(Number(target.dataset.index))
     })
     window.addEventListener(
       'keydown',
@@ -138,17 +143,17 @@ export class ProgressMenu {
     } else if (this.mode === 'layout') {
       if (this.source === undefined) {
         if (p.slots[index]) {
-          this.source = index
+          this.source = p.slots[index]!
           this.render()
         }
         return
       }
-      if (index === this.source) {
+      if (p.slots[index] === this.source) {
         this.source = undefined
         this.render()
         return
       }
-      const power = p.slots[this.source]
+      const power = this.source
       if (power) this.submit({ kind: 'bind', power, slot: index })
     }
   }
@@ -168,10 +173,10 @@ export class ProgressMenu {
       ? bindings
           .map((key, i) => {
             const power = p.slots[i]
-            return `<button class="powerCard slotCard" data-index="${i}" style="--shine:${power ? tones[power] : '#a8a6a4'}" aria-pressed="${this.source === i}" ${!power && this.source === undefined && !this.replace ? 'disabled' : ''}>
+            return `<button class="powerCard slotCard" data-index="${i}" style="--shine:${power ? tones[power] : '#a8a6a4'}" aria-pressed="${this.source === power}" ${!power && this.source === undefined && !this.replace ? 'disabled' : ''}>
    <span class="kind"><kbd>${i + 1}</kbd>Platz ${i + 1} · ${key}</span>
    ${power ? art(power) : '<span class="sigil emptySlot">+</span>'}<strong>${power ? cards[power].name : 'Frei'}</strong>
-   <span class="bind">${this.source === i ? 'Ausgewählt' : this.source === undefined ? 'Zuweisung' : power ? 'Tauschen' : 'Hier ablegen'}</span></button>`
+   <span class="bind">${this.source === power ? 'Ausgewählt' : this.source === undefined ? 'Zuweisung' : power ? 'Tauschen' : 'Hier ablegen'}</span></button>`
           })
           .join('')
       : p.draft!.choices.map((id, i) => card(id, i, p)).join('')
@@ -181,7 +186,15 @@ export class ProgressMenu {
   ${
     draft
       ? `<div class="pickClock"><i></i></div><div class="powerFoot"><span>Klick oder Taste 1 – 3</span><span>Automatisch &nbsp; · &nbsp; <b>${cards[p.draft!.choices[0]].name}</b> in <b id="pickTime"></b></span></div>`
-      : `<div class="powerFoot"><span>F · Almighty Push &nbsp; / &nbsp; ${
+      : `<div class="reserve">${p.owned
+          .map((id) => cards[id])
+          .filter((c) => c.kind === 'unlock' && !p.slots.includes(c.power))
+          .map((c) =>
+            c.kind === 'unlock'
+              ? `<button data-reserve="${c.power}" aria-pressed="${this.source === c.power}">Reserve · ${c.name}</button>`
+              : '',
+          )
+          .join('')}</div><div class="powerFoot"><span>F · Almighty Push &nbsp; / &nbsp; ${
           p.owned
             .filter((id) => cards[id].kind !== 'unlock')
             .map((id) => cards[id].name)

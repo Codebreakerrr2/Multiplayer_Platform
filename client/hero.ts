@@ -1430,6 +1430,7 @@ function footprint(scene: Scene, root: TransformNode) {
 }
 
 const charge = {
+  lightning: new Color3(0.23, 0.44, 1),
   push: new Color3(1, 0.4, 0.06),
   pull: new Color3(0.01, 1, 0.8),
   core: new Color3(0.04, 0.44, 1),
@@ -1483,6 +1484,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
       if (
         weapon === 'katana' ||
         action === 'dead' ||
+        action === 'lightning' ||
         action === 'push' ||
         action === 'pull' ||
         action === 'core'
@@ -1551,7 +1553,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
       const push = action === 'push',
         pull = action === 'pull',
         core = action === 'core'
-      const attack = push || pull || core
+      const attack = push || pull || core || action === 'lightning'
       const technique = action === 'slash1' || action === 'slash2' || action === 'slash3' || action === 'cut'
       blade.sample(technique ? action : null, age, dt)
       // Centre the fastest part of the gesture on the server's impact tick.
@@ -1604,6 +1606,9 @@ export function createHero(scene: Scene, slot: boolean | number) {
         const tracks = gait.tracks
         if (k && attack) {
           tracks.arm(k, 0, 0.81, 0.56, -0.49, gesture)
+        } else if (action === 'lightning') {
+          tracks.arm(k, -0.22, -2.62, -0.51, -0.85, windup)
+          tracks.arm(k, 0.12, -1.69, -0.18, -0.12, impact)
         } else if (push || pull) {
           const forward = push ? impact : windup
           const drawn = push ? windup : impact

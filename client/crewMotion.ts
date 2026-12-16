@@ -707,6 +707,13 @@ export class CrewMotion {
       pose[11] += 0.6 * snap
     }
     const values = tracks.values
+    if (p.shocked && tick < p.shocked.until && !death) {
+      const jolt = Math.sin(tick * 2.7) * Math.min(1, (p.shocked.until - tick) / 22)
+      pose[3] += 0.11 * jolt
+      pose[4] += 0.062 * jolt
+      pose[7] -= 0.23 * jolt
+      pose[9] += 0.27 * jolt
+    }
     if (p.storm && !death) {
       const lift = ease(attack / 0.58) * (1 - ease((attack - 0.74) / 0.26)) * attacking
       pose[3] += 0.19 + exposed * 0.32 - lift * 0.45

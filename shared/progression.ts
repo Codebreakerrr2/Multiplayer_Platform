@@ -2,7 +2,7 @@ import type { Power, Player } from './game'
 
 export type Active = Exclude<Power, 'push'>
 export const bindings = ['RMT', 'Q', 'E'] as const
-export const preferred: Record<Active, number> = { pull: 0, core: 1, cut: 2 }
+export const preferred: Record<Active, number> = { pull: 0, core: 1, cut: 2, lightning: 1 }
 const soloLevels = [0, 100, 245, 430, 675]
 const duoLevels = [0, 100, 215, 375, 575]
 export const thresholds = (solo: boolean) => (solo ? soloLevels : duoLevels)
@@ -18,6 +18,28 @@ type Card = {
   requires: readonly string[]
 }
 export const cards = {
+  lightning: {
+    name: 'Blitzkette',
+    icon: 'lightning',
+    kind: 'unlock',
+    power: 'lightning',
+    requires: [],
+    effect: 'Ein Blitz springt auf bis zu sechs Gegner und betäubt sie kurz.',
+  },
+  chain: {
+    name: 'Kettenreaktion',
+    icon: 'lightning',
+    kind: 'upgrade',
+    requires: ['lightning'],
+    effect: 'Deine Blitzkette trifft bis zu acht Gegner.',
+  },
+  overload: {
+    name: 'Überladung',
+    icon: 'lightning',
+    kind: 'upgrade',
+    requires: ['lightning'],
+    effect: 'Elektrisierte Gegner erleiden 1,5 s lang 30 % mehr Schaden.',
+  },
   pull: {
     name: 'Universal Pull',
     icon: 'pull',
@@ -89,7 +111,7 @@ export const cards = {
     icon: 'dash',
     kind: 'passive',
     requires: [],
-    effect: 'Alle vier Kräfte sind 20 % schneller wieder bereit.',
+    effect: 'Alle Kräfte sind 20 % schneller wieder bereit.',
   },
 } as const satisfies Record<string, Card>
 export type CardId = keyof typeof cards
@@ -111,7 +133,7 @@ export const has = (p: Player, id: CardId) => !!p.progress?.owned.includes(id)
 export function equipped(p: Player, power: Power) {
   return (
     power === 'push' ||
-    (!p.wallet && !p.progress) ||
+    (!p.wallet && !p.progress && power !== 'lightning') ||
     !!(
       p.progress?.slots.includes(power) &&
       p.progress.owned.some((id) => {

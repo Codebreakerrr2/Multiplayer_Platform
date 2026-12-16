@@ -32,8 +32,8 @@ function draw(p: Progress) {
   const newPowers = allowed.filter((id) => cards[id].kind === 'unlock')
   // First choose a play style. On the second draft always offer a stronger basic skill.
   if (p.level === 2) take(['pull'])
+  if (p.level === 2) take(['lightning'])
   take(newPowers)
-  if (p.level === 2 && randomInt(2)) take(newPowers)
   if (p.level === 3) take(['force'])
   while (options.length < 3 && options.length < allowed.length) take(allowed)
   for (let i = options.length - 1; i > 0; i--) {
@@ -63,7 +63,13 @@ function pick(p: Progress, id: CardId, slot?: number) {
   const card = cards[id]
   if (card.kind === 'unlock') {
     const dest = slot === undefined ? defaultSlot(p, card.power) : slot
-    if (!validSlot(dest)) return
+    if (!validSlot(dest)) {
+      if (slot !== undefined) return
+      // A fourth unlock without an explicit destination goes to the reserve.
+      p.owned.push(id)
+      delete p.draft
+      return
+    }
     // Preserve all equipped powers if a free slot still exists.
     const available = p.slots.indexOf(null)
     if (available !== -1 && p.slots[dest]) p.slots[available] = p.slots[dest]
@@ -91,6 +97,6 @@ export function applyProgress(p: Progress, action: ProgressAction, tick: number)
 export function expireProgress(p: Progress, tick: number) {
   if (p.draft && tick >= p.draft.ends) {
     const first = p.draft.choices[0]
-    pick(p, first, cards[first].kind === 'unlock' && !p.slots.includes(null) ? 0 : undefined)
+    pick(p, first)
   }
 }

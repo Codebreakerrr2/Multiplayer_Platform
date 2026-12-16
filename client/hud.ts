@@ -9,7 +9,7 @@ export function el<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T
 }
 
-const keys = { pull: 'RMT', push: 'F', core: 'Q', cut: 'E', dash: 'Strg' }
+const keys = { lightning: 'Q', pull: 'RMT', push: 'F', core: 'Q', cut: 'E', dash: 'Strg' }
 type Ability = Power | 'dash'
 const slots = Object.keys(keys) as Ability[]
 el('skills').innerHTML =
@@ -120,16 +120,21 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     const active = key !== 'dash' && key !== 'push'
     const slot = active && p ? p.slots.indexOf(key) : -1
     const locked = !!(p && active && slot < 0)
+    const box = el('skill-' + key)
+    box.hidden = active && slot < 0 && (key === 'lightning' || (locked && !empty.length))
+    if (box.hidden) continue
     const position = active ? (p ? (locked ? empty.shift()! : slot) : preferred[key as Active]) : 0
     const ticks = key === 'dash' ? me.dashCooldown : me.cooldowns[key]
     const cost = key === 'dash' ? 0 : POWERS[key].cost
-    const box = el('skill-' + key)
     box.style.order = String(key === 'push' ? 1 : key === 'dash' ? 5 : position + 2)
     box.classList.toggle('locked', locked)
     box.querySelector('kbd')!.textContent = active ? bindings[position] : keys[key]
     box.classList.toggle('spent', !!ticks || me.energy < cost)
     const upgraded = p?.owned.some(
-      (id) => ({ push: 'force', core: 'orbit', cut: 'rift', pull: 'reach', dash: '' })[key] === id,
+      (id) =>
+        ({ lightning: 'chain', push: 'force', core: 'orbit', cut: 'rift', pull: 'reach', dash: '' })[key] ===
+          id ||
+        (key === 'lightning' && id === 'overload'),
     )
     box.classList.toggle('enhanced', !!upgraded)
     if (locked) {

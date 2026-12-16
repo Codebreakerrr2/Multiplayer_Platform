@@ -1,3 +1,4 @@
+import { chainTargets, shock, statusRules } from './elements'
 import { applyProgress } from './progression'
 import { has, equipped, powerRange } from '../shared/progression'
 import { ValleyRoutes } from './valleyRoutes'
@@ -65,7 +66,7 @@ function newPlayer(id: string, index: number): Player {
     pitch: 0.23,
     hp: 100,
     energy: 100,
-    cooldowns: { push: 0, pull: 0, core: 0, cut: 0 },
+    cooldowns: { lightning: 0, push: 0, pull: 0, core: 0, cut: 0 },
     ack: 0,
     ready: false,
   }
@@ -665,6 +666,8 @@ export class Simulation {
       if (source === 'cut') damage = Math.round(damage * 1.25)
       if ((e.exposedUntil ?? 0) > this.state.tick) damage = Math.round(damage * 1.35)
     }
+    if (e.shocked?.amplified && this.state.tick < e.shocked.until)
+      damage = Math.round(damage * statusRules.shocked.bonus)
     e.hp = Math.max(0, e.hp - damage)
     if (this.state.run) {
       const brain = this.brains.get(e.id)!
@@ -765,6 +768,23 @@ export class Simulation {
     if (key === 'cut' && pitch < -0.035) return this.airCut(p, yaw, pitch)
     const s = this.state
     const range = powerRange(p, key, POWERS[key].range)
+    if (key === 'lightning') {
+      const targets = chainTargets(s, p, yaw, pitch)
+      this.events.push({
+        type: 'cast',
+        power: key,
+        player: p.id,
+        yaw,
+        range,
+        ...at(p),
+        chain: targets.map(({ point }) => point),
+      })
+      for (const [i, { enemy }] of targets.entries()) {
+        this.damage(enemy, p.id, key, 88 - 5 * i, towards(p, enemy))
+        if (enemy.hp) shock(enemy, s.tick, has(p, 'overload'))
+      }
+      return
+    }
     const end = key === 'core' ? coreTarget({ ...p, yaw, pitch }) : aimPoint(p, yaw, range, 0)
     this.events.push({ type: 'cast', player: p.id, power: key, yaw, range: distance(p, end), ...at(p) })
     if (key === 'core') {
@@ -1212,6 +1232,7 @@ export class Simulation {
       s.enemies = s.enemies.filter((e) => e.id !== trial.boss)
       this.brains.delete(trial.boss)
     }
+    for (const e of s.enemies) if (e.shocked && e.shocked.until <= s.tick) delete e.shocked
     for (const core of s.cores) core.life--
     if (!s.run) this.reinforce()
     for (const p of s.players) this.updatePlayer(p)
@@ -1235,6 +1256,7 @@ export class Simulation {
         this.impulse(e, b)
         continue
       }
+      if (e.shocked && s.tick < e.shocked.stunUntil && !e.height) continue
       if (e.kind === 'hammerBoss') this.judge(e, b, alive)
       else if (e.kind === 'spitter') this.spitter(e, b, waypoint(e, alive, this.via, this.valley))
       else this.pursue(e, b, alive, this.via)

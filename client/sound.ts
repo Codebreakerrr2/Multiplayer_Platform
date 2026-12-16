@@ -4,6 +4,7 @@ import { BLOCKS, groundAt, wet } from '../shared/level'
 
 // Dry gain, priority, maximum simultaneous voices, number of recorded takes.
 const mix = {
+  lightning: [0.85, 4, 3, 1],
   unlockGate: [0.64, 4, 1, 1],
   weaponBuy: [0.6, 4, 1, 1],
   titanHeart: [0.62, 4, 1, 1],

@@ -21,7 +21,7 @@ const orange = 0xff733e,
 const cyan = 0x45ebff,
   violet = 0x9166ff,
   ice = 0xd4faff
-const tones = { push: orange, pull: aqua, core: violet, cut: cyan }
+const tones = { lightning: 0x7867ff, push: orange, pull: aqua, core: violet, cut: cyan }
 const duration = {
   push: 0.42,
   pull: 0.55,

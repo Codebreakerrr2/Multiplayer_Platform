@@ -1,13 +1,15 @@
 import { castMagic, interrupt, tickMagic } from './mage'
 import { igniteBlack, spreadBlack, chainTargets, shock, statusRules, ignite, tickBurns } from './elements'
 import { applyProgress } from './progression'
-import { has, equipped, powerRange } from '../shared/progression'
+import { allOpen, doors } from '../shared/valley'
+import { cards, type CardId, has, equipped, powerRange } from '../shared/progression'
 import { ValleyRoutes } from './valleyRoutes'
 import { beginRun, updateRun, buy, payKill } from './survival'
 import { gateX, offers, arcZone } from '../shared/survival'
 import { verdicts, builds, catchStride, type CrewRole } from '../shared/crew'
 import { TERRACES, GATES as gates } from '../shared/level'
 import {
+  drills,
   fuse,
   blastRadius,
   MAX_PLAYERS,
@@ -304,8 +306,10 @@ export class Simulation {
     private readonly horde = false,
     private readonly duel = false,
     private readonly survival = false,
+    practice = false,
   ) {
     this.state.solo = solo
+    if (practice && solo && survival) this.state.practice = { drill: 0, enhanced: true, reset: 0 }
   }
 
   add(id: string) {
@@ -374,6 +378,11 @@ export class Simulation {
     s.round++
     if (this.survival) {
       beginRun(s, this.spawn.bind(this))
+      if (s.practice) {
+        s.run!.opened = allOpen
+        s.run!.unlocked = Object.fromEntries(doors.map((g) => [g.id, s.tick - 100]))
+        this.resetPractice(s.players[0])
+      }
       return
     }
     // A fan of targets in front of the camera lets the very first pull connect.
@@ -413,10 +422,53 @@ export class Simulation {
     const queue = this.controls.get(id)?.queue
     if (!p || p.hp <= 0 || !queue || i.seq <= (queue.at(-1)?.seq ?? p.ack)) return
     if (queue.length === 6) queue.shift()
-    if (i.power && !equipped(p, i.power)) i = { ...i, power: null }
+    if (i.power && !s.practice && !equipped(p, i.power)) i = { ...i, power: null }
     queue.push(i)
   }
 
+  private practiceBuild(p: Player) {
+    const pr = p.progress!
+    pr.slots = ['pull', 'core', 'cut']
+    pr.owned = (Object.keys(cards) as CardId[]).filter(
+      (id) => this.state.practice!.enhanced || cards[id].kind === 'unlock',
+    )
+  }
+  private resetPractice(p: Player) {
+    const s = this.state,
+      lab = s.practice!
+    lab.reset++
+    this.practiceBuild(p)
+    Object.assign(p, atRest(73, -66), {
+      passages: allOpen,
+      gateLocked: false,
+      yaw: Math.PI / 2,
+      pitch: 0.1,
+      energy: 100,
+      combo: 0,
+      reload: 0,
+      grenades: 2,
+    })
+    this.controls.set(p.id, { queue: [], taps: [], recover: 0, comboUntil: 0, invulnerable: 0 })
+    this.brains.clear()
+    s.enemies = []
+    s.cores = []
+    s.spells = []
+    s.acid = []
+    s.grenades = []
+    s.kills = 0
+    for (const key of powers) p.cooldowns[key] = 0
+    if (lab.drill === 3) this.spawn(84, -66, 'hammerBoss')
+    else if (lab.drill === 2) this.spawn(86, -66, 'fireMage')
+    else
+      for (let j = 0; j < (lab.drill === 0 ? 12 : 24); j++) {
+        const row = Math.floor(j / 3)
+        this.spawn(
+          79 + row * 1.6,
+          -66 + ((j % 3) - 1) * 2,
+          j % 5 === 0 ? 'heavy' : j % 4 === 0 ? 'runner' : 'driver',
+        )
+      }
+  }
   private spawn(x: number, z: number, kind: CrewRole) {
     const e: Enemy = {
       passages: this.state.players[0]?.passages,
@@ -493,6 +545,19 @@ export class Simulation {
     const s = this.state
     const c = this.controls.get(p.id)!
     let i = c.queue.shift()
+    if (s.practice && i) {
+      if (i.practice === 'next' || i.practice === 'reset') {
+        p.ack = i.seq
+        if (i.practice === 'next') s.practice.drill = (s.practice.drill + 1) % drills.length
+        this.resetPractice(p)
+        return
+      }
+      if (i.practice === 'upgrade') {
+        s.practice.enhanced = !s.practice.enhanced
+        this.practiceBuild(p)
+      }
+      i = { ...i, progress: undefined, buy: undefined }
+    }
     if (p.progress && (p.progress.draft || i?.progress)) {
       if (i?.progress) applyProgress(p.progress, i.progress, s.tick)
       // No attack, held input or follow-through can leak out of a card confirmation.
@@ -544,7 +609,7 @@ export class Simulation {
       p.pitch = i.pitch
       if (
         i.power &&
-        equipped(p, i.power) &&
+        (s.practice || equipped(p, i.power)) &&
         (i.power !== 'push' || (!c.buffer && !c.taps.length && !c.swing))
       )
         c.buffer = { power: i.power, until: s.tick + 7 }
@@ -566,7 +631,8 @@ export class Simulation {
       c.swing = undefined
     }
     if (c.cast && c.cast.due <= s.tick) {
-      if (equipped(p, c.cast.power)) this.resolve(p, c.cast.power, c.cast.yaw, c.cast.pitch, c.cast.target)
+      if (s.practice || equipped(p, c.cast.power))
+        this.resolve(p, c.cast.power, c.cast.yaw, c.cast.pitch, c.cast.target)
       c.cast = undefined
     }
     if (c.cast || c.swing) return
@@ -589,7 +655,11 @@ export class Simulation {
     }
     if (!c.buffer) return
     const key = c.buffer.power
-    if (!equipped(p, key)) {
+    if (s.practice && key === 'core' && s.cores.some((c) => c.owner === p.id)) {
+      c.buffer = undefined
+      return
+    }
+    if (!s.practice && !equipped(p, key)) {
       c.buffer = undefined
       return
     }
@@ -719,7 +789,7 @@ export class Simulation {
     if (e.shocked?.amplified && this.state.tick < e.shocked.until)
       damage = Math.round(damage * statusRules.shocked.bonus)
     e.hp = Math.max(0, e.hp - damage)
-    if (this.state.run) {
+    if (this.state.run && !this.state.practice) {
       const brain = this.brains.get(e.id)!
       const helpers = (brain.helpers ??= new Set<string>())
       helpers.add(owner)
@@ -1222,7 +1292,7 @@ export class Simulation {
 
   private hurt(p: Player, amount: number, grace = 12) {
     const c = this.controls.get(p.id)!
-    if (!p.hp || c.invulnerable > this.state.tick) return false
+    if (this.state.practice || !p.hp || c.invulnerable > this.state.tick) return false
     p.hp = Math.max(0, p.hp - amount)
     c.invulnerable = this.state.tick + grace
     this.events.push({ type: 'hurt', player: p.id, ...at(p) })
@@ -1387,6 +1457,7 @@ export class Simulation {
         this.impulse(e, b)
         continue
       }
+      if (s.practice?.drill === 0) continue
       if (e.shocked && s.tick < e.shocked.stunUntil && !e.height) continue
       if (e.kind === 'fireMage') {
         if (castMagic(e, b, s, alive, () => waypoint(e, alive, this.via, this.valley), approach))
@@ -1411,6 +1482,12 @@ export class Simulation {
     separate(s.enemies)
     for (const e of s.enemies) {
       e.y = groundAt(e.x, e.z)
+    }
+    if (s.practice) {
+      const p = s.players[0]
+      p.energy = 100
+      for (const key of powers) p.cooldowns[key] = key === 'core' ? (s.cores[0]?.life ?? 0) : 0
+      return this.events
     }
     if (s.run) {
       if (!s.players.some((p) => p.hp)) s.phase = 'lost'

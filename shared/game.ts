@@ -163,7 +163,9 @@ export function grenadePoint(g: Grenade, tick: number) {
     z: g.from.z + (g.to.z - g.from.z) * u,
   }
 }
+export const drills = ['Zielgruppe', 'Horde', 'Aschenmagier', 'Eisenrichter'] as const
 export interface Snapshot {
+  practice?: { drill: number; enhanced: boolean; reset: number }
   grenades?: Grenade[]
   spells?: import('./magic').MageSpell[]
   run?: Run
@@ -191,6 +193,7 @@ export function acidPoint(a: Acid, tick: number) {
   }
 }
 export interface Input {
+  practice?: 'next' | 'reset' | 'upgrade'
   seq: number
   round: number
   forward: number

@@ -8,6 +8,8 @@ export class Controls {
   pitch = 0.23
   active = false
   modal = false
+  practice = false
+  private command?: Input['practice']
   layout?: Progress
   decision?: ProgressAction
   private slot(index: number) {
@@ -49,6 +51,14 @@ export class Controls {
     window.addEventListener('keydown', (e) => {
       if (this.modal || !this.active || e.repeat) return
       if (e.code === 'Escape') return this.release()
+      if (this.practice) {
+        if (e.code === 'KeyJ') this.queued.push('lightning')
+        if (e.code === 'KeyL') this.queued.push('fire')
+        if (e.code === 'KeyU') this.queued.push('black')
+        if (e.code === 'KeyT') this.command = 'next'
+        if (e.code === 'KeyN') this.command = 'reset'
+        if (e.code === 'KeyI') this.command = 'upgrade'
+      }
       if (e.code === 'Space') {
         this.jump = true
         e.preventDefault()
@@ -113,6 +123,7 @@ export class Controls {
   }
 
   release() {
+    this.command = undefined
     this.grenade = false
     this.buy = undefined
     this.equip = undefined
@@ -133,6 +144,7 @@ export class Controls {
     // Walking uses the existing analog axes on both server and prediction.
     const amount = key('KeyV') && !sprint ? 0.32 / Math.max(1, Math.hypot(right, forward)) : 1
     const input: Input = {
+      practice: this.command,
       progress: this.decision,
       seq,
       round,
@@ -152,6 +164,7 @@ export class Controls {
       melee: this.taps > 0,
     }
     if (consume) {
+      this.command = undefined
       this.decision = undefined
       this.grenade = false
       this.buy = undefined

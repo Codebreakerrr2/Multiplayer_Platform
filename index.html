@@ -25,6 +25,13 @@
     <div id="aim"></div><div id="confirm"></div><div id="loadout"></div><div id="hit"></div>
     <div id="notice"></div>
     <div id="skills"></div>
+    <div id="lab" hidden>
+      <b>Elementarkräfte</b>
+      <div><kbd>J</kbd> Blitzkette</div><div><kbd>L</kbd> Flammenwelle</div><div><kbd>U</kbd> Schwarzbrand</div>
+      <small>Schwarzbrand braucht ein Ziel im Fadenkreuz.</small>
+      <div><kbd>I</kbd> <span id="boost"></span></div>
+      <div><kbd>T</kbd> Gegner wechseln</div><div><kbd>N</kbd> Neu aufstellen</div>
+    </div>
     <div id="powerXp" hidden><div><b id="level"></b><span id="xp"></span></div><div class="xpTrack"><i></i></div><small id="buildHint"></small></div>
     <div id="powers" role="dialog" aria-modal="true" aria-labelledby="powerTitle" hidden></div>
     <div id="streak"></div><div id="incoming"></div>
@@ -51,6 +58,7 @@
         <div class="place"><span data-icon="pin"></span> Aschental <i>/</i> Busdepot</div>
         <div class="actions">
           <button class="primary" id="solo"><span data-icon="play"></span>Solo starten<span data-icon="arrow"></span></button>
+          <button class="secondary" id="practice"><span data-icon="bolt"></span>Testmodus · Alle Kräfte<span data-icon="arrow"></span></button>
           <button class="secondary" id="create"><span data-icon="plus"></span>Koop-Raum erstellen<span data-icon="arrow"></span></button>
           <button class="secondary" id="enter"><span data-icon="team"></span>Raum beitreten<span data-icon="arrow"></span></button>
         </div>

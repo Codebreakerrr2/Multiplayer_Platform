@@ -209,7 +209,8 @@ export class ProgressMenu {
   update(state: Snapshot, me: Player) {
     const before = this.build
     this.controls.layout = me.progress
-    this.build = me.hp ? me.progress : undefined
+    this.controls.practice = !!state.practice
+    this.build = me.hp && !state.practice ? me.progress : undefined
     const p = this.build
     if (p?.draft) {
       if (this.mode !== 'draft' || before?.draft?.level !== p.draft.level) this.open('draft')

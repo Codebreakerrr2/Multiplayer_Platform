@@ -209,7 +209,14 @@ function parseCode(raw: string) {
   return raw.split('#').at(-1)!.replace(/[\s-]/g, '').toUpperCase()
 }
 
-async function connect(id?: string, single = false) {
+async function connect(id?: string, single = false, practice = false) {
+  if (
+    practice &&
+    ['classic', 'boss', 'horde'].some((k) => new URLSearchParams(location.search).get(k) === '1')
+  ) {
+    location.assign(location.pathname + '?practice=1')
+    return
+  }
   solo = single
   if (id !== undefined && !/^[A-HJ-NP-Z2-9]{10}$/.test(id)) {
     error('Bitte gib einen zehnstelligen Raumcode oder den Einladungslink ein.')
@@ -230,6 +237,7 @@ async function connect(id?: string, single = false) {
       ? client.joinById(id)
       : client.create('kai', {
           solo: single,
+          practice,
           classic: new URLSearchParams(location.search).get('classic') === '1',
           boss: new URLSearchParams(location.search).get('boss') === '1',
           horde: new URLSearchParams(location.search).get('horde') === '1',
@@ -298,7 +306,9 @@ setInterval(() => {
 window.addEventListener('pagehide', () => {
   if (room) void room.leave()
 })
-el('solo').onclick = () => {
+el('solo').onclick = () => startSolo(false)
+el('practice').onclick = () => startSolo(true)
+function startSolo(practice: boolean) {
   // Pointer lock requires a direct gesture, before the asynchronous room join.
   const canvas = el<HTMLCanvasElement>('game')
   canvas.hidden = false
@@ -309,7 +319,7 @@ el('solo').onclick = () => {
       /* use the resume button */
     }
   }
-  void connect(undefined, true)
+  void connect(undefined, true, practice)
 }
 el('create').onclick = () => void connect()
 el('enter').onclick = () => {
@@ -363,3 +373,10 @@ function followInvitation() {
 }
 window.addEventListener('hashchange', followInvitation)
 if (location.hash) followInvitation()
+else if (
+  new URLSearchParams(location.search).get('practice') === '1' &&
+  !['classic', 'boss', 'horde'].some((k) => new URLSearchParams(location.search).get(k) === '1')
+) {
+  history.replaceState(null, '', location.pathname)
+  void connect(undefined, true, true)
+}

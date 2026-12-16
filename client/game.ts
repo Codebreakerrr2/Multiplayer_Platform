@@ -293,7 +293,16 @@ export async function makeGame(send: (input: Input) => void) {
     state = s
     me = state.players.find((p) => p.id === id)!
     if (previous?.run && s.run) {
-      if (me.hp && previous.players.find((p) => p.id === id)?.hp === 0) {
+      if (s.practice && s.practice.reset !== previous.practice?.reset) {
+        timeline = new Timeline()
+        elements.reset()
+        enemies.reset()
+        chargeHands.clear()
+      }
+      if (
+        (s.practice && s.practice.reset !== previous.practice?.reset) ||
+        (me.hp && previous.players.find((p) => p.id === id)?.hp === 0)
+      ) {
         prediction = new Prediction()
         controls.yaw = me.yaw
         controls.pitch = me.pitch

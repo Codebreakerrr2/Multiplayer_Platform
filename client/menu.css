@@ -189,3 +189,7 @@ dialog p,.pause p { line-height:1.5; color:#d1cdcb }
   #lobby .invite button { min-height:44px }
   #lobby :is(#roster,#hint) { margin-bottom:10px }
 }
+
+#menu .actions #practice {border-left-color:#c49bff;color:#e5d6ff;background:linear-gradient(110deg,#35284ced,#1c1c25f2)}
+#menu .actions #practice:hover {background:#503b6a}
+@media(max-height:750px){#menu[data-screen="home"] .actions button {min-height:clamp(39px,7vh,51px)}}

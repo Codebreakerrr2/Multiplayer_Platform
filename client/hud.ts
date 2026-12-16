@@ -1,7 +1,7 @@
 import { uniforms } from './team'
 import { bindings, thresholds, type Active, preferred } from '../shared/progression'
 import { runHud } from './runHud'
-import { HZ, POWERS, type Snapshot, type Player, type Power } from '../shared/game'
+import { drills, HZ, POWERS, type Snapshot, type Player, type Power } from '../shared/game'
 import { icon } from './icons'
 import './hud.css'
 
@@ -130,7 +130,15 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
       if (value.textContent !== text) value.textContent = text
     })
   const p = me.progress
-  el('powerXp').hidden = !p || !me.hp
+  el('lab').hidden = !state.practice
+  el('powerXp').hidden = !!state.practice || !p || !me.hp
+  if (state.practice) {
+    el('runHud').hidden = true
+    display('clock', 'Testmodus')
+    display('wave', drills[state.practice.drill] + ' · ' + state.enemies.length)
+    display('boost', state.practice.enhanced ? 'Upgrades aktiv' : 'Basiskräfte')
+    display('loadout', 'Unverwundbar    ·    Unbegrenzte Energie')
+  }
   if (p) {
     const levels = thresholds(state.solo),
       next = levels[p.level],

@@ -575,3 +575,21 @@ test('Eisenrichter braces against a core with planted feet and releases after co
     pulled.engine.dispose()
   }
 })
+
+test('The conjurer uses a separate train joint, a two-hand cast and disposable skinned geometry', () => {
+  const { engine, actor, mesh, bones, p, step } = rig('fireMage')
+  try {
+    assert.equal(bones[12].name, 'train')
+    step(0, 30)
+    const arm = bones[4].rotationQuaternion.clone()
+    Object.assign(p, { attacking: true, attackStart: 1, attackTicks: 32 })
+    for (let i = 1; i < 30; i++) step(i, 30)
+    assert.ok(Math.abs(arm.x - bones[4].rotationQuaternion.x) > 0.25)
+    const scene = mesh.getScene()
+    actor.dispose()
+    assert.equal(scene.skeletons.length, 0)
+    assert.ok(mesh.isDisposed())
+  } finally {
+    engine.dispose()
+  }
+})

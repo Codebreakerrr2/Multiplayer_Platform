@@ -2,6 +2,17 @@
 
 **Überlebe fünf Wellen zwischen Aschenhof und Windhof.** Solo und Koop mit bis zu vier Personen starten am Busdepot. Am Ende jeder Welle bleiben zehn Sekunden für Käufe und einen Positionswechsel. Wer noch steht, erhält bis zu 25 Lebenspunkte zurück. In Welle fünf kommt der Eisenrichter.
 
+In Ashen Valley ist **F** für Almighty Push reserviert. Nach einer abgeschlossenen Welle mit genügend XP wählst du eine von drei Karten. **K** öffnet die Belegung für Rechtsklick, **Q** und **E**. Wähle eine freigeschaltete Kraft oder einen Eintrag in der Reserve und anschließend den Zielplatz. Die Welle läuft dabei weiter.
+
+| Kraft | Wirkung | Energie | Abklingzeit |
+| --- | --- | ---: | ---: |
+| Blitzkette | Bis zu sechs Ziele in Sichtweite. Kettenreaktion erhöht das Limit auf acht. Überladung erhöht Folgeschaden um 30 %. | 28 | 3,67 s |
+| Flammenwelle | Feuerfächer bis 11 m. Höllenfeuer verlängert den Brand von drei auf fünf Sekunden. Flammenübertragung entzündet je einen weiteren Gegner. | 32 | 4,5 s |
+
+Die Karte **Gewitterkern** setzt Blitzkette und Schwarzes Loch voraus. Sie lässt elektrische Entladungen durch die gefangenen Gegner laufen. Mit Flammenwelle kann die Karte **Inferno-Stoß** erscheinen. Sie verstärkt den Rückstoß von F und entzündet getroffene Gegner.
+
+Ab Welle vier taucht der **Aschenmagier** auf. Verlasse die markierte Fläche, bevor der Feuerball einschlägt oder der Boden aufbricht. Die Barriere kannst du an beiden Enden umlaufen. Mit F kannst du den Magier beim Ausholen unterbrechen. Er ist gegen Feuer widerstandsfähig.
+
 Du startest mit Katana und Pistole. **1** zieht das Katana, **2** die aktuelle Schusswaffe. Der Waffenstand liegt vor dem Tor auf der linken Seite. Ein Kauf ersetzt deine bisherige Schusswaffe. Der Munitionsvorrat gilt pro Waffe für die ganze Partie.
 
 | Ort | Taste | Flutmarken | Wirkung |

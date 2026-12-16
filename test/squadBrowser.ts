@@ -1,3 +1,4 @@
+import type { GameEvent, Snapshot } from '../shared/game'
 import { strict as assert } from 'node:assert'
 import { chromium, type Browser, type Page } from 'playwright-core'
 
@@ -69,8 +70,43 @@ try {
   await host.waitForFunction(() => document.querySelectorAll('.partnerTag:not([hidden])').length === 3)
   if (capture) await host.screenshot({ path: capture + '-Spiel.jpg', quality: 95 })
   console.log('✓ All three teammate tags in view')
+  // Subscribe before the key press. The 26-tick cooldown can expire while a busy renderer
+  // is waiting for its next Playwright poll. Also verify the cast on all four connections.
+  await Promise.all(
+    pages.map((page, index) =>
+      page.evaluate((fourth) => {
+        const canvas = document.querySelector<HTMLCanvasElement>('#game')!
+        const hud = document.getElementById('cooldown-push')!
+        let owner: string | undefined
+        const casts = new Set<string>()
+        canvas.addEventListener('game-frame', (event) => {
+          const value = (event as CustomEvent<Snapshot | GameEvent>).detail
+          if ('players' in value) owner = value.players.find((p) => p.seat === 3)?.id
+          else if (value.type === 'cast' && value.power === 'push') casts.add(value.player)
+          if (owner && casts.has(owner)) canvas.dataset.fourthCast = owner
+        })
+        if (fourth) {
+          const observer = new MutationObserver(() => {
+            if (hud.textContent?.endsWith(' s')) {
+              canvas.dataset.fourthCooldown = hud.textContent
+              observer.disconnect()
+            }
+          })
+          observer.observe(hud, { childList: true, subtree: true, characterData: true })
+        }
+      }, index === 3),
+    ),
+  )
   await pages[3].keyboard.press('f')
-  await pages[3].waitForFunction(() => document.getElementById('cooldown-push')?.textContent?.endsWith(' s'))
+  const owners = await Promise.all(
+    pages.map(async (page) => {
+      await page.waitForSelector('#game[data-fourth-cast]')
+      return page.getAttribute('#game', 'data-fourth-cast')
+    }),
+  )
+  assert.equal(new Set(owners).size, 1)
+  await pages[3].waitForSelector('#game[data-fourth-cooldown]')
+  console.log('✓ All clients received seat four’s Push and its owner saw the cooldown')
   await pages[1].close()
   await host.waitForSelector('#game[data-heroes="3"]')
   assert.equal(await host.locator('#ally meter:visible').count(), 2)

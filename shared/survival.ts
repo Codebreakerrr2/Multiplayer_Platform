@@ -72,15 +72,16 @@ export const waves: readonly (readonly CrewRole[])[] = [
     'driver',
     'runner',
     'spitter',
-    'driver',
+    'fireMage',
   ],
-  ['driver', 'runner', 'driver', 'driver', 'runner', 'driver', 'heavy', 'driver', 'hammerBoss'],
+  ['driver', 'runner', 'driver', 'fireMage', 'runner', 'driver', 'heavy', 'driver', 'hammerBoss'],
 ]
 export const rewards: Record<CrewRole, number> = {
   driver: 100,
   runner: 130,
   heavy: 220,
   spitter: 160,
+  fireMage: 220,
   hammerBoss: 1500,
 }
 export function isDoor(id: Offer): id is Passage {

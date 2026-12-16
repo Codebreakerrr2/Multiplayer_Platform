@@ -376,6 +376,11 @@ export async function makeGame(send: (input: Input) => void) {
     if (!running) return
     if (profile) canvas.dispatchEvent(new CustomEvent('game-frame', { detail: e }))
     if (e.type === 'attack') {
+      if (e.cue === 'detonate') {
+        elements.impact(e)
+        return sound('push', e, { rate: 1.13, gain: 0.81 })
+      }
+      if (e.cue === 'conjure') return sound('collapse', e, { rate: 1.36, gain: 0.81 })
       if (e.cue === 'bell') {
         return sound('attack', e, { rate: 0.86, gain: 1.45 })
       }
@@ -473,7 +478,7 @@ export async function makeGame(send: (input: Input) => void) {
         break
       case 'cast':
         if (e.inferno || e.power === 'fire') {
-          elements.wave(e.player, actor?.palm() ?? e, e.yaw, e.range, !!e.inferno)
+          elements.wave(e.player, actor?.palm() ?? e, e.yaw, e.range, !!e.inferno, me.passages)
           sound('collapse', where, { gain: 0.71, rate: 1.28 })
         }
         if (e.power === 'fire') sound('push', where, { gain: 0.8, rate: 0.73 })
@@ -775,9 +780,9 @@ export async function makeGame(send: (input: Input) => void) {
       if (hit.blade && hit.blade.step !== 'cut') effects.edge(tip, hit, hit.blade.step)
     }
     contacts.clear()
-    elements.update(t, dt, a, (id) => actors.get(id)?.palm())
-    effects.update(t, dt, cores, hands, elements.heat)
     const clock = a.tick + (b.tick - a.tick) * alpha
+    elements.update(t, dt, a, (id) => actors.get(id)?.palm(), clock)
+    effects.update(t, dt, cores, hands, elements.heat)
     environment(t, a.run, clock, weather?.(a.run, clock, camera.position))
     const trial = state.run?.trial
     const message =

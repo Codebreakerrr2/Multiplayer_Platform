@@ -346,18 +346,28 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
     front?.remaining ||
     (run.wave >= 4 && (!group || (run.wave === 5 && group < 5 && d.spawned >= group * 480 - 3)) ? 3 : 0)
   if (d.queued > reserve && s.tick >= d.next && d.alive < d.cap - reserve) {
-    const deck = waves[run.wave - 1].filter((k) => k !== 'hammerBoss')
+    const deck = waves[run.wave - 1].filter((k) => k !== 'hammerBoss' && k !== 'fireMage')
+    const every = run.wave === 5 ? 26 : 54
+    let mages = s.enemies.filter((e) => e.kind === 'fireMage' && e.hp).length
     const count = Math.min(d.queued - reserve, d.cap - d.alive - reserve, d.alive < d.cap * 0.55 ? 3 : 1)
     d.interval = Math.round([32, 26, 21, 17, 14][run.wave - 1] * (0.8 + d.alive / d.cap))
     d.next = s.tick + d.interval
     deploy(
       s,
       spawn,
-      Array.from({ length: count }, (_, i) => deck[(d.spawned + i) % deck.length]),
+      Array.from({ length: count }, (_, i): CrewRole => {
+        const index = d.spawned + i
+        if (run.wave >= 4 && index % every === 0 && mages < (run.wave === 4 ? 1 : 2)) {
+          mages++
+          return 'fireMage'
+        }
+        return deck[index % deck.length]
+      }),
     )
   }
   if (s.enemies.length || d.queued || d.defeated < d.budget) return
   s.acid = []
+  s.spells = []
   s.cores = []
   for (const p of s.players) {
     waveXP(p, run.wave, s.tick, s.solo)

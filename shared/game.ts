@@ -97,6 +97,7 @@ export interface Player extends Motion {
   combo: 0 | 1 | 2 | 3
 }
 export interface Enemy extends Position {
+  spell?: import('./magic').MageSpell
   burning?: { owner: string; until: number; next: number; spread: boolean }
   shocked?: { until: number; stunUntil: number; amplified: boolean }
   storm?: boolean
@@ -147,6 +148,7 @@ export function inCorePath(e: Point, core: Core) {
 }
 
 export interface Snapshot {
+  spells?: import('./magic').MageSpell[]
   run?: Run
   tick: number
   round: number
@@ -222,7 +224,17 @@ export type GameEvent = Position &
     | {
         type: 'attack'
         enemy: number
-        cue?: 'gurgle' | 'spit' | 'sizzle' | 'bell' | 'quake' | 'swoop' | 'stampede' | 'break'
+        cue?:
+          | 'detonate'
+          | 'conjure'
+          | 'gurgle'
+          | 'spit'
+          | 'sizzle'
+          | 'bell'
+          | 'quake'
+          | 'swoop'
+          | 'stampede'
+          | 'break'
       }
     | { type: 'dash'; player: string; yaw: number }
     | { type: 'collapse'; player: string }

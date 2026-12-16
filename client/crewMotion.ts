@@ -27,6 +27,16 @@ type Pose = [
   rightElbow: number,
   spread: number,
 ]
+// The conjurer gathers the cinder to the breast, lifts it, then snaps both wrists forward.
+const summon: Pose[] = [
+  [0, 0, 0, 0.03, 0, 0, -0.05, -0.36, -0.87, -0.42, -0.8, 0.45],
+  [0.34, 0.042, -0.053, 0.21, 0.03, 0.24, 0.14, -0.84, -1.62, -0.54, -1.53, 0.14],
+  [0.72, -0.03, 0.024, -0.23, -0.08, -0.28, -0.14, -1.96, -0.73, -2.14, -0.63, 0.69],
+  [0.9, -0.04, 0.037, -0.28, -0.12, -0.33, -0.18, -2.24, -0.64, -2.39, -0.56, 0.54],
+  [1, 0, -0.063, 0.31, 0.06, 0.21, 0.08, -1.63, -0.14, -1.68, -0.08, 0.22],
+  [1.32, 0.014, -0.04, 0.25, 0.02, 0.08, 0.08, -1.26, -0.28, -1.14, -0.14, 0.42],
+  [1.62, 0, 0, 0.08, 0, 0, 0, -0.45, -0.8, -0.4, -0.78, 0.42],
+]
 const idle: Pose[] = [
   [0, -0.017, 0.044, 0.15, 0.062, -0.06, 0.02, -0.48, -0.41, -0.28, -0.35, 0.105],
   [0.26, 0.017, 0.024, 0.094, -0.054, 0.02, -0.074, -0.57, -0.33, -0.37, -0.29, 0.135],
@@ -478,6 +488,21 @@ export class CrewMotion {
     }
     const boss = p.kind === 'hammerBoss'
     const acid = p.kind === 'spitter'
+    const mage = p.kind === 'fireMage'
+    if (mage) {
+      pose[3] = pose[3] * 0.28 - 0.06
+      pose[5] *= 0.4
+      pose[7] = -0.48 + 0.12 * pose[7]
+      pose[8] = -1.07
+      pose[9] = -0.6 + 0.12 * pose[9]
+      pose[10] = -0.89
+      pose[11] = 0.47
+      bones[12].setYawPitchRoll(
+        pose[5] * -0.7,
+        0.12 + this.drive * 0.31 + 0.06 * Math.sin(rest * Math.PI * 2),
+        pose[4] * -0.8,
+      )
+    }
     if (boss) {
       pose[2] += 0.012
       // Keep the side carry through idle, marching and pursuit. Let the
@@ -499,7 +524,7 @@ export class CrewMotion {
       pose[9] += 0.37
       pose[5] += pose[4] * 0.78
     }
-    let armWeight = boss ? 0 : big ? 0.34 : 0.46
+    let armWeight = mage ? 0.045 : boss ? 0 : big ? 0.34 : 0.46
     let attacking = 0
     const attack = death ? 0 : this.attack(p, tick, longJump)
     const exposed =
@@ -507,7 +532,13 @@ export class CrewMotion {
         ? ease((p.exposedUntil - tick) / 6) *
           ease((tick - p.exposedUntil + builds.hammerBoss.missRecovery) / 8)
         : 0
-    if (attack) {
+    if (mage && attack) {
+      sample(summon, attack, clip)
+      if (p.spell?.kind === 'wall') clip[11] += 0.59 * ease(attack / 0.62)
+      if (p.spell?.kind === 'eruption') clip[7] -= 0.52 * ease(attack / 0.68)
+      layer(pose, clip, ease(attack / 0.24) * (1 - ease((attack - 1.25) / 0.37)))
+      armWeight = 0
+    } else if (attack) {
       sample(
         boss
           ? p.verdict === 'rush'

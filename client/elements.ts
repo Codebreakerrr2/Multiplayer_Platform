@@ -1,3 +1,4 @@
+import { alongWall, fireball, spells, wallHalf, type MageSpell } from '../shared/magic'
 import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
@@ -15,6 +16,7 @@ export class ElementFX {
   private lines: Trails
   private light: PointLight
   private arcs: Arc[] = []
+  private impacts: (Position & { age: number })[] = []
   private hands = new Map<string, { age: number; power: 'fire' | 'lightning' }>()
   readonly heat: Field[] = []
   private waves: (Position & { age: number; yaw: number; range: number; inferno: boolean })[] = []
@@ -26,6 +28,7 @@ export class ElementFX {
   }
   reset() {
     this.arcs = []
+    this.impacts = []
     this.waves = []
     this.heat.length = 0
     this.hands.clear()
@@ -41,10 +44,14 @@ export class ElementFX {
     if (this.arcs.length === 8) this.arcs.shift()
     this.arcs.push({ start: { x: start.x, y: start.y, z: start.z }, chain, age: 0 })
   }
-  wave(player: string, p: Position, yaw: number, range: number, inferno: boolean) {
+  wave(player: string, p: Position, yaw: number, range: number, inferno: boolean, passages?: number) {
     this.hands.delete(player)
     if (this.waves.length >= 6) this.waves.shift()
-    this.waves.push({ x: p.x, y: p.y, z: p.z, age: 0, yaw, range, inferno })
+    this.waves.push({ x: p.x, y: p.y, z: p.z, age: 0, yaw, range, inferno, passages })
+  }
+  impact(p: Position) {
+    if (this.impacts.length === 4) this.impacts.shift()
+    this.impacts.push({ x: p.x, y: p.y, z: p.z, age: 0 })
   }
   private flash(p: Position, strength: number, hot = false) {
     if (strength <= this.light.intensity) return
@@ -178,12 +185,147 @@ export class ElementFX {
       }
     }
   }
-  update(t: number, dt: number, s: Snapshot, palm: (id: string) => Position | undefined) {
+  private warning(a: MageSpell, u: number) {
+    const l = this.lines
+    const radius = spells[a.kind].radius
+    const hot = a.kind === 'eruption' ? 0xff2808 : 0xff7817
+    if (a.kind === 'wall') {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i <= 24; i++) {
+          const p = alongWall(a, (i / 12 - 1) * wallHalf)
+          const x = p.x + Math.sin(a.yaw) * radius * side,
+            z = p.z + Math.cos(a.yaw) * radius * side
+          l.point(x, groundAt(x, z) + 0.078, z, i === 0 || i === 24 ? 0 : 0.1 + u * 0.06, hot)
+        }
+      }
+      return
+    }
+    const { x, y, z } = a.to
+    for (let i = 0; i <= 64; i++) {
+      const v = (i * Math.PI) / 32,
+        dx = Math.sin(v),
+        dz = Math.cos(v)
+      l.point(
+        x + dx * radius,
+        y + 0.067,
+        z + dz * radius,
+        i === 0 || i === 64 ? 0 : 0.11 + 0.06 * u,
+        hot,
+        0.85,
+      )
+    }
+    for (let j = 0; j < 12; j++) {
+      const v = (j * Math.PI) / 6,
+        dx = Math.sin(v),
+        dz = Math.cos(v)
+      if (a.kind === 'eruption') {
+        const r = radius * (0.63 + 0.2 * noise(j)),
+          rise = 0.35 + u * (1 + noise(j))
+        l.spark(x + dx * r, y + 0.07, z + dz * r, dx * 0.14, rise, dz * 0.14, 0.065, 0xff4617, u)
+      }
+      l.spark(
+        x + dx * radius,
+        y + 0.075,
+        z + dz * radius,
+        -dx * radius * u * 0.79,
+        0.01,
+        -dz * radius * u * 0.79,
+        0.093,
+        0xff9a22,
+        0.89,
+      )
+    }
+  }
+  private drawMagic(s: Snapshot, tick: number, t: number) {
+    for (const e of s.enemies) {
+      const a = e.spell
+      if (!a) continue
+      const u = Math.min(1, (tick - a.start) / (a.release - a.start))
+      this.warning(a, u)
+      const x = e.x + Math.sin(e.yaw) * 0.55,
+        z = e.z + Math.cos(e.yaw) * 0.55,
+        y = e.y + 1.6 + u * 1.14
+      this.blaze(x, y, z, 0.45 + u * 0.86, t, 7, 1)
+      this.flash({ x, y, z }, 0.22 + u * 0.71, true)
+      for (let j = 0; j < 6; j++) {
+        const theta = (j * Math.PI) / 3 + t * 4
+        this.lines.spark(
+          x + 0.5 * Math.sin(theta),
+          y + 0.22,
+          z + 0.5 * Math.cos(theta),
+          -0.43 * Math.sin(theta),
+          0.4,
+          -0.43 * Math.cos(theta),
+          0.05,
+          0xff983a,
+          u,
+        )
+      }
+    }
+    for (const a of s.spells ?? []) {
+      const life = (tick - a.release) / (a.end - a.release)
+      if (a.kind === 'bolt') {
+        const p = fireball(a, tick)
+        this.warning(a, 1)
+        for (let j = 0; j < 6; j++) {
+          const q = fireball(a, tick - j * 1.27)
+          this.blaze(q.x, q.y - 0.24, q.z, 0.94 - j * 0.107, t + j * 4, 4, 1 - j * 0.12)
+          this.lines.spark(q.x, q.y, q.z, p.x - q.x, p.y - q.y + 0.1, p.z - q.z, 0.16, 0xff6a12, 0.8)
+        }
+        this.flash(p, 1.13, true)
+      } else if (a.kind === 'eruption') {
+        const { x, y, z } = a.to
+        const rise = Math.sin(Math.min(1, 0.08 + life) * Math.PI)
+        for (let i = 0; i < 13; i++) {
+          const k = i * 2.4,
+            r = Math.sqrt(i) * 0.56
+          this.blaze(
+            x + Math.sin(k) * r,
+            y,
+            z + Math.cos(k) * r,
+            1 + rise * (3.92 - r),
+            t + 17 * i,
+            4,
+            1 - life,
+          )
+        }
+        this.flash({ x, y: y + 1, z }, 1.7 * rise, true)
+        this.heat.push({ x, y: y + 1, z, radius: 2.4, compression: 0, wave: -1 - t * 17 })
+      } else {
+        for (let i = -8; i <= 8; i++) {
+          const q = alongWall(a, (i * wallHalf) / 8)
+          this.blaze(
+            q.x,
+            groundAt(q.x, q.z),
+            q.z,
+            1.86 + noise(i),
+            t + 12 + i,
+            3,
+            Math.min(1, (1 - life) * 7),
+          )
+        }
+        this.heat.push({ ...a.to, y: a.to.y + 0.95, radius: 2.1, compression: 0, wave: -1 - t * 14 })
+      }
+    }
+  }
+  update(t: number, dt: number, s: Snapshot, palm: (id: string) => Position | undefined, tick = s.tick) {
     const frame = Math.floor(t * 22)
     this.light.intensity = 0
     this.lines.begin()
     this.lines.origin({ x: 0, y: 0, z: 0 })
     this.heat.length = 0
+    this.drawMagic(s, tick, t)
+    this.impacts = this.impacts.filter((p) => p.age < 0.38)
+    for (const p of this.impacts) {
+      const u = p.age / 0.38
+      for (let j = 0; j < 9; j++) {
+        const a = j * 2.4,
+          r = 0.35 + noise(j) * 0.25 + u
+        this.blaze(p.x + Math.sin(a) * r, p.y - 0.32, p.z + Math.cos(a) * r, 1.12 - u * 0.43, t + j, 3, 1 - u)
+      }
+      this.flash(p, 1.4 * (1 - u), true)
+      p.age += dt
+    }
     for (const [id, hand] of this.hands) {
       const { age, power } = hand
       const p = palm(id)

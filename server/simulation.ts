@@ -1,3 +1,4 @@
+import { castMagic, interrupt, tickMagic } from './mage'
 import { chainTargets, shock, statusRules, ignite, tickBurns } from './elements'
 import { applyProgress } from './progression'
 import { has, equipped, powerRange } from '../shared/progression'
@@ -319,7 +320,7 @@ export class Simulation {
   }
 
   private clearWave() {
-    Object.assign(this.state, { enemies: [], cores: [], acid: [], left: MATCH, kills: 0 })
+    Object.assign(this.state, { enemies: [], cores: [], acid: [], spells: [], left: MATCH, kills: 0 })
     delete this.state.run
     this.brains.clear()
     this.controls.clear()
@@ -429,7 +430,7 @@ export class Simulation {
       vz: 0,
       vy: 0,
       sprintReady: kind === 'hammerBoss' ? this.state.tick + 24 : undefined,
-      recovery: kind === 'spitter' ? 16 : 0,
+      recovery: kind === 'spitter' ? 16 : kind === 'fireMage' ? 30 : 0,
       strike: 0,
       jump: false,
       owner: '',
@@ -648,6 +649,11 @@ export class Simulation {
     hit?: Impact,
   ) {
     if (!e.hp) return
+    if (e.kind === 'fireMage') {
+      if (source === 'fire') damage = Math.max(1, Math.round(damage * 0.42))
+      if (source === 'lightning' || source === 'pull' || source === 'push' || source === 'cut')
+        interrupt(e, this.brains.get(e.id)!)
+    }
     if (e.kind === 'hammerBoss') {
       const b = this.brains.get(e.id)!
       if (
@@ -705,6 +711,7 @@ export class Simulation {
   private launch(e: Enemy, owner: string, yaw: number, speed: number, lift: number, ticks: number) {
     const b = this.brains.get(e.id)!
     if (e.kind === 'hammerBoss') return
+    interrupt(e, b)
     e.aim = undefined
     e.falling = false
     e.capturedBy = undefined
@@ -893,6 +900,7 @@ export class Simulation {
             }
             continue
           }
+          interrupt(e, b)
           b.orbit = towards(core, e) + e.id * 2.399963
           e.falling = false
           if (!e.stagger) b.vx = b.vy = b.vz = 0
@@ -1278,11 +1286,21 @@ export class Simulation {
         continue
       }
       if (e.shocked && s.tick < e.shocked.stunUntil && !e.height) continue
+      if (e.kind === 'fireMage') {
+        if (castMagic(e, b, s, alive, () => waypoint(e, alive, this.via, this.valley), approach))
+          this.events.push({ type: 'attack', enemy: e.id, cue: 'conjure', ...at(e) })
+        continue
+      }
       if (e.kind === 'hammerBoss') this.judge(e, b, alive)
       else if (e.kind === 'spitter') this.spitter(e, b, waypoint(e, alive, this.via, this.valley))
       else this.pursue(e, b, alive, this.via)
       if (!e.storm && !e.falling && !e.height && !e.charge) this.contact(e, b, alive)
     }
+    tickMagic(
+      s,
+      (p, damage) => this.hurt(p, damage),
+      (p, enemy) => this.events.push({ type: 'attack', enemy, cue: 'detonate', ...at(p) }),
+    )
     s.enemies = s.enemies.filter((e) => {
       if (e.hp) return true
       this.brains.delete(e.id)

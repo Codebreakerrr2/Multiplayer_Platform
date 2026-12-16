@@ -18,6 +18,7 @@ export const xpFor: Record<CrewRole, number> = {
   runner: 16,
   heavy: 28,
   spitter: 30,
+  fireMage: 34,
   hammerBoss: 125,
 }
 const completion = [40, 54, 76, 90, 120]

@@ -1,5 +1,6 @@
 import { BindBonesParameters } from '@babylonjs/core/Materials/materialHelper.functions'
 import { dressDead, residents } from './residents'
+import { dressMage, mageArm, magi } from './ashenMage'
 import { dressJudge, judgeLimb } from './judge'
 import { Bone } from '@babylonjs/core/Bones/bone'
 import { Skeleton } from '@babylonjs/core/Bones/skeleton'
@@ -37,13 +38,14 @@ const joints: [name: string, parent: number, x: number, y: number][] = [
   ['ankleR', 9, 0.135, 0.1],
 ]
 
-function rig(scene: Scene, judge = false) {
+function rig(scene: Scene, judge = false, mage = false) {
   const skeleton = new Skeleton('crew', 'crew', scene)
   for (const [name, parent, x, y] of joints) {
     const [, , px, py] = joints[parent] ?? ['', -1, 0, 0]
     new Bone(name, skeleton, skeleton.bones[parent] ?? null, Matrix.Translation(x - px, y - py, 0))
   }
   if (judge) new Bone('maul', skeleton, skeleton.bones[5], Matrix.Translation(0.13, -0.39, 0.015))
+  if (mage) new Bone('train', skeleton, skeleton.bones[0], Matrix.Translation(0, 0.48, -0.17))
   return skeleton
 }
 
@@ -63,6 +65,7 @@ const judges = [{ job: 'judge', coat: 0x68252b, trim: 0xbc8847, lining: 0x312534
 const plague = [{ job: 'plague', coat: 0x413047, trim: 0xc2a468, lining: 0x241d35, skin: 0x857894 }] as const
 const stormSkin = { ...dock[3], coat: 0x233145, trim: 0x7896a3, skin: 0x596779 }
 type Outfit =
+  | (typeof magi)[number]
   | typeof stormSkin
   | (typeof residents)[number]
   | (typeof judges)[number]
@@ -115,7 +118,7 @@ function tailor(
     // the shoulders. The coat, straps and packs share one sloping seam.
     if (part === 'head' || part === 'body') {
       if ((joint === 1) !== (part === 'head')) return
-    } else if (part && joint && (joint < 6 ? 1 : -1) !== part) return
+    } else if (part && joint && (joint < 6 || (job === 'mage' && joint === 12) ? 1 : -1) !== part) return
     const base = positions.length / 3
     const firstIndex = indices.length
     for (let row = 0; row < sections.length; row++) {
@@ -136,7 +139,7 @@ function tailor(
         // The lower apron follows the shin as the knee bends. A rigid thigh
         // binding would make the torn hem kick up through the carried haft.
         const hem =
-          job === 'judge' && (joint === 6 || joint === 8) && dye >= 0x4000000
+          (job === 'judge' || job === 'mage') && (joint === 6 || joint === 8) && dye >= 0x4000000
             ? Math.max(0, Math.min(0.63, (0.69 - y) * 1.53))
             : 0
         bones.push(joint, hem ? joint + 1 : 0, 0, 0)
@@ -229,7 +232,8 @@ function tailor(
     )
   }
 
-  if (resident) {
+  if (job === 'mage') dressMage(loft, oval)
+  else if (resident) {
     dressDead(loft, oval, job, coat, trim, face)
   } else if (job === 'judge') {
     dressJudge(loft, oval)
@@ -916,7 +920,8 @@ function tailor(
     const arm = s < 0 ? 2 : 4
     const elbow = arm + 1
     const x = 0.301 * s
-    if (job === 'judge') {
+    if (job === 'mage') mageArm(loft, oval, s)
+    else if (job === 'judge') {
       judgeLimb(loft, oval, s)
     } else {
       const bare = resident || fast || s === (docker ? 1 : -1)
@@ -1379,15 +1384,17 @@ export function createActor(scene: Scene, type: Role, id = 1, storm = false) {
     wardrobes.set(scene, asset)
   }
   const styles =
-    type === 'hammerBoss'
-      ? judges
-      : type === 'spitter'
-        ? plague
-        : type === 'heavy'
-          ? [dock[3]]
-          : type === 'driver'
-            ? townsfolk
-            : sprinters
+    type === 'fireMage'
+      ? magi
+      : type === 'hammerBoss'
+        ? judges
+        : type === 'spitter'
+          ? plague
+          : type === 'heavy'
+            ? [dock[3]]
+            : type === 'driver'
+              ? townsfolk
+              : sprinters
   const style = storm ? stormSkin : styles[Math.max(0, id - 1) % styles.length]
   let template = asset.patterns.get(style)
   if (!template) {
@@ -1403,7 +1410,7 @@ export function createActor(scene: Scene, type: Role, id = 1, storm = false) {
   shadow.setEnabled(true)
   mesh.material = asset.paint
   mesh.isPickable = shadow.isPickable = false
-  const skeleton = rig(scene, type === 'hammerBoss')
+  const skeleton = rig(scene, type === 'hammerBoss', type === 'fireMage')
   mesh.skeleton = skeleton
   const [width, height, depth] = builds[type].scale
   mesh.scaling.set(width, height, depth)

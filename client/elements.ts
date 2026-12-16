@@ -3,7 +3,7 @@ import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
 import type { Field } from './lens'
-import { groundAt, clear } from '../shared/game'
+import { groundAt, clear, grenadePoint, blastRadius } from '../shared/game'
 import type { Position, Snapshot } from '../shared/game'
 import { Trails } from './ribbons'
 
@@ -16,6 +16,7 @@ export class ElementFX {
   private lines: Trails
   private light: PointLight
   private arcs: Arc[] = []
+  private blasts: (Position & { age: number })[] = []
   private impacts: (Position & { age: number })[] = []
   private hands = new Map<string, { age: number; power: 'fire' | 'lightning' }>()
   readonly heat: Field[] = []
@@ -28,6 +29,7 @@ export class ElementFX {
   }
   reset() {
     this.arcs = []
+    this.blasts = []
     this.impacts = []
     this.waves = []
     this.heat.length = 0
@@ -48,6 +50,57 @@ export class ElementFX {
     this.hands.delete(player)
     if (this.waves.length >= 6) this.waves.shift()
     this.waves.push({ x: p.x, y: p.y, z: p.z, age: 0, yaw, range, inferno, passages })
+  }
+  explode(p: Position) {
+    if (this.blasts.length >= 4) this.blasts.shift()
+    this.blasts.push({ ...p, age: 0 })
+  }
+  private drawBlasts(s: Snapshot, tick: number, t: number, dt: number) {
+    const l = this.lines
+    for (const g of s.grenades ?? []) {
+      const p = grenadePoint(g, tick)
+      l.puff(p.x, p.y, p.z, 0.195, 0x231e21, 1)
+      l.puff(p.x, p.y + 0.1, p.z, 0.12, 0xff6826, 0.98)
+      for (let j = 0; j < 12; j++) {
+        const a = grenadePoint(g, tick - j * 0.47)
+        l.point(a.x, a.y, a.z, j === 0 || j === 11 ? 0 : 0.062, 0xffbe5f, 1 - j / 12)
+      }
+    }
+    this.blasts = this.blasts.filter((b) => b.age < 1.02)
+    for (const b of this.blasts) {
+      b.age += dt
+      const u = Math.min(1, b.age / 1.02),
+        r = blastRadius * (1 - (1 - u) ** 5)
+      const fade = Math.max(0, 1 - u * 1.65)
+      this.flash({ x: b.x, y: b.y + 1, z: b.z }, 2.4 * fade * fade, true)
+      this.heat.push({ ...b, y: b.y + 1, radius: 1.55, compression: 0, wave: u })
+      for (let i = 0; i <= 60; i++) {
+        const a = (i * Math.PI) / 30,
+          x = b.x + Math.sin(a) * r,
+          z = b.z + Math.cos(a) * r
+        l.point(x, b.y + 0.08, z, i === 0 || i === 60 ? 0 : 0.31 * fade, 0xff9632, fade)
+      }
+      for (let i = 0; i < 32; i++) {
+        const a = i * 2.4,
+          d = r * (0.62 + noise(i) * 0.78),
+          dx = Math.sin(a) * d,
+          dz = Math.cos(a) * d
+        const y = b.y + u * (8 + noise(i + 9) * 9) - 10 * u * u
+        if (y > b.y) l.spark(b.x + dx, y, b.z + dz, dx * 0.24, 0.44 - u, dz * 0.24, 0.078, 0xffc448, 1 - u)
+        if (i < 11) {
+          if (fade)
+            this.blaze(b.x + dx * 0.61, b.y, b.z + dz * 0.61, (3.7 + noise(i) * 3) * fade, t + i, 5, fade)
+          l.puff(
+            b.x + dx * 0.56,
+            b.y + 0.54 + u * (2.5 + noise(i + 5) * 3),
+            b.z + dz * 0.56,
+            0.45 + u * 1.5,
+            0x302a31,
+            Math.sin(u * Math.PI) * 0.58,
+          )
+        }
+      }
+    }
   }
   impact(p: Position) {
     if (this.impacts.length === 4) this.impacts.shift()
@@ -315,6 +368,7 @@ export class ElementFX {
     this.lines.origin({ x: 0, y: 0, z: 0 })
     this.heat.length = 0
     this.drawMagic(s, tick, t)
+    this.drawBlasts(s, tick, t, dt)
     this.impacts = this.impacts.filter((p) => p.age < 0.38)
     for (const p of this.impacts) {
       const u = p.age / 0.38
@@ -353,7 +407,40 @@ export class ElementFX {
         const age = arc.age - 0.021 * i
         if (age < 0) break
         const seed = Math.floor(age * 24) + i * 99
-        this.bolt(a, b, seed, 0.33, Math.min(1, fade * 2))
+        const pulse = 0.5 + 0.5 * Math.cos(age * 46)
+        this.bolt(a, b, seed, 0.31 + pulse * 0.15, Math.min(1, fade * 2))
+        // Two counter-wound streamers snap around the main discharge.
+        for (const sign of [-1, 1]) {
+          for (let j = 0; j <= 16; j++) {
+            const v = j / 16,
+              theta = v * 9 + age * 32,
+              rad = Math.sin(v * Math.PI) * sign * (0.16 + 0.25 * pulse)
+            this.lines.point(
+              a.x + (b.x - a.x) * v + Math.cos(theta) * rad,
+              a.y + (b.y - a.y) * v + Math.sin(theta) * rad,
+              a.z + (b.z - a.z) * v + Math.cos(theta) * rad,
+              j === 0 || j === 16 ? 0 : 0.074,
+              sign > 0 ? 0x43eaff : 0xad55ff,
+              fade,
+            )
+          }
+        }
+        for (let j = 0; j < 9; j++) {
+          const r = j * 2.4 + i,
+            dx = Math.sin(r),
+            dz = Math.cos(r)
+          this.lines.spark(
+            b.x + dx * age * 3,
+            b.y + age * (2 + noise(j) * 5) - age * age * 6,
+            b.z + dz * age * 3,
+            dx * 0.33,
+            0.18 - age,
+            dz * 0.33,
+            0.052,
+            0x85ecff,
+            fade,
+          )
+        }
         this.bolt(a, b, seed + 341, 0.114, fade * 0.9, false)
         this.corona(b, seed, 2 * fade)
         a = b

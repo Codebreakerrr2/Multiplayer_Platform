@@ -57,8 +57,15 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     gun = w !== 'katana' ? me.ammo[w] : null
   display(
     'weapon',
-    (w === 'katana' ? 'Katana' : w === 'pistol' ? 'Pistole' : w === 'rifle' ? 'Gewehr' : 'Schrotflinte') +
-      (w !== 'katana' && me.wallet?.runes?.[w] ? '  Rune +60 %' : ''),
+    (w === 'katana'
+      ? 'Katana'
+      : w === 'pistol'
+        ? 'Pistole'
+        : w === 'mg'
+          ? 'MG'
+          : w === 'rifle'
+            ? 'Gewehr'
+            : 'Schrotflinte') + (w !== 'katana' && me.wallet?.runes?.[w] ? '  Rune +60 %' : ''),
   )
   display(
     'combo',
@@ -72,14 +79,17 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
   )
   display(
     'loadout',
-    gun
-      ? me.reload
-        ? 'NACHLADEN  ' + gun.loaded
-        : gun.loaded + ' / ' + gun.reserve + (gun.reserve ? '   [R]' : '')
-      : me.wallet
-        ? '1  Katana    2  ' +
-          { pistol: 'Pistole', shotgun: 'Schrotflinte', rifle: 'Sturmgewehr' }[me.wallet.gun]
-        : '1  Katana    2  Pistole    3  Schrotflinte    4  Gewehr',
+    (me.wallet ? '[X] Granate × ' + me.grenades + '    ' : '') +
+      (gun
+        ? me.reload
+          ? 'NACHLADEN  ' + gun.loaded
+          : gun.loaded + ' / ' + gun.reserve + (gun.reserve ? '   [R]' : '')
+        : me.wallet
+          ? '1  Katana    2  ' +
+            { mg: 'Maschinengewehr', pistol: 'Pistole', shotgun: 'Schrotflinte', rifle: 'Sturmgewehr' }[
+              me.wallet.gun
+            ]
+          : '1  Katana    2  Pistole    3  Schrotflinte    4  Gewehr   5  MG'),
   )
   el('hud').dataset.weapon = w
 
@@ -91,7 +101,14 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
   el<HTMLMeterElement>('health').style.setProperty('--bar', me.hp <= 33 ? '#ff7042' : '#fff6e3')
   el<HTMLMeterElement>('energy').value = me.energy
   el('ally').hidden = state.solo
-  if (!me.hp) display('watch', 'Ausgeschieden · Du siehst Spieler ' + (watching.seat + 1) + ' zu')
+  if (!me.hp)
+    display(
+      'watch',
+      'Du siehst Spieler ' +
+        (watching.seat + 1) +
+        ' zu' +
+        (state.run && state.run.wave < 5 ? ' · Zurück nach dieser Welle' : ''),
+    )
   if (!state.solo)
     teammateRows.forEach(({ row, meter, value }, seat) => {
       const p = state.players.find((player) => player.seat === seat)

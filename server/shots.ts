@@ -89,12 +89,27 @@ export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
     const contact = { x: o.x + limit * d.x, y: o.y + limit * d.y, z: o.z + limit * d.z }
     const hit = hits.get(target) ?? { damage: 0, pellets: 0, zone: 'body', impact: contact }
     const falloff =
-      gun === 'rifle'
+      gun === 'rifle' || gun === 'mg'
         ? Math.max(0.72, 1 - Math.max(0, limit - 25) * 0.012)
         : gun === 'pistol'
           ? Math.max(0.65, 1 - Math.max(0, limit - 18) * 0.015)
           : Math.max(0.18, 1 - Math.max(0, limit - 4) * 0.078)
-    const damage = gun === 'rifle' ? (head ? 78 : 25) : gun === 'pistol' ? (head ? 110 : 34) : head ? 36 : 20
+    const damage =
+      gun === 'mg'
+        ? head
+          ? 70
+          : 23
+        : gun === 'rifle'
+          ? head
+            ? 78
+            : 25
+          : gun === 'pistol'
+            ? head
+              ? 110
+              : 34
+            : head
+              ? 36
+              : 20
     const heart =
       target.kind === 'hammerBoss' &&
       !target.storm &&

@@ -72,6 +72,7 @@ export function atRest(x: number, z: number): Motion {
 }
 
 export const guns = {
+  mg: { capacity: 80, reload: 86, delay: 2, range: 49, pellets: 1 },
   pistol: { capacity: 12, reload: 39, delay: 7, range: 42, pellets: 1 },
   rifle: { capacity: 30, reload: 47, delay: 4, range: 55, pellets: 1 },
   shotgun: { capacity: 5, reload: 18, delay: 26, range: 18, pellets: 18 },
@@ -79,6 +80,7 @@ export const guns = {
 export type Gun = keyof typeof guns
 export type Weapon = Gun | 'katana'
 export interface Player extends Motion {
+  grenades: number
   seat: number
   wallet?: Wallet
   progress?: Progress
@@ -147,7 +149,19 @@ export function inCorePath(e: Point, core: Core) {
   return Math.hypot(x - f * dx, z - f * dz) <= GROUND_REACH && clear(e, core, BODY - 0.0001)
 }
 
+export type Grenade = { from: Position; to: Position; start: number; owner: string }
+export const fuse = 26,
+  blastRadius = 5.6
+export function grenadePoint(g: Grenade, tick: number) {
+  const u = Math.min(1, Math.max(0, (tick - g.start) / 19))
+  return {
+    x: g.from.x + (g.to.x - g.from.x) * u,
+    y: g.from.y + (g.to.y - g.from.y) * u + 8 * u * (1 - u),
+    z: g.from.z + (g.to.z - g.from.z) * u,
+  }
+}
 export interface Snapshot {
+  grenades?: Grenade[]
   spells?: import('./magic').MageSpell[]
   run?: Run
   tick: number
@@ -183,6 +197,7 @@ export interface Input {
   sprint: boolean
   dash: boolean
   jump: boolean
+  grenade?: boolean
   buy?: Offer
   progress?: ProgressAction
   equip?: Weapon
@@ -191,7 +206,7 @@ export interface Input {
   melee: boolean
   power: Power | null
 }
-export type DamageSource = Exclude<Power, 'core'> | 'collapse' | 'arc' | 'wall' | 'katana' | Gun
+export type DamageSource = Exclude<Power, 'core'> | 'collapse' | 'grenade' | 'arc' | 'wall' | 'katana' | Gun
 export type AirCut = { pitch: number; coreDistance?: number }
 export type GameEvent = Position &
   (
@@ -225,6 +240,7 @@ export type GameEvent = Position &
         type: 'attack'
         enemy: number
         cue?:
+          | 'blast'
           | 'detonate'
           | 'conjure'
           | 'gurgle'

@@ -1,6 +1,6 @@
 # Himmelsflut · Aschenstadt
 
-**Überlebe fünf Wellen zwischen Aschenhof und Windhof.** Solo und Koop mit bis zu vier Personen starten am Busdepot. Am Ende jeder Welle bleiben zehn Sekunden für Käufe und einen Positionswechsel. Wer noch steht, erhält bis zu 25 Lebenspunkte zurück. In Welle fünf kommt der Eisenrichter.
+**Überlebe fünf Wellen zwischen Aschenhof und Windhof.** Solo und Koop mit bis zu vier Personen starten am Busdepot. Am Ende jeder Welle bleiben zehn Sekunden für Käufe und einen Positionswechsel. Die Wellen umfassen 30, 60, 120, 240 und 480 Gegner. Wer noch steht, erhält bis zu 25 Lebenspunkte zurück. Gefallene Teammitglieder kehren in der Wellenpause mit voller Gesundheit und ihren Käufen bei der Gruppe zurück. Fällt das ganze Team, ist der Run vorbei. **X** wirft eine Granate. Jede Welle beginnt mit zwei Granaten pro Spieler. In Welle fünf kommt der Eisenrichter.
 
 In Ashen Valley ist **F** für Almighty Push reserviert. Nach einer abgeschlossenen Welle mit genügend XP wählst du eine von drei Karten. **K** öffnet die Belegung für Rechtsklick, **Q** und **E**. Wähle eine freigeschaltete Kraft oder einen Eintrag in der Reserve und anschließend den Zielplatz. Die Welle läuft dabei weiter.
 
@@ -19,6 +19,7 @@ Du startest mit Katana und Pistole. **1** zieht das Katana, **2** die aktuelle S
 | --- | --- | ---: | --- |
 | Waffenstand | G | 700 | Schrotflinte |
 | Waffenstand | B | 1.100 | Sturmgewehr |
+| Waffenstand | H | 1.500 | Maschinengewehr, 80 Schuss |
 | Altstadttor | G | 950 | Öffnet den Weg zum Altmarkt für das gesamte Team |
 | Titanherz am Altmarkt | G | 1.200 | Heilt dich und erhöht dein maximales Leben auf 150 |
 

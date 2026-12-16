@@ -1132,11 +1132,11 @@ function outfit(seat: number) {
   }
 
   // Grip-space props share the sleeve rig and its ink/metal shading.
-  for (const gun of ['pistol', 'shotgun', 'rifle'] as const) {
-    const rifle = gun === 'rifle'
+  for (const gun of ['pistol', 'shotgun', 'rifle', 'mg'] as const) {
+    const rifle = gun === 'rifle' || gun === 'mg'
     const long = gun !== 'pistol'
-    layer = rifle ? 4 : long ? 3 : 2
-    const tip = rifle ? 0.78 : long ? 0.68 : 0.31
+    layer = gun === 'mg' ? 8 : rifle ? 4 : long ? 3 : 2
+    const tip = gun === 'mg' ? 0.96 : rifle ? 0.78 : long ? 0.68 : 0.31
     function rail(dye: number, y: number, start: number, end: number, r: number, flat = 1, x = 0) {
       const edge = Math.min(0.018, (end - start) * 0.25)
       path(
@@ -1176,6 +1176,12 @@ function outfit(seat: number) {
         rail(ink, 0.117, j * 0.018 - 0.056, j * 0.018 - 0.044, 0.022, 0.28, s * 0.044)
     }
     if (rifle) {
+      if (gun === 'mg') {
+        rail(slate, 0.063, 0.33, 0.92, 0.089, 0.84)
+        rail(gold, 0.063, 0.84, 0.895, 0.095, 0.85)
+        rail(ink, -0.094, 0.006, 0.26, 0.159, 0.84)
+        for (let i = 0; i < 6; i++) rail(gold, 0.017, 0.024 + i * 0.038, 0.047 + i * 0.038, 0.019, 1, 0.144)
+      }
       // Blue enamel, ivory fins and a luminous stripe echo the hero's outfit.
       rail(navy, 0.061, -0.39, -0.045, 0.078, 0.58)
       rail(gold, 0.057, -0.398, -0.367, 0.088, 0.61)
@@ -1303,11 +1309,11 @@ function cel(scene: Scene) {
         vRest = position;
         float part=floor(color.a/16.);
         vColor = vec4(color.rgb,mod(color.a,16.));
-        if(runed>.5 && part==equipped && part>=2. && part<5.){
+        if(runed>.5 && part==equipped && part>=2. && (part<5. || part==8.)){
           float inlay=step(.49,fract(position.z*12.+position.y*6.));
           vColor=vec4(mix(vec3(.11,.47,.68),vec3(.39,.98,1.),inlay),6.);
         }
-        if(part>=5.) vColor.a=6.;
+        if(part>=5. && part!=8.) vColor.a=6.;
         if(part>0. && part!=equipped && !(flash>0. && part==equipped+3. && part>=5.)) gl_Position=vec4(2.,2.,2.,1.);
       }
     `,
@@ -1476,7 +1482,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
         action === 'cut' || action?.startsWith('slash') ? 'katana' : fired < 0.067 ? lastGun : p.weapon
       material.setFloat(
         'equipped',
-        weapon === 'katana' ? 1 : weapon === 'pistol' ? 2 : weapon === 'rifle' ? 4 : 3,
+        weapon === 'katana' ? 1 : weapon === 'pistol' ? 2 : weapon === 'mg' ? 8 : weapon === 'rifle' ? 4 : 3,
       )
       material.setFloat('runed', weapon !== 'katana' && p.wallet?.runes?.[weapon] ? 1 : 0)
       material.setFloat('flash', fired < 0.067 ? 1 : 0)
@@ -1494,10 +1500,13 @@ export function createHero(scene: Scene, slot: boolean | number) {
         return
       const long = weapon !== 'pistol'
       const recoil =
-        weapon === 'rifle' ? 0.113 * Math.exp(-21 * t) : Math.exp(-t * (long ? 8 : 15)) * (long ? 0.39 : 0.24)
+        weapon === 'mg' || weapon === 'rifle'
+          ? 0.113 * Math.exp(-21 * t)
+          : Math.exp(-t * (long ? 8 : 15)) * (long ? 0.39 : 0.24)
       const cycle = p.reload ? 1 - p.reload / guns[weapon].reload : 0
       const load = Math.sin(Math.PI * cycle)
-      const aim = pitch - recoil + (weapon === 'rifle' ? -0.36 : long ? 0.33 : -0.72) * load
+      const aim =
+        pitch - recoil + (weapon === 'mg' || weapon === 'rifle' ? -0.36 : long ? 0.33 : -0.72) * load
       b[1].setYawPitchRoll(0, 0.045 - recoil * 0.22, 0)
       b[2].setYawPitchRoll(0, pitch * 0.45 + load * 0.34, 0)
       b[6].setYawPitchRoll(

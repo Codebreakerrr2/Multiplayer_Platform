@@ -237,6 +237,43 @@ function skyRift(lines: Trails, u: number, p: Pulse, cut: AirCut, seams: Rift[])
   }
 }
 
+// A travelling diagonal tear opens across the attack axis, followed by two refracted afterimages.
+function fracture(lines: Trails, u: number, p: Pulse) {
+  const pitch = p.airCut?.pitch ?? 0,
+    up = -Math.sin(pitch),
+    flat = Math.cos(pitch)
+  for (let j = 0; j < 3; j++) {
+    const k = clamp((u - 0.078 * j) * 1.6)
+    if (!k || k >= 1) continue
+    const d = p.range * (0.13 + 0.84 * (1 - (1 - k) ** 4)),
+      w = (j ? 1.85 : 2.55) * Math.min(1, k * 8),
+      fade = 1 - k * k
+    for (let i = 0; i <= 40; i++) {
+      const v = i / 40,
+        x = (v * 2 - 1) * w,
+        h = x * (j === 1 ? -0.43 : 0.46) + Math.sin(v * Math.PI) * 0.3
+      const y = (p.airCut ? EYE_HEIGHT : 1.27) + d * up + h * flat,
+        z = d * flat - h * up
+      lines.point(x, y, z, Math.sin(v * Math.PI) * (0.16 + 0.48 * fade), j ? 0xb46aff : cyan, -fade)
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4 + j,
+        x = Math.sin(a) * w,
+        h = x * 0.4 + Math.cos(a) * k * 1.6
+      lines.spark(
+        x,
+        1.42 + d * up + h * flat,
+        d * flat - h * up,
+        -x * 0.17,
+        0.12,
+        -0.38 - k,
+        0.052,
+        i % 2 ? cyan : violet,
+        fade,
+      )
+    }
+  }
+}
 function rupture(lines: Trails, u: number, p: Pulse, seams: Rift[]) {
   const { range, yaw } = p
   const sin = Math.sin(yaw),
@@ -514,6 +551,7 @@ export function createEffects(scene: Scene) {
           case 'cut':
             illuminate(p.kind, p)
             bladeTrail(lines, p.kind, u * p.duration, p.range)
+            fracture(lines, u, p)
             if (p.airCut) skyRift(lines, u, p, p.airCut, seams)
             else rupture(lines, u, p, seams)
             break

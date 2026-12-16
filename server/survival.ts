@@ -147,8 +147,8 @@ export function payKill(
     ? 240
     : base
       ? rewards[e.kind]
-      : Math.ceil(rewards[e.kind] * [0.24, 0.12, 0.05, 0.025, 0.01][wave - 1])
-  const xp = e.storm ? 8 : base ? xpFor[e.kind] : 1 / [2, 2, 3, 7, 80][wave - 1]
+      : Math.ceil(rewards[e.kind] * [0.24, 0.19, 0.12, 0.087, 0.052][wave - 1])
+  const xp = e.storm ? 8 : base ? xpFor[e.kind] : [0.5, 0.8, 0.82, 0.52, 0.065][wave - 1]
   for (const p of s.players) {
     if (p.id === owner || helpers.has(p.id) || p.id === captor) {
       const points = xp * (p.id === owner ? 1 : 0.75)
@@ -323,7 +323,7 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
   if (
     run.wave >= 4 &&
     group < (run.wave === 4 ? 1 : 5) &&
-    d.spawned >= group * 480 &&
+    d.spawned >= group * Math.floor(d.budget / 5) &&
     s.tick - d.start >= 8 * HZ &&
     !run.tempest?.remaining &&
     !s.enemies.some((e) => e.storm)
@@ -344,7 +344,10 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
   // Reserve three slots before the warning, even if nobody is killing yet.
   const reserve =
     front?.remaining ||
-    (run.wave >= 4 && (!group || (run.wave === 5 && group < 5 && d.spawned >= group * 480 - 3)) ? 3 : 0)
+    (run.wave >= 4 &&
+    (!group || (run.wave === 5 && group < 5 && d.spawned >= group * Math.floor(d.budget / 5) - 3))
+      ? 3
+      : 0)
   if (d.queued > reserve && s.tick >= d.next && d.alive < d.cap - reserve) {
     const deck = waves[run.wave - 1].filter((k) => k !== 'hammerBoss' && k !== 'fireMage')
     const every = run.wave === 5 ? 26 : 54
@@ -367,9 +370,40 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
   }
   if (s.enemies.length || d.queued || d.defeated < d.budget) return
   s.acid = []
+  s.grenades = []
   s.spells = []
   s.cores = []
+  const anchor = s.players.find((p) => p.hp > 0)
   for (const p of s.players) {
+    if (run.wave < waves.length) {
+      p.grenades = 2
+      if (!p.hp && anchor && !s.solo) {
+        // Keep run purchases, cards and the input sequence. Only reset transient combat state.
+        let spot: { x: number; z: number } = anchor
+        for (let i = 0; i < 12; i++) {
+          const a = p.seat * 1.57 + i * 0.524
+          const q = {
+            x: anchor.x + 1.6 * Math.cos(a),
+            z: anchor.z + 1.6 * Math.sin(a),
+            passages: anchor.passages,
+          }
+          if (walkable(q) && clear(anchor, q, 0.4) && s.players.every((v) => !v.hp || distance(q, v) > 1.1)) {
+            spot = q
+            break
+          }
+        }
+        Object.assign(p, atRest(spot.x, spot.z), {
+          hp: p.wallet!.heart ? 150 : 100,
+          energy: 100,
+          reload: 0,
+          combo: 0,
+          delay: 0,
+          yaw: anchor.yaw,
+          pitch: anchor.pitch,
+        })
+        for (const key of Object.keys(p.cooldowns) as (keyof Player['cooldowns'])[]) p.cooldowns[key] = 0
+      }
+    }
     waveXP(p, run.wave, s.tick, s.solo)
     credit(p, 350 + 50 * run.wave)
     if (p.hp) p.hp = Math.min(p.wallet!.heart ? 150 : 100, p.hp + 25)

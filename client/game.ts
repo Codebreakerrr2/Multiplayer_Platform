@@ -99,6 +99,7 @@ export function avatar(
     },
     pose(p: Motion, player: Player, pitch: number, yaw: number, t: number, dt: number, anticipating = false) {
       const hp = player.hp
+      if (hp && action === 'dead') this.reset(partner)
       if (!hp && action !== 'dead') this.play('dead')
       root.setEnabled(action !== 'dead' || age < 0.75)
       if (!root.isEnabled()) return
@@ -292,6 +293,12 @@ export async function makeGame(send: (input: Input) => void) {
     state = s
     me = state.players.find((p) => p.id === id)!
     if (previous?.run && s.run) {
+      if (me.hp && previous.players.find((p) => p.id === id)?.hp === 0) {
+        prediction = new Prediction()
+        controls.yaw = me.yaw
+        controls.pitch = me.pitch
+        boom = new Boom()
+      }
       const prior = previous.players.find((p) => p.id === id)?.wallet
       if (Object.keys(previous.run.unlocked ?? {}).length < Object.keys(s.run.unlocked ?? {}).length) {
         sound('unlockGate')
@@ -376,6 +383,13 @@ export async function makeGame(send: (input: Input) => void) {
     if (!running) return
     if (profile) canvas.dispatchEvent(new CustomEvent('game-frame', { detail: e }))
     if (e.type === 'attack') {
+      if (e.cue === 'blast') {
+        elements.explode(e)
+        sound('collapse', e, { rate: 0.68, gain: 1.28 })
+        sound('wall', e)
+        boom.impact(0.061 * Math.max(0, 1 - distance(e, me) / 17))
+        return
+      }
       if (e.cue === 'detonate') {
         elements.impact(e)
         return sound('push', e, { rate: 1.13, gain: 0.81 })
@@ -419,15 +433,19 @@ export async function makeGame(send: (input: Input) => void) {
     const now = performance.now()
     switch (e.type) {
       case 'reload':
-        sound(e.gun === 'rifle' ? 'rifleReload' : e.gun === 'pistol' ? 'magazine' : 'shell', where)
+        sound(
+          e.gun === 'mg' || e.gun === 'rifle' ? 'rifleReload' : e.gun === 'pistol' ? 'magazine' : 'shell',
+          where,
+        )
         break
       case 'shot':
         actor?.fire(e.gun)
-        sound(e.gun, where)
+        if (e.gun === 'mg') sound('rifle', where, { rate: 0.83, gain: 1.1 })
+        else sound(e.gun, where)
         if (self) {
           targets = damage = heads = 0
           showHint = false
-          recoil = e.gun === 'shotgun' ? 0.049 : e.gun === 'rifle' ? 0.012 : 0.021
+          recoil = e.gun === 'shotgun' ? 0.049 : e.gun === 'mg' || e.gun === 'rifle' ? 0.012 : 0.021
           kick = recoil * 0.67
         }
         break

@@ -103,7 +103,10 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
         if (
           !boss &&
           hit?.zone === 'head' &&
-          (hit.source === 'pistol' || hit.source === 'shotgun' || hit.source === 'rifle')
+          (hit.source === 'pistol' ||
+            hit.source === 'shotgun' ||
+            hit.source === 'mg' ||
+            hit.source === 'rifle')
         ) {
           body.head ??= body.detachHead(hit, land)
           body.head(body.age, visibility(body.pose, hero, camera))

@@ -8,6 +8,8 @@ import { gateX, offers, arcZone } from '../shared/survival'
 import { verdicts, builds, catchStride, type CrewRole } from '../shared/crew'
 import { TERRACES, GATES as gates } from '../shared/level'
 import {
+  fuse,
+  blastRadius,
   MAX_PLAYERS,
   MIN_COOP,
   BLOCKS,
@@ -52,10 +54,12 @@ const at = (p: Position) => ({ x: p.x, y: p.y, z: p.z })
 function newPlayer(id: string, index: number): Player {
   return {
     id,
+    grenades: 2,
     seat: index,
     ...atRest(8, -4 + index * 1.8),
     weapon: 'katana',
     ammo: {
+      mg: { loaded: 80, reserve: 160 },
       rifle: { loaded: 30, reserve: 90 },
       pistol: { loaded: 12, reserve: 60 },
       shotgun: { loaded: 5, reserve: 15 },
@@ -93,6 +97,7 @@ function valid(i: Input) {
       i.equip === 'katana' ||
       i.equip === 'pistol' ||
       i.equip === 'shotgun' ||
+      i.equip === 'mg' ||
       i.equip === 'rifle') &&
     (i.held === undefined || typeof i.held === 'boolean') &&
     (i.reload === undefined || typeof i.reload === 'boolean') &&
@@ -320,7 +325,15 @@ export class Simulation {
   }
 
   private clearWave() {
-    Object.assign(this.state, { enemies: [], cores: [], acid: [], spells: [], left: MATCH, kills: 0 })
+    Object.assign(this.state, {
+      enemies: [],
+      cores: [],
+      acid: [],
+      spells: [],
+      grenades: [],
+      left: MATCH,
+      kills: 0,
+    })
     delete this.state.run
     this.brains.clear()
     this.controls.clear()
@@ -493,6 +506,24 @@ export class Simulation {
     if (s.tick % (has(p, 'flow') ? 2 : 3) === 0) p.energy = Math.min(100, p.energy + 1)
     if (s.tick > c.comboUntil) p.combo = 0
     if (i) {
+      if (
+        i.grenade === true &&
+        s.run &&
+        p.grenades > 0 &&
+        !c.cast &&
+        !c.swing &&
+        !s.grenades?.some((g) => g.owner === p.id)
+      ) {
+        const q = aimPoint(p, i.yaw, Math.max(2, Math.min(15, 9 - i.pitch * 14)), 0.18)
+        const list = (s.grenades ??= [])
+        list.push({
+          owner: p.id,
+          start: s.tick,
+          from: { x: p.x, y: p.y + 1.55, z: p.z },
+          to: { ...q, y: groundAt(q.x, q.z) + 0.16, passages: p.passages },
+        })
+        p.grenades--
+      }
       if (i.buy && !c.swing && !c.cast) buy(s, p, i.buy, this.spawn.bind(this))
       if (
         i.equip &&
@@ -618,7 +649,7 @@ export class Simulation {
     if (p.delay && !i?.reload) return
     // Continuous fire requires a fresh input for every tick. A dropped
     // connection or an empty input queue can never keep shooting.
-    const trigger = i?.melee || (gun === 'rifle' && i?.held && !i.reload)
+    const trigger = i?.melee || ((gun === 'rifle' || gun === 'mg') && i?.held && !i.reload)
     if (!p.delay && trigger && ammo.loaded && (!p.reload || gun === 'shotgun')) {
       p.reload = 0
       p.delay = spec.delay
@@ -1265,6 +1296,21 @@ export class Simulation {
     for (const core of s.cores) core.life--
     if (!s.run) this.reinforce()
     for (const p of s.players) this.updatePlayer(p)
+    if (s.grenades?.length)
+      s.grenades = s.grenades.filter((g) => {
+        if (s.tick - g.start < fuse) return true
+        this.events.push({ type: 'attack', enemy: 0, cue: 'blast', ...g.to })
+        for (const e of s.enemies) {
+          const d = Math.hypot(distance(g.to, e), e.y + e.height - g.to.y)
+          if (!e.hp || d > blastRadius || !clear(e, g.to)) continue
+          const yaw = towards(g.to, e),
+            k = 1 - d / blastRadius
+          if (!e.pulled)
+            this.launch(e, g.owner, yaw, (7 + 12 * k) * builds[e.kind].push, 5 * builds[e.kind].lift, 18)
+          this.damage(e, g.owner, 'grenade', Math.round(65 + 125 * k), yaw)
+        }
+        return false
+      })
     const arc = s.run?.arc
     if (arc && s.tick - arc.start < arcZone.duration * HZ && (s.tick - arc.start) % (HZ / 2) === 0) {
       for (const e of s.enemies) {
@@ -1312,7 +1358,19 @@ export class Simulation {
     }
     if (s.run) {
       if (!s.players.some((p) => p.hp)) s.phase = 'lost'
-      else updateRun(s, this.spawn.bind(this))
+      else {
+        const fallen = s.players.filter((p) => !p.hp)
+        updateRun(s, this.spawn.bind(this))
+        for (const p of fallen)
+          if (p.hp)
+            this.controls.set(p.id, {
+              queue: [],
+              taps: [],
+              recover: 0,
+              comboUntil: 0,
+              invulnerable: s.tick + HZ,
+            })
+      }
       return this.events
     }
     s.left--

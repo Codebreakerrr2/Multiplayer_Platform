@@ -24,7 +24,7 @@ function setup(duo = false) {
   return { sim, s, p, e, b, advance }
 }
 test('The mage enters the existing wave budgets in wave four', () => {
-  assert.deepEqual(budgets, [30, 90, 270, 810, 2430])
+  assert.deepEqual(budgets, [30, 60, 120, 240, 480])
   for (let i = 0; i < waves.length; i++) assert.equal(waves[i].includes('fireMage'), i >= 3)
   for (const wave of [3, 4, 5]) {
     const { sim, s } = setup()

@@ -12,13 +12,14 @@ export const services = {
   bell: { ...fixtures.bell, price: 0, name: 'Richterglocke' },
 } as const
 export type Service = keyof typeof services
-export const reserves: Record<Gun, number> = { pistol: 60, rifle: 90, shotgun: 35 }
+export const reserves: Record<Gun, number> = { mg: 160, pistol: 60, rifle: 90, shotgun: 35 }
 export const arcZone = { x: 125.5, z: platform - 4, radius: 8, duration: 6, cooldown: 22 }
 export const trialSeconds = 42,
   trialReward = 900
 export const offers = {
   ...services,
   shotgun: { x: 36, z: platform + 2.35, price: 700, name: 'Schrotflinte' },
+  mg: { x: 36, z: platform + 2.35, price: 1500, name: 'Maschinengewehr' },
   rifle: { x: 36, z: platform + 2.35, price: 1100, name: 'Sturmgewehr' },
   ...passages,
   heart: { x: 72, z: platform + 3.8, price: 1200, name: 'Titanherz' },
@@ -33,7 +34,7 @@ export interface Wallet {
   refills?: number
   xpRemainder?: number
 }
-export const budgets = [30, 90, 270, 810, 2430]
+export const budgets = [30, 60, 120, 240, 480]
 export interface Run {
   tempest?: { at: number; x: number; z: number; remaining: number; group: number }
   bountyUntil?: number

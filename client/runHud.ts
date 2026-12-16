@@ -65,7 +65,8 @@ export function runHud(s: Snapshot, p: Player) {
         (o.price ? '    ' + o.price + ' ◆' : '') +
         '   ·   ' +
         (w.marks < o.price ? 'Es fehlen ' + (o.price - w.marks) + ' ◆' : details[service])
-  } else if (nearby(p, 'shotgun')) prompt = label('shotgun', 'G') + '     /     ' + label('rifle', 'B')
+  } else if (nearby(p, 'shotgun'))
+    prompt = label('shotgun', 'G') + '     /     ' + label('rifle', 'B') + '   /   ' + label('mg', 'H')
   if (offer.textContent !== prompt) offer.textContent = prompt
   const bearing = (id: Offer) => {
     const o = offers[id],

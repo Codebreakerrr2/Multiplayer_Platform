@@ -24,17 +24,28 @@ export const xpFor: Record<CrewRole, number> = {
 const completion = [40, 54, 76, 90, 120]
 const pool = Object.keys(cards) as CardId[]
 function draw(p: Progress) {
-  const allowed = pool.filter((id) => eligible(p, id))
+  // Roll rarity once per eligible card, including for the fallback draw.
+  const allowed = pool.filter((id) => {
+    if (!eligible(p, id)) return false
+    if (id === 'black') return randomInt(3) === 0
+    return cards[id].kind !== 'evolution' || randomInt(3) !== 0
+  })
   const options: CardId[] = []
   const take = (subset: CardId[]) => {
     const candidates = subset.filter((id) => allowed.includes(id) && !options.includes(id))
-    if (candidates.length) options.push(candidates[randomInt(candidates.length)])
+    if (options.length < 3 && candidates.length) options.push(candidates[randomInt(candidates.length)])
   }
   const newPowers = allowed.filter((id) => cards[id].kind === 'unlock')
   // First choose a play style. On the second draft always offer a stronger basic skill.
   if (p.level === 2) take(['pull'])
   if (p.level === 2) take(['lightning', 'fire'])
   // Four drafts per run. Offer the missing counterpart and surface an evolution once it is legal.
+  take(['black'])
+  if (p.owned.includes('black')) {
+    take(['eclipse'])
+    take(['cinder'])
+    take(['core'])
+  }
   if (p.owned.includes('lightning') && !p.owned.includes('core')) take(['core'])
   else if (p.owned.includes('core') && !p.owned.includes('lightning')) take(['lightning'])
   else take(newPowers)

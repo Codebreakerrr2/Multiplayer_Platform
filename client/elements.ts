@@ -15,10 +15,11 @@ const noise = (i: number) => {
 export class ElementFX {
   private lines: Trails
   private light: PointLight
+  private ignitions: (Position & { age: number })[] = []
   private arcs: Arc[] = []
   private blasts: (Position & { age: number })[] = []
   private impacts: (Position & { age: number })[] = []
-  private hands = new Map<string, { age: number; power: 'fire' | 'lightning' }>()
+  private hands = new Map<string, { age: number; power: 'black' | 'fire' | 'lightning' }>()
   readonly heat: Field[] = []
   private waves: (Position & { age: number; yaw: number; range: number; inferno: boolean })[] = []
   constructor(scene: Scene) {
@@ -28,6 +29,7 @@ export class ElementFX {
     this.light.intensity = 0
   }
   reset() {
+    this.ignitions = []
     this.arcs = []
     this.blasts = []
     this.impacts = []
@@ -38,7 +40,7 @@ export class ElementFX {
     this.lines.begin()
     this.lines.finish()
   }
-  charge(player: string, power: 'fire' | 'lightning') {
+  charge(player: string, power: 'black' | 'fire' | 'lightning') {
     this.hands.set(player, { age: 0, power })
   }
   strike(player: string, start: Position, chain: Position[]) {
@@ -106,10 +108,11 @@ export class ElementFX {
     if (this.impacts.length === 4) this.impacts.shift()
     this.impacts.push({ x: p.x, y: p.y, z: p.z, age: 0 })
   }
-  private flash(p: Position, strength: number, hot = false) {
+  private flash(p: Position, strength: number, hot: boolean | 'black' = false) {
     if (strength <= this.light.intensity) return
     this.light.position.copyFromFloats(p.x, p.y, p.z)
-    if (hot) this.light.diffuse.set(1, 0.24, 0.055)
+    if (hot === 'black') this.light.diffuse.set(0.8, 0.025, 1)
+    else if (hot) this.light.diffuse.set(1, 0.24, 0.055)
     else this.light.diffuse.set(0.31, 0.44, 1)
     this.light.intensity = strength
   }
@@ -211,6 +214,49 @@ export class ElementFX {
           size * (0.21 + phase * 0.28),
           0x382934,
           (1 - phase) * 0.37 * fade,
+        )
+    }
+  }
+  blackCast(player: string, p: Position) {
+    this.hands.delete(player)
+    this.ignitions.push({ x: p.x, y: p.y, z: p.z, age: 0 })
+  }
+  private shadowFire(x: number, y: number, z: number, size: number, t: number, count: number, fade: number) {
+    const l = this.lines
+    for (let i = 0; i < count; i++) {
+      const a = i * 2.4 + t * 1.7,
+        u = (t * (1.15 + 0.4 * noise(i)) + i * 0.618) % 1
+      const base = y + size * (i % 3) * 0.33,
+        h = size * (0.87 + 0.54 * Math.sin(u * Math.PI))
+      const tint = i % 3 === 0 ? 0xff1041 : 0xb536ff
+      for (let j = 0; j <= 6; j++) {
+        const v = j / 6,
+          twist = a + v * 1.9 + 0.38 * Math.sin(13 * t + v * 6 + i)
+        const r = size * (0.31 + 0.096 * Math.sin(v * 8 + a))
+        const w = j === 0 || j === 6 ? 0 : size * (0.29 - 0.22 * v) * (0.9 + 0.16 * Math.cos(a + v * 8))
+        l.point(x + r * Math.sin(twist), base + v * h, z + r * Math.cos(twist), w, tint, fade, 'black')
+      }
+      const dx = Math.sin(a) * size,
+        dz = Math.cos(a) * size
+      l.spark(
+        x + dx * (0.37 + u * 0.36),
+        base + u * h * 1.64,
+        z + dz * 0.53,
+        dx * 0.038,
+        0.13 * size,
+        dz * 0.04,
+        0.022 * size,
+        tint,
+        (1 - u) * fade,
+      )
+      if (i % 3 === 0)
+        l.puff(
+          x + dx * 0.33,
+          base + size * (1.15 + u * 1.46),
+          z + dz * 0.33,
+          size * (0.21 + u * 0.48),
+          0x24142f,
+          (1 - u) * fade * 0.62,
         )
     }
   }
@@ -388,6 +434,11 @@ export class ElementFX {
         continue
       }
       hand.age += dt
+      if (power === 'black') {
+        this.shadowFire(p.x, p.y - 0.15, p.z, 0.19 + age * 0.53, t, 6, 1)
+        this.flash(p, 0.45 + age * 2, 'black')
+        continue
+      }
       if (power === 'fire') {
         this.blaze(p.x, p.y - 0.15, p.z, 0.42 + age * 1.52, t, 4, 1)
         this.flash(p, 0.45 + age * 1.8, true)
@@ -447,6 +498,7 @@ export class ElementFX {
       }
     }
     for (const c of s.cores) {
+      if (c.eclipse) this.shadowFire(c.x, c.y - 2.6, c.z, 2.38, t, 14, 0.95)
       if (!c.electric) continue
       this.corona(c, frame, 5)
       const n = (c.duration! - c.life) % 15
@@ -459,6 +511,27 @@ export class ElementFX {
       this.flash(c, 0.9)
     }
     this.drawWaves(t, dt)
+    this.ignitions = this.ignitions.filter((p) => p.age < 0.33)
+    for (const p of this.ignitions) {
+      const fade = 1 - p.age / 0.33
+      this.flash(p, 3.8 * fade, 'black')
+      this.shadowFire(p.x, p.y - 0.85, p.z, 1.9 - fade * 0.62, t, 13, fade)
+      p.age += dt
+    }
+    let dark = 0
+    for (const e of s.enemies) {
+      if (!e.blackBurning) continue
+      const scale = e.kind === 'hammerBoss' ? 2.17 : e.kind === 'heavy' ? 1.39 : 1.13
+      this.shadowFire(
+        e.x,
+        e.y + e.height + 0.24,
+        e.z,
+        scale,
+        t + e.id * 0.87,
+        dark++ < 12 ? 10 : 3,
+        Math.min(1, (e.blackBurning.until - s.tick) / 6),
+      )
+    }
     let fires = 0
     for (const e of s.enemies) {
       if (!e.burning || fires++ >= 30) continue

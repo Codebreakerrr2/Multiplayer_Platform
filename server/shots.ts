@@ -35,6 +35,39 @@ export function wallDistance(o: Position, d: Position, range: number) {
   return limit
 }
 
+export function sightRay(o: Position & { passages?: number }, d: Position, enemies: Enemy[], range: number) {
+  let limit = wallDistance(o, d, range)
+  let target: Enemy | undefined,
+    head = false
+  for (const e of enemies) {
+    if (!e.hp) continue
+    const base = e.y + e.height,
+      scale = e.storm ? stormScale[1] : builds[e.kind].scale[1]
+    const body = box(o, d, e.x, base + 0.706 * scale, e.z, 0.315 * scale, 0.706 * scale, 0.29 * scale)
+    const x = e.x - o.x,
+      y = base + 1.614 * scale - o.y,
+      z = e.z - o.z
+    const along = x * d.x + y * d.y + z * d.z
+    const disc =
+      ((e.kind === 'hammerBoss' ? 0.427 : e.kind === 'heavy' ? 0.27 : 0.223) * CREW_SCALE) ** 2 -
+      (x * x + y * y + z * z - along * along)
+    const skull = disc >= 0 && along >= 0 ? Math.max(0, along - Math.sqrt(disc)) : Infinity
+    if (Math.min(body, skull) >= limit) continue
+    limit = Math.min(body, skull)
+    target = e
+    head = skull <= body
+  }
+  if (!target) return
+  // Walkable ramps and parapets are not in the solid obstacle list.
+  let blocked = false
+  for (let t = 0; t < limit; t += 0.1)
+    if (o.y + t * d.y < groundAt(o.x + t * d.x, o.z + t * d.z)) {
+      blocked = true
+      break
+    }
+  if (blocked) return
+  return { target, head, limit }
+}
 export type Impact = { damage: number; zone: 'head' | 'body' | 'heart'; pellets: number; impact: Position }
 export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
   // Start at the player plane. Geometry behind the character cannot block a shot.
@@ -56,36 +89,9 @@ export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
       y: (up + flat * v) / len,
       z: ((flat - up * v) * sz - u * sx) / len,
     }
-    let limit = wallDistance(o, d, spec.range)
-    let target: Enemy | undefined,
-      head = false
-    for (const e of enemies) {
-      if (!e.hp) continue
-      const base = e.y + e.height,
-        scale = e.storm ? stormScale[1] : builds[e.kind].scale[1]
-      const body = box(o, d, e.x, base + 0.706 * scale, e.z, 0.315 * scale, 0.706 * scale, 0.29 * scale)
-      const x = e.x - o.x,
-        y = base + 1.614 * scale - o.y,
-        z = e.z - o.z
-      const along = x * d.x + y * d.y + z * d.z
-      const disc =
-        ((e.kind === 'hammerBoss' ? 0.427 : e.kind === 'heavy' ? 0.27 : 0.223) * CREW_SCALE) ** 2 -
-        (x * x + y * y + z * z - along * along)
-      const skull = disc >= 0 && along >= 0 ? Math.max(0, along - Math.sqrt(disc)) : Infinity
-      if (Math.min(body, skull) >= limit) continue
-      limit = Math.min(body, skull)
-      target = e
-      head = skull <= body
-    }
-    if (!target) continue
-    // Walkable ramps and parapets are not in the solid obstacle list.
-    let blocked = false
-    for (let t = 0; t < limit; t += 0.1)
-      if (o.y + t * d.y < groundAt(o.x + t * d.x, o.z + t * d.z)) {
-        blocked = true
-        break
-      }
-    if (blocked) continue
+    const hitRay = sightRay(o, d, enemies, spec.range)
+    if (!hitRay) continue
+    const { target, head, limit } = hitRay
     const contact = { x: o.x + limit * d.x, y: o.y + limit * d.y, z: o.z + limit * d.z }
     const hit = hits.get(target) ?? { damage: 0, pellets: 0, zone: 'body', impact: contact }
     const falloff =

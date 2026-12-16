@@ -1,5 +1,5 @@
 import { castMagic, interrupt, tickMagic } from './mage'
-import { chainTargets, shock, statusRules, ignite, tickBurns } from './elements'
+import { igniteBlack, spreadBlack, chainTargets, shock, statusRules, ignite, tickBurns } from './elements'
 import { applyProgress } from './progression'
 import { has, equipped, powerRange } from '../shared/progression'
 import { ValleyRoutes } from './valleyRoutes'
@@ -47,7 +47,7 @@ import {
 import { guns, type Gun } from '../shared/game'
 import { ACID_RADIUS, ACID_LIFE, acidPoint } from '../shared/game'
 import { EYE_HEIGHT } from '../shared/camera'
-import { trace, wallDistance, type Impact } from './shots'
+import { sightRay, trace, wallDistance, type Impact } from './shots'
 const powers = Object.keys(POWERS) as Power[]
 const towards = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
 const at = (p: Position) => ({ x: p.x, y: p.y, z: p.z })
@@ -71,7 +71,7 @@ function newPlayer(id: string, index: number): Player {
     pitch: 0.23,
     hp: 100,
     energy: 100,
-    cooldowns: { fire: 0, lightning: 0, push: 0, pull: 0, core: 0, cut: 0 },
+    cooldowns: { black: 0, fire: 0, lightning: 0, push: 0, pull: 0, core: 0, cut: 0 },
     ack: 0,
     ready: false,
   }
@@ -249,12 +249,13 @@ interface Controls {
   recover: number
   comboUntil: number
   invulnerable: number
-  cast?: { power: Power; due: number; yaw: number; pitch: number }
+  cast?: { target?: number; power: Power; due: number; yaw: number; pitch: number }
   buffer?: { power: Power; until: number }
 }
 
 // Private transient physics and AI data never travel over the network.
 interface Brain {
+  blackImpact?: boolean
   vx: number
   vz: number
   vy: number
@@ -565,7 +566,7 @@ export class Simulation {
       c.swing = undefined
     }
     if (c.cast && c.cast.due <= s.tick) {
-      if (equipped(p, c.cast.power)) this.resolve(p, c.cast.power, c.cast.yaw, c.cast.pitch)
+      if (equipped(p, c.cast.power)) this.resolve(p, c.cast.power, c.cast.yaw, c.cast.pitch, c.cast.target)
       c.cast = undefined
     }
     if (c.cast || c.swing) return
@@ -595,11 +596,23 @@ export class Simulation {
     const spec = POWERS[key]
     if (p.cooldowns[key] || p.energy < spec.cost) return
     c.buffer = undefined
+    let target: number | undefined
+    if (key === 'black') {
+      const flat = Math.cos(p.pitch)
+      const ray = sightRay(
+        { ...p, y: p.y + EYE_HEIGHT },
+        { x: Math.sin(p.yaw) * flat, y: -Math.sin(p.pitch), z: Math.cos(p.yaw) * flat },
+        s.enemies,
+        spec.range,
+      )
+      if (!ray || ray.target.blackBurning || !this.canIgnite(p, ray.target)) return
+      target = ray.target.id
+    }
     c.comboUntil = c.recover = p.combo = 0
     p.reload = 0
     p.cooldowns[key] = has(p, 'haste') ? Math.round(spec.cooldown * 0.8) : spec.cooldown
     p.energy -= spec.cost
-    c.cast = { power: key, due: s.tick + spec.windup, yaw: p.yaw, pitch: p.pitch }
+    c.cast = { target, power: key, due: s.tick + spec.windup, yaw: p.yaw, pitch: p.pitch }
     this.events.push({
       type: 'windup',
       player: p.id,
@@ -746,6 +759,7 @@ export class Simulation {
     e.aim = undefined
     e.falling = false
     e.capturedBy = undefined
+    b.blackImpact = false
     e.stagger = ticks
     e.attackStart = e.attackTicks = undefined
     e.attacking = e.leaping = e.pulled = false
@@ -802,10 +816,38 @@ export class Simulation {
     }
   }
 
-  private resolve(p: Player, key: Power, yaw: number, pitch: number) {
+  private canIgnite(p: Player, e: Enemy) {
+    const o = { x: p.x, y: p.y + EYE_HEIGHT, z: p.z, passages: p.passages }
+    const x = e.x - o.x,
+      y = e.y + e.height + builds[e.kind].scale[1] - o.y,
+      z = e.z - o.z
+    const d = Math.hypot(x, y, z)
+    return (
+      e.hp > 0 &&
+      d <= POWERS.black.range &&
+      clear(p, e) &&
+      (!d || wallDistance(o, { x: x / d, y: y / d, z: z / d }, d) >= d)
+    )
+  }
+  private resolve(p: Player, key: Power, yaw: number, pitch: number, target?: number) {
     if (key === 'cut' && pitch < -0.035) return this.airCut(p, yaw, pitch)
     const s = this.state
     const range = powerRange(p, key, POWERS[key].range)
+    if (key === 'black') {
+      const e = s.enemies.find((e) => e.id === target)
+      if (e && this.canIgnite(p, e) && igniteBlack(e, p.id, s.tick))
+        this.events.push({
+          type: 'cast',
+          power: key,
+          target,
+          player: p.id,
+          yaw,
+          range,
+          ...at(e),
+          y: e.y + e.height + builds[e.kind].scale[1],
+        })
+      return
+    }
     if (key === 'lightning') {
       const targets = chainTargets(s, p, yaw, pitch)
       this.events.push({
@@ -838,6 +880,7 @@ export class Simulation {
       const origin = { ...aimPoint(p, yaw, 0.5), y: p.y + 2.06 }
       const duration = DURATION + (has(p, 'orbit') ? HZ : 0)
       s.cores.push({
+        ...(has(p, 'eclipse') && has(p, 'black') && { eclipse: true }),
         ...(has(p, 'tempest') && has(p, 'lightning') && { electric: true }),
         ...origin,
         origin,
@@ -888,6 +931,7 @@ export class Simulation {
             6.1 * build.lift,
             e.kind === 'runner' ? 25 : 22,
           )
+          if (e.blackBurning && has(p, 'cinder') && has(p, 'black')) this.brains.get(e.id)!.blackImpact = true
           this.damage(e, p.id, key, 44, angle)
           if (inferno && e.hp) ignite(e, p, s.tick)
         }
@@ -914,6 +958,9 @@ export class Simulation {
 
       const held = s.enemies.filter((e) => e.hp && e.capturedBy === core.owner)
       if (!core.life) {
+        // Project the implosion onto the street, just beyond the capture radius.
+        if (core.eclipse)
+          spreadBlack(s, { ...core, y: groundAt(core.x, core.z) }, core.owner, GROUND_REACH + 3)
         for (const e of s.enemies)
           if (e.kind === 'hammerBoss' && distance(e, core) <= GROUND_REACH && visiblePath(e, core))
             this.damage(e, core.owner, 'collapse', 76, towards(core, e))
@@ -937,6 +984,8 @@ export class Simulation {
           if (!e.stagger) b.vx = b.vy = b.vz = 0
           e.aim = undefined
           // Control assists earn power XP even if the partner kills before collapse.
+          b.blackImpact = false
+          if (core.eclipse) igniteBlack(e, core.owner, s.tick)
           b.captor = core.owner
           e.capturedBy = core.owner
           e.pulled = true
@@ -986,6 +1035,11 @@ export class Simulation {
     s.cores = s.cores.filter((c) => c.life > 0)
   }
 
+  private blackImpact(e: Enemy, b: Brain) {
+    if (!b.blackImpact) return
+    b.blackImpact = false
+    if (e.blackBurning) spreadBlack(this.state, e, b.owner)
+  }
   private impulse(e: Enemy, b: Brain) {
     const to = { x: e.x + b.vx / HZ, z: e.z + b.vz / HZ }
     e.height = Math.max(0, e.height + b.vy / HZ)
@@ -999,11 +1053,13 @@ export class Simulation {
       b.vz *= e.falling ? 0.964 : 0.86
     } else {
       if (!e.falling && !visiblePath(e, to) && Math.hypot(b.vx, b.vz) > 6) {
+        this.blackImpact(e, b)
         this.damage(e, b.owner, 'wall', 55, Math.atan2(b.vx, b.vz))
         e.stagger = 19
       }
       b.vx = b.vz = 0
     }
+    if (!e.height && b.vy < -3) this.blackImpact(e, b)
     if (e.falling) {
       if (!e.height && b.vy < 0) {
         e.falling = false
@@ -1292,7 +1348,7 @@ export class Simulation {
       this.brains.delete(trial.boss)
     }
     for (const e of s.enemies) if (e.shocked && e.shocked.until <= s.tick) delete e.shocked
-    tickBurns(s, (e, owner, amount) => this.damage(e, owner, 'fire', amount, e.yaw + Math.PI))
+    tickBurns(s, (e, owner, amount, source) => this.damage(e, owner, source, amount, e.yaw + Math.PI))
     for (const core of s.cores) core.life--
     if (!s.run) this.reinforce()
     for (const p of s.players) this.updatePlayer(p)

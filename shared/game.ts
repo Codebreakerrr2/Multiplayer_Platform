@@ -24,6 +24,7 @@ import { WEST, HALF_X, HALF_Z, BLOCKS, BODY, groundAt } from './level'
 export { HALF_X, HALF_Z, BLOCKS, BODY, groundAt }
 
 export const POWERS = {
+  black: { cost: 52, cooldown: 300, windup: 17, range: 21, label: 'Schwarzbrand' },
   fire: { cost: 32, cooldown: 135, windup: 12, range: 11, label: 'Flammenwelle' },
   lightning: { cost: 28, cooldown: 110, windup: 10, range: 18, label: 'Blitzkette' },
   push: { cost: 0, cooldown: 26, windup: 3, range: 8, label: 'Stoß' },
@@ -100,6 +101,7 @@ export interface Player extends Motion {
 }
 export interface Enemy extends Position {
   spell?: import('./magic').MageSpell
+  blackBurning?: { owner: string; until: number; next: number }
   burning?: { owner: string; until: number; next: number; spread: boolean }
   shocked?: { until: number; stunUntil: number; amplified: boolean }
   storm?: boolean
@@ -129,6 +131,7 @@ export const LIFT_DELAY = 15
 export const ASCENT = 60
 export const ALTITUDE = 14
 export interface Core extends Position {
+  eclipse?: boolean
   electric?: boolean
   origin: Position
   target: Point
@@ -220,6 +223,7 @@ export type GameEvent = Position &
         range: number
         airCut?: AirCut
         chain?: Position[]
+        target?: number
         inferno?: boolean
       }
     | {

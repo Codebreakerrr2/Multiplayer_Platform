@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Simulation } from '../server/simulation'
-import { chainTargets, shock, ignite, tickBurns } from '../server/elements'
+import { igniteBlack, chainTargets, shock, ignite, tickBurns } from '../server/elements'
 import { applyProgress } from '../server/progression'
 import { POWERS, type Power } from '../shared/game'
-import { type CardId } from '../shared/progression'
+import { eligible, type CardId } from '../shared/progression'
 
 function arena() {
   const sim = new Simulation(true, false, false, true)
@@ -18,15 +18,15 @@ function arena() {
   for (let i = 0; i < 9; i++) sim['spawn'](78 + Math.floor(i / 3) * 1.6, -66 + ((i % 3) - 1) * 1.6, 'driver')
   return { sim, s, p }
 }
-function cast(sim: Simulation, power: Power, cards: CardId[] = []) {
+function cast(sim: Simulation, power: Power, cards: CardId[] = [], bind = true) {
   const p = sim.state.players[0]
   p.progress!.owned.push(...cards)
-  if (power !== 'push') p.progress!.slots[0] = power
+  if (bind && power !== 'push') p.progress!.slots[0] = power
   sim.input(p.id, {
     round: sim.state.round,
     seq: p.ack + 1,
     yaw: Math.PI / 2,
-    pitch: 0.08,
+    pitch: power === 'black' ? 0.16 : 0.08,
     sprint: false,
     jump: false,
     dash: false,
@@ -122,4 +122,147 @@ test('Inferno and Tempest require their component powers and an evolution card',
       evolved,
     )
   }
+})
+
+test('Black fire requires fire, a valid slot, energy and an unobstructed target', () => {
+  for (const failure of ['locked', 'energy', 'range', 'behind', 'wall', 'slot']) {
+    const { sim, p, s } = arena()
+    const pr = p.progress!
+    assert.ok(!eligible(pr, 'black'))
+    pr.owned = ['fire']
+    assert.ok(eligible(pr, 'black'))
+    if (failure !== 'locked') pr.owned.push('black')
+    if (failure === 'energy') p.energy = 1
+    if (failure === 'range' || failure === 'behind')
+      for (const e of s.enemies) e.x = failure === 'range' ? 98 : 65
+    if (failure === 'wall') {
+      p.z = -60
+      for (const e of s.enemies) {
+        e.z = -60
+        e.x = 86
+      }
+    }
+    const events = cast(sim, 'black', [], failure !== 'slot')
+    assert.equal(
+      events.some((e) => e.type === 'windup'),
+      false,
+      failure,
+    )
+    assert.equal(p.cooldowns.black, 0)
+  }
+})
+test('Black fire locks one moving body and deals its first tick after ignition', () => {
+  const { sim, s, p } = arena()
+  const events = cast(sim, 'black', ['fire', 'black'])
+  const locked = s.enemies.filter((e) => e.blackBurning)
+  assert.equal(locked.length, 1)
+  assert.equal(events.filter((e) => e.type === 'cast' && e.target === locked[0].id).length, 1)
+  assert.equal(p.cooldowns.black, 300 - 17)
+  const x = locked[0].x
+  for (let i = 0; i < 12; i++) sim.step()
+  assert.ok(locked[0].x < x)
+  assert.equal(locked[0].hp, 71)
+})
+test('One four-second clock per victim in rain, including resistant bosses and mages', () => {
+  const { s } = arena()
+  s.run!.wave = 4
+  const kinds = ['driver', 'heavy', 'hammerBoss', 'fireMage'] as const
+  const totals = [0, 0, 0, 0]
+  for (const [i, kind] of kinds.entries()) {
+    const e = s.enemies[i]
+    e.kind = kind
+    assert.ok(igniteBlack(e, 'one', 0))
+    assert.ok(!igniteBlack(e, 'two', 2))
+  }
+  for (let i = 1; i <= 180; i++) {
+    s.tick = i
+    tickBurns(s, (e, owner, n, source) => {
+      assert.equal(owner, 'one')
+      assert.equal(source, 'black')
+      totals[s.enemies.indexOf(e)] += n
+    })
+  }
+  assert.deepEqual(totals, [240, 190, 140, 240])
+  assert.ok(!s.enemies.some((e) => e.blackBurning))
+})
+test('Eclipse lights captured enemies and spreads once to at most three at collapse', () => {
+  const { sim, s } = arena()
+  cast(sim, 'core', ['fire', 'black', 'core', 'eclipse'])
+  assert.ok(s.enemies.some((e) => e.capturedBy && e.blackBurning))
+  while (s.cores[0].life > 1) sim.step()
+  const core = s.cores[0]
+  const near = Array.from({ length: 5 }, (_, i) => sim['spawn'](core.x - 11, core.z + i * 0.35, 'driver'))
+  sim.step()
+  sim.step()
+  assert.equal(near.filter((e) => e.blackBurning).length, 3)
+})
+test('Only an evolved push spreads on hard landing', () => {
+  for (const evolved of [false, true]) {
+    const { sim, s } = arena()
+    const e = s.enemies[1]
+    s.enemies = [e]
+    e.hp = 300
+    igniteBlack(e, 'one', s.tick)
+    const neighbor = sim['spawn'](85, -66, 'driver')
+    cast(sim, 'push', evolved ? ['fire', 'black', 'cinder'] : ['fire', 'black'])
+    assert.ok(!neighbor.blackBurning)
+    for (let i = 0; i < 22; i++) sim.step()
+    assert.equal(!!neighbor.blackBurning, evolved)
+  }
+})
+test('Four casters in a horde share one ignition, including simultaneous casts on the same target', () => {
+  const sim = new Simulation(false, false, false, true)
+  const ids = ['a', 'b', 'c', 'd']
+  for (const id of ids) sim.add(id)
+  for (const id of ids) sim.ready(id)
+  const s = sim.state
+  s.enemies = []
+  s.run!.director!.next = 10000
+  for (let j = 0; j < 48; j++)
+    sim['spawn'](79 + Math.floor(j / 7) * 1.45, -66 + ((j % 7) - 3) * 1.24, 'heavy')
+  for (const [i, p] of s.players.entries()) {
+    Object.assign(p, { x: 73, z: -66 })
+    const power = (['black', 'black', 'lightning', 'fire'] as const)[i]
+    p.progress!.owned = ['fire', 'black', 'lightning']
+    p.progress!.slots = ['fire', 'black', 'lightning']
+    sim.input(p.id, {
+      round: s.round,
+      seq: 1,
+      yaw: Math.PI / 2,
+      pitch: 0.14,
+      sprint: false,
+      jump: false,
+      dash: false,
+      forward: 0,
+      right: 0,
+      power,
+      melee: false,
+    })
+  }
+  const events = Array.from({ length: 31 }, () => sim.step()).flat()
+  for (const power of ['black', 'lightning', 'fire'])
+    assert.equal(events.filter((e) => e.type === 'cast' && e.power === power).length, 1, power)
+  assert.equal(events.filter((e) => e.type === 'hit' && e.source === 'black').length, 1)
+})
+test('Losing the original target during windup never ignites the next in line', () => {
+  const { sim, s, p } = arena()
+  p.progress!.owned = ['fire', 'black']
+  p.progress!.slots[1] = 'black'
+  sim.input(p.id, {
+    round: s.round,
+    seq: 1,
+    yaw: Math.PI / 2,
+    pitch: 0.16,
+    sprint: false,
+    jump: false,
+    dash: false,
+    forward: 0,
+    right: 0,
+    power: 'black',
+    melee: false,
+  })
+  assert.ok(sim.step().some((e) => e.type === 'windup'))
+  s.enemies.splice(1, 1)
+  for (let i = 0; i < 18; i++) sim.step()
+  assert.ok(!s.enemies.some((e) => e.blackBurning))
 })

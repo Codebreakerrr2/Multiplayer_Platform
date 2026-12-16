@@ -2,6 +2,7 @@ import { clear, POWERS, type Enemy, type Position, type Player, type Snapshot } 
 import { has } from '../shared/progression'
 
 export const statusRules = {
+  blackBurning: { duration: 120, period: 12, damage: 24, heavy: 19, hammerBoss: 14 },
   burning: { duration: 90, extended: 150, period: 15, damage: 10, radius: 2.6 },
   shocked: { duration: 45, stun: 20, resist: { heavy: 7, hammerBoss: 0 }, bonus: 1.3 },
 } as const
@@ -71,14 +72,46 @@ export function ignite(e: Enemy, p: Player, tick: number, secondary = false) {
     spread: !secondary && has(p, 'spread'),
   }
 }
-export function tickBurns(s: Snapshot, damage: (e: Enemy, owner: string, amount: number) => void) {
+export function igniteBlack(e: Enemy, owner: string, tick: number) {
+  if (!e.hp || e.blackBurning) return false
+  const r = statusRules.blackBurning
+  e.blackBurning = { owner, next: tick + r.period, until: tick + r.duration }
+  return true
+}
+export function spreadBlack(s: Snapshot, from: Position, owner: string, radius = 4.5) {
+  const near = s.enemies.filter(
+    (e) =>
+      e.hp &&
+      !e.blackBurning &&
+      !e.capturedBy &&
+      gap(from, { ...e, y: e.y + e.height }) <= radius &&
+      clear(from, e),
+  )
+  near.sort((a, b) => gap(from, a) - gap(from, b) || a.id - b.id)
+  for (const e of near.slice(0, 3)) igniteBlack(e, owner, s.tick)
+}
+export function tickBurns(
+  s: Snapshot,
+  damage: (e: Enemy, owner: string, amount: number, source: 'black' | 'fire') => void,
+) {
   const r = statusRules.burning
   for (const e of s.enemies) {
+    const dark = e.blackBurning,
+      rules = statusRules.blackBurning
+    if (dark && e.hp) {
+      if (s.tick >= dark.next && dark.next <= dark.until) {
+        dark.next += rules.period
+        const amount = e.kind === 'heavy' || e.kind === 'hammerBoss' ? rules[e.kind] : rules.damage
+        // Suspended victims smoulder until the core releases them.
+        damage(e, dark.owner, e.capturedBy ? Math.ceil(amount / 4) : amount, 'black')
+      }
+      if (s.tick >= dark.until) delete e.blackBurning
+    }
     const b = e.burning
     if (!e.hp || !b) continue
     if (s.tick >= b.next) {
       b.next += r.period
-      damage(e, b.owner, r.damage)
+      damage(e, b.owner, r.damage, 'fire')
       if (b.spread) {
         const p = s.players.find((p) => p.id === b.owner)
         const next = s.enemies.find(

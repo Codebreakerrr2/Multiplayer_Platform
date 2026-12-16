@@ -1323,7 +1323,7 @@ function cel(scene: Scene) {
       varying vec4 vColor;
       uniform vec3 eye, aura, impulseTint;
       uniform vec4 core0, core1, core2, core3, impulse;
-      uniform float pulse, cameraFade;
+      uniform float pulse, cameraFade,gaze;
       const vec3 lamp = ${isViolet ? 'vec3(.92,.9,1.04)' : 'vec3(1.08,.94,.79)'};
       const vec3 sky = ${isViolet ? 'vec3(.68,.69,.87)' : 'vec3(.73,.73,.77)'};
       const vec3 bounce = ${isViolet ? 'vec3(.052,.049,.075)' : 'vec3(.055,.049,.05)'};
@@ -1380,6 +1380,8 @@ function cel(scene: Scene) {
         tint+=vec3(.075,.24,.31)*min(pool,1.55);
         tint+=impulseTint*reflected(impulse,1.1,n,edge)*.48+.034*aura*pulse;
         tint*=1.-.46*smoothstep(.83,.97,edge);
+        vec3 eyeDelta=vec3(abs(vRest.x)-.052,vRest.y-1.62,vRest.z-.162);
+        tint+=vec3(2.8,.03,.87)*gaze*exp(-length(eyeDelta*vec3(20.,63.,19.)));
         gl_FragColor=vec4(vColor.a>5.5?dye*1.6:tint,1.);
       }
     `,
@@ -1393,6 +1395,7 @@ function cel(scene: Scene) {
         'viewProjection',
         'world',
         'eye',
+        'gaze',
         'pulse',
         'cameraFade',
         'aura',
@@ -1436,6 +1439,7 @@ function footprint(scene: Scene, root: TransformNode) {
 }
 
 const charge = {
+  black: new Color3(0.8, 0.05, 1),
   fire: new Color3(1, 0.21, 0.03),
   lightning: new Color3(0.23, 0.44, 1),
   push: new Color3(1, 0.4, 0.06),
@@ -1491,6 +1495,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
       if (
         weapon === 'katana' ||
         action === 'dead' ||
+        action === 'black' ||
         action === 'fire' ||
         action === 'lightning' ||
         action === 'push' ||
@@ -1564,7 +1569,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
       const push = action === 'push',
         pull = action === 'pull',
         core = action === 'core'
-      const attack = push || pull || core || action === 'fire' || action === 'lightning'
+      const attack = push || pull || core || action === 'black' || action === 'fire' || action === 'lightning'
       const technique = action === 'slash1' || action === 'slash2' || action === 'slash3' || action === 'cut'
       blade.sample(technique ? action : null, age, dt)
       // Centre the fastest part of the gesture on the server's impact tick.
@@ -1617,6 +1622,9 @@ export function createHero(scene: Scene, slot: boolean | number) {
         const tracks = gait.tracks
         if (k && attack) {
           tracks.arm(k, 0, 0.81, 0.56, -0.49, gesture)
+        } else if (action === 'black') {
+          tracks.arm(k, -0.28, -1.23, -0.33, -2.16, windup)
+          tracks.arm(k, 0.11, -1.51, -0.26, -0.21, impact)
         } else if (action === 'fire' || action === 'lightning') {
           tracks.arm(k, -0.22, -2.62, -0.51, -0.85, windup)
           tracks.arm(k, 0.12, -1.69, -0.18, -0.12, impact)
@@ -1655,6 +1663,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
       }
       blade.grip(b, gait, breath, dash, dead)
       if (scene.activeCamera) material.setVector3('eye', scene.activeCamera.globalPosition)
+      material.setFloat('gaze', action === 'black' ? windup + impact : 0)
       material.setFloat('pulse', energy)
       material.setColor3('aura', charge[attack || action === 'cut' ? action : 'dash'])
     },

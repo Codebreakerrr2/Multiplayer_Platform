@@ -680,6 +680,13 @@ export class CrewMotion {
         pose[9] = mix(pose[9], -0.34, kneel)
         pose[10] = mix(pose[10], -0.29, kneel)
         armWeight *= 0.24
+      } else if (mage) {
+        // The spell collapses inward before the shoulders drop.
+        pose[2] += 0.51 * folding
+        pose[3] -= 0.37 * folding
+        pose[5] -= 0.57 * folding
+        pose[6] += 0.57 * folding
+        armWeight *= 1 - 0.8 * folding
       } else if (style.crumple || acid) {
         pose[2] += 0.24 * folding
         pose[3] += 0.54 * folding

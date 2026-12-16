@@ -2,7 +2,7 @@ import type { Power, Player } from './game'
 
 export type Active = Exclude<Power, 'push'>
 export const bindings = ['RMT', 'Q', 'E'] as const
-export const preferred: Record<Active, number> = { pull: 0, core: 1, cut: 2, lightning: 1, fire: 2 }
+export const preferred: Record<Active, number> = { pull: 0, core: 1, cut: 2, lightning: 1, fire: 2, black: 1 }
 const soloLevels = [0, 100, 245, 430, 675]
 const duoLevels = [0, 100, 215, 375, 575]
 export const thresholds = (solo: boolean) => (solo ? soloLevels : duoLevels)
@@ -25,6 +25,30 @@ export const cards = {
     power: 'fire',
     requires: [],
     effect: 'Entfessle einen Feuerfächer über 11 m. Getroffene Gegner brennen 3 s.',
+  },
+  black: {
+    name: 'Schwarzbrand',
+    kind: 'unlock',
+    icon: 'black',
+    power: 'black',
+    requires: ['fire'],
+    effect:
+      'Fixiere ein Ziel im Fadenkreuz bis 21 m. Nach kurzer Konzentration brennt es 4 s lang. Kostet 52 Energie.',
+  },
+  eclipse: {
+    name: 'Schwarzbrand-Singularität',
+    kind: 'evolution',
+    icon: 'black',
+    requires: ['black', 'core'],
+    effect: 'Gefangene brennen schwarz. Beim Kollaps springt der Brand auf bis zu drei weitere Gegner über.',
+  },
+  cinder: {
+    name: 'Schwarzer Aufprall',
+    kind: 'evolution',
+    icon: 'black',
+    requires: ['black'],
+    effect:
+      'Schleudere schwarz brennende Gegner mit Push fort. Beim Aufprall entzünden sie bis zu drei Nachbarn.',
   },
   hellfire: {
     name: 'Höllenfeuer',
@@ -169,8 +193,9 @@ export const has = (p: Player, id: CardId) => !!p.progress?.owned.includes(id)
 export function equipped(p: Player, power: Power) {
   return (
     power === 'push' ||
-    (!p.wallet && !p.progress && power !== 'lightning' && power !== 'fire') ||
+    (!p.wallet && !p.progress && power !== 'lightning' && power !== 'fire' && power !== 'black') ||
     !!(
+      (power !== 'black' || has(p, 'fire')) &&
       p.progress?.slots.includes(power) &&
       p.progress.owned.some((id) => {
         const c = cards[id]

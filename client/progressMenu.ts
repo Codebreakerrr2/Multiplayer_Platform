@@ -15,6 +15,7 @@ import { closeMap } from './valleyMap'
 import './powers.css'
 
 const tones = {
+  black: '#d886ff',
   fire: '#ff8a4c',
   lightning: '#91bcff',
   pull: '#68e0ce',
@@ -46,7 +47,7 @@ function card(id: CardId, index: number, p: Progress) {
     detail = slot < 0 ? 'Platz ersetzen' : 'Platz ' + (slot + 1) + '   ·   ' + bindings[slot]
   }
   return `<button class="powerCard" data-card="${id}" data-index="${index}" style="--shine:${tones[data.icon]}">
- <span class="kind"><kbd>${index + 1}</kbd>${categories[data.kind]}</span>
+ <span class="kind"><kbd>${index + 1}</kbd>${id === 'black' || data.kind === 'evolution' ? 'Seltene Evolution' : categories[data.kind]}</span>
  ${art(id)}
  <strong>${data.name}</strong><span class="effect">${data.effect}</span><span class="bind">${detail}</span></button>`
 }

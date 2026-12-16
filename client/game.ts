@@ -485,7 +485,9 @@ export async function makeGame(send: (input: Input) => void) {
         if (self) showHint = false
         if (!actor) return
         actor.play(e.power, e.yaw)
-        if (e.power === 'lightning' || e.power === 'fire') elements.charge(e.player, e.power)
+        if (e.power === 'black') sound('charge', where, { gain: 0.55, rate: 0.77 })
+        if (e.power === 'black' || e.power === 'lightning' || e.power === 'fire')
+          elements.charge(e.player, e.power)
         else effects.windup(e.power, actor.root.position, e.yaw)
         if (e.power === 'cut') sound('charge', where)
         if (e.power === 'core') {
@@ -499,7 +501,10 @@ export async function makeGame(send: (input: Input) => void) {
           elements.wave(e.player, actor?.palm() ?? e, e.yaw, e.range, !!e.inferno, me.passages)
           sound('collapse', where, { gain: 0.71, rate: 1.28 })
         }
-        if (e.power === 'fire') sound('push', where, { gain: 0.8, rate: 0.73 })
+        if (e.power === 'black') {
+          elements.blackCast(e.player, e)
+          sound('collapse', e, { gain: 0.83, rate: 0.69 })
+        } else if (e.power === 'fire') sound('push', where, { gain: 0.8, rate: 0.73 })
         else if (e.power === 'lightning') {
           elements.strike(e.player, actor?.palm() ?? e, e.chain ?? [])
           sound('lightning', where)
@@ -532,6 +537,7 @@ export async function makeGame(send: (input: Input) => void) {
         boom.impact(0.035 * Math.max(0, 1 - distance(e, me) / 20))
         break
       case 'hit': {
+        if (e.source === 'black' && !e.kill) break
         enemies.hit(e)
         if (e.zone === 'heart') sound('clang', e)
         if (actor && e.source === 'katana' && e.blade) {
@@ -544,7 +550,7 @@ export async function makeGame(send: (input: Input) => void) {
             contacts.set(e.player, e)
         }
         const kind = e.source === 'wall' ? 'wall' : e.kill ? 'kill' : 'hit'
-        if (e.source === 'lightning' || e.source === 'fire') break
+        if (e.source === 'black' || e.source === 'lightning' || e.source === 'fire') break
         effects.blood(e)
         effects.burst(kind, e.impact ?? { ...e, y: e.y + 1 }, e.yaw, 1)
         if ((e.blade?.reaction === 'diagonal' || e.zone === 'head') && e.kill) {

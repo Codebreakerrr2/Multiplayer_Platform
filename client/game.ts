@@ -918,6 +918,9 @@ export async function makeGame(send: (input: Input) => void) {
       a,
       (id, blade, grip) => (blade ? actors.get(id)?.bladeTip(grip) : actors.get(id)?.palm()),
       clock,
+      cores,
+      b,
+      alpha,
     )
     effects.update(t, dt, cores, hands, elements.heat)
     environment(t, a.run, clock, weather?.(a.run, clock, camera.position))

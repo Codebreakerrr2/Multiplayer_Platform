@@ -7,7 +7,7 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import type { Field } from './lens'
 import type { Scene } from '@babylonjs/core/scene'
 import { inValley } from '../shared/valley'
-import { obstacles, RADIUS, type Point } from '../shared/game'
+import { DURATION, type Core, obstacles, RADIUS, type Point } from '../shared/game'
 import { HALF_X, HALF_Z } from '../shared/level'
 import type { Trails } from './ribbons'
 
@@ -67,10 +67,16 @@ export function contour() {
   }
 }
 
+export function coreField(c: Core) {
+  const compression = Math.max(0, 1 - c.life / 17)
+  const radius =
+    (0.23 + 1.21 * Math.min(1, ((c.duration ?? DURATION) - c.life) / 46)) * (1 - 0.62 * compression ** 3)
+  return { ...c, compression, radius }
+}
 export function singularity(scene: Scene) {
   const sphere = CreateSphere('Ereignishorizont', { diameter: 2, segments: 22 }, scene)
   const disk = CreatePlane('Akkretion', { size: 2 }, scene)
-  sphere.material = new ShaderMaterial(
+  const horizon = new ShaderMaterial(
     'Photonensphäre',
     scene,
     {
@@ -82,14 +88,20 @@ export function singularity(scene: Scene) {
       fragmentSource: `precision highp float;
  varying vec3 n,pos;
  uniform vec3 cameraPosition;
+ uniform float eclipse;
  void main(){
   float edge=1.-clamp(dot(normalize(n),normalize(cameraPosition-pos)),0.,1.);
   vec3 rim=mix(vec3(.44,.16,1.),vec3(.39,.95,1.),smoothstep(-.8,.7,n.y+n.x*.37));
+  rim=mix(rim,vec3(1.,.32,.08)+vec3(.0,.28,.18)*smoothstep(-.4,.7,n.y),eclipse);
   gl_FragColor=vec4(vec3(.002,.001,.012)+rim*(.17*pow(edge,3.)+1.6*pow(edge,8.)),1.);
  }`,
     },
-    { attributes: ['position', 'normal'], uniforms: ['worldViewProjection', 'world', 'cameraPosition'] },
+    {
+      attributes: ['position', 'normal'],
+      uniforms: ['worldViewProjection', 'world', 'cameraPosition', 'eclipse'],
+    },
   )
+  sphere.material = horizon
   const plasma = new ShaderMaterial(
     'Plasmastrom',
     scene,
@@ -101,7 +113,7 @@ export function singularity(scene: Scene) {
  void main(){uv=position.xy;gl_Position=worldViewProjection*vec4(position,1.);}`,
       fragmentSource: `precision highp float;
  varying vec2 uv;
- uniform float time;
+ uniform float time,eclipse;
  void main(){
   float r=length(uv);
   if(r>.99||r<.26)discard;
@@ -110,10 +122,26 @@ export function singularity(scene: Scene) {
   float arc=.57+.43*cos(3.*a+18.*r+sin(7.*a+24.*r)*.64);
   float heat=exp(-5.3*abs(r-.365))*(.36+.6*bands+.7*arc);
   vec3 c=mix(vec3(.37,.13,1.),vec3(.18,.92,1.),.5+.5*sin(a+7.*r));
+  if(eclipse>.5){
+   // Polar, periodic noise winds into the inner rim without a UV seam.
+   float arm=a+3.1*log(r)+.14*sin(a*5.+r*29.);
+   float curl=sin(arm*5.+sin(arm*3.+r*19.))+.42*sin(arm*13.-r*37.+bands);
+   float fuel=1.-smoothstep(.39,.91,r-.13*curl);
+   float ember=pow(max(0.,.5+.5*sin(arm*5.+bands*.81)),6.)*fuel;
+   float ring=exp(-32.*abs(r-.355));
+   vec3 soot=vec3(.018,.014,.017)+vec3(.085,.074,.071)*bands*arc;
+   vec3 burn=soot+vec3(.79,.135,.022)*ember+vec3(1.,.46,.13)*ring*(.65+bands);
+   gl_FragColor=vec4(burn,fuel*(1.-smoothstep(.84,.99,r)));
+   return;
+  }
   gl_FragColor=vec4(c+vec3(.75)*heat*heat,min(1.,heat*1.63)*(1.-smoothstep(.76,.99,r)));
  }`,
     },
-    { attributes: ['position'], uniforms: ['worldViewProjection', 'time'], needAlphaBlending: true },
+    {
+      attributes: ['position'],
+      uniforms: ['worldViewProjection', 'time', 'eclipse'],
+      needAlphaBlending: true,
+    },
   )
   plasma.backFaceCulling = false
   disk.material = plasma
@@ -122,10 +150,11 @@ export function singularity(scene: Scene) {
     m.setEnabled(false)
   }
   const lamp = new PointLight('Flutlicht', Vector3.Zero(), scene)
-  lamp.diffuse = Color3.FromHexString('#50c7ff')
+  const ice = Color3.FromHexString('#50c7ff'),
+    coal = Color3.FromHexString('#d94714')
   lamp.range = RADIUS
   lamp.intensity = 0
-  return (lines: Trails, t: number, f?: Field) => {
+  return (lines: Trails, t: number, f?: Field & { eclipse?: boolean }) => {
     sphere.setEnabled(!!f)
     disk.setEnabled(!!f)
     if (!f) {
@@ -133,6 +162,10 @@ export function singularity(scene: Scene) {
       return
     }
     const { radius: r, compression: k } = f
+    const dark = !!f.eclipse
+    horizon.setFloat('eclipse', dark ? 1 : 0)
+    plasma.setFloat('eclipse', dark ? 1 : 0)
+    lamp.diffuse = dark ? coal : ice
     sphere.position.set(f.x, f.y, f.z)
     sphere.scaling.setAll(r)
     disk.position.copyFrom(sphere.position)
@@ -154,7 +187,7 @@ export function singularity(scene: Scene) {
           z * Math.sin(tilt),
           z * Math.cos(tilt),
           r * 0.034 * Math.sin(Math.PI * u) ** 0.3,
-          j === 1 ? violet : cyan,
+          dark ? (j === 1 ? 0xe45515 : 0x9e4424) : j === 1 ? violet : cyan,
           0.88,
         )
       }
@@ -175,7 +208,7 @@ export function singularity(scene: Scene) {
         -0.23 * y,
         0.11 * x - 0.18 * z,
         r * (i % 7 ? 0.042 : 0.13) * fade,
-        i % 7 ? (i % 3 ? cyan : violet) : 0x938597,
+        dark ? (i % 4 ? 0x9b8272 : 0xff6419) : i % 7 ? (i % 3 ? cyan : violet) : 0x938597,
         fade,
       )
     }

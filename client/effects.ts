@@ -10,8 +10,8 @@ import { dodge, footfall } from './footprints'
 import { isSlash, bladeTrail, strikes } from './bladeTrails'
 import type { Slash } from './heroBlade'
 import { createLens, type Rift, type Field } from './lens'
-import { DURATION, MAX_PLAYERS } from '../shared/game'
-import { contour, singularity, pressureWave } from './singularity'
+import { MAX_PLAYERS } from '../shared/game'
+import { coreField, contour, singularity, pressureWave } from './singularity'
 
 const tau = 2 * Math.PI
 const orange = 0xff733e,
@@ -511,16 +511,7 @@ export function createEffects(scene: Scene) {
         previewTime -= dt
         if (previewTime <= 0) target = null
       }
-      const live: Field[] = cores.map((c) => {
-        const compression = Math.max(0, 1 - c.life / 17)
-        return {
-          ...c,
-          compression,
-          radius:
-            (0.23 + 1.21 * Math.min(1, ((c.duration ?? DURATION) - c.life) / 46)) *
-            (1 - 0.62 * compression ** 3),
-        }
-      })
+      const live: Field[] = cores.map(coreField)
       live.push(...hands)
       for (const p of pulses)
         if (p.kind === 'boost' && p.age < p.duration)

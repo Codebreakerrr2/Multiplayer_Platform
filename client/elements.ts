@@ -4,7 +4,8 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
 import type { Field } from './lens'
 import { vortex, groundAt, clear, grenadePoint, blastRadius } from '../shared/game'
-import type { Position, Snapshot } from '../shared/game'
+import { coreField } from './singularity'
+import type { Core, Position, Snapshot } from '../shared/game'
 import { Trails } from './ribbons'
 
 type Arc = { player: string; start: Position; chain: Position[]; age: number }
@@ -244,6 +245,34 @@ export class ElementFX {
   blackCast(player: string, p: Position) {
     this.hands.delete(player)
     this.ignitions.push({ x: p.x, y: p.y, z: p.z, age: 0 })
+  }
+  // Spiral in the same angular direction as the captured bodies. Both
+  // ends are anchored in world space, including during the final squeeze.
+  private spiral(
+    c: ReturnType<typeof coreField>,
+    angle: number,
+    distance: number,
+    height: number,
+    seed: number,
+    t: number,
+    fromBody: boolean,
+  ) {
+    const r = c.radius,
+      k = c.compression
+    const turns = (fromBody ? 1.34 : 2.48) + k * 1.1
+    const width = fromBody ? 0.32 : r * 0.26
+    const phase = t * 8 + seed * 3.71
+    const tint = seed % 4 === 0 ? 0xa6370d : seed % 2 ? 0x554843 : 0x322d2c
+    for (let j = 0; j <= 18; j++) {
+      const u = j / 18,
+        crest = Math.sin(Math.PI * u)
+      const ripple = Math.sin(phase - u * 12 + Math.sin(phase * 0.56 + u * 7))
+      const a = angle + u * turns + 0.09 * crest * ripple
+      const d = r * 0.91 + (distance - r * 0.91) * (1 - u) ** 1.4 + 0.12 * r * crest * ripple
+      const y = height * (1 - u) ** 2 + r * crest * (0.27 * Math.sin(a * 2 + seed) + 0.12 * ripple)
+      const w = j === 0 || j === 18 ? 0 : width * crest ** 0.48 * (1.46 - u) * (0.87 + 0.22 * ripple)
+      this.lines.point(c.x + d * Math.sin(a), c.y + y, c.z + d * Math.cos(a), w, tint, 0.96, 'black')
+    }
   }
   private shadowFire(x: number, y: number, z: number, size: number, t: number, count: number, fade: number) {
     const l = this.lines
@@ -639,6 +668,9 @@ export class ElementFX {
     s: Snapshot,
     anchor: (id: string, blade: boolean, grip?: boolean) => Position | undefined,
     tick = s.tick,
+    cores: readonly Core[] = s.cores,
+    next: Snapshot = s,
+    alpha = 0,
   ) {
     const frame = Math.floor(t * 22)
     this.light.intensity = 0
@@ -912,8 +944,16 @@ export class ElementFX {
         a = b
       }
     }
-    for (const c of s.cores) {
-      if (c.eclipse) this.shadowFire(c.x, c.y - 2.6, c.z, 2.38, t, 14, 0.95)
+    const fields = cores.map(coreField)
+    for (const c of fields) {
+      if (c.eclipse) {
+        const k = c.compression
+        for (let i = 0; i < 15; i++) {
+          const a = i * 2.4 + t * (1.63 + 0.21 * (i % 3)) + k * k * 4
+          const d = c.radius * (1 + (1 - k) * (0.92 + 0.36 * Math.sin(i * 7 + t * 3)))
+          this.spiral(c, a, d, c.radius * (1 - k) * 0.63 * Math.sin(a + i), i, t, false)
+        }
+      }
       if (!c.electric) continue
       this.corona(c, frame, 5)
       const n = (c.duration! - c.life) % 15
@@ -936,6 +976,19 @@ export class ElementFX {
     let dark = 0
     for (const e of s.enemies) {
       if (!e.blackBurning) continue
+      if (e.capturedBy) {
+        const c = fields.find((field) => field.owner === e.capturedBy)
+        if (!c) continue
+        const n = next.enemies.find((v) => v.id === e.id) ?? e
+        const x = e.x + (n.x - e.x) * alpha - c.x,
+          z = e.z + (n.z - e.z) * alpha - c.z
+        const y = e.y + e.height + 1.12 + (n.y + n.height - e.y - e.height) * alpha - c.y
+        const a = Math.atan2(x, z),
+          d = Math.hypot(x, z)
+        this.spiral(c, a, d, y, e.id, t, true)
+        if (dark++ < 12) this.spiral(c, a + 0.13, d + 0.25, y + 0.43, e.id + 3, t, true)
+        continue
+      }
       const scale = e.kind === 'hammerBoss' ? 2.17 : e.kind === 'heavy' ? 1.39 : 1.13
       this.shadowFire(
         e.x,

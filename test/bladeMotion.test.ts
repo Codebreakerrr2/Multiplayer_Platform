@@ -151,3 +151,36 @@ test('Die Oberarme blenden auf dem kürzesten Bogen in die Laufanimation zurück
     assert.ok(Math.abs(Quaternion.Dot(track.arms[1], bones[6].rotationQuaternion)) > 0.99999)
   }
 })
+
+test('Only the double jump turns the visual rig backwards and it straightens before landing', (t) => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine),
+    hero = createHero(scene, 0)
+  t.after(() => {
+    hero.dispose()
+    scene.dispose()
+    engine.dispose()
+  })
+  const mesh = hero.root.getChildMeshes().find((m) => m.skeleton)!
+  function sample(boostTicks: number) {
+    hero.update(1, 1 / 60, 0, null, 0, {
+      grounded: false,
+      vy: 1,
+      height: 2,
+      forward: 0,
+      right: 0,
+      turn: 0,
+      brake: 0,
+      boostTicks,
+    })
+    hero.root.computeWorldMatrix(true)
+    mesh.parent!.computeWorldMatrix(true)
+    const world = mesh.computeWorldMatrix(true)
+    assert.equal(hero.root.rotation.x, 0)
+    return Vector3.TransformNormal(Vector3.Up(), world).normalize()
+  }
+  assert.ok(sample(0).y > 0.99)
+  assert.ok(sample(6).z < -0.7)
+  assert.ok(sample(1 + 0.55 * HZ / 2).y < -0.999)
+  assert.ok(sample(18).y > 0.99)
+})

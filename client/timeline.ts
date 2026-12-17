@@ -25,6 +25,7 @@ export class Prediction {
     move(next, input)
     return {
       ...this.position,
+      boostTicks: this.position.boostTicks ? this.position.boostTicks + alpha : 0,
       y: this.position.y + (next.y - this.position.y) * alpha,
       vx: this.position.vx + (next.vx - this.position.vx) * alpha,
       vz: this.position.vz + (next.vz - this.position.vz) * alpha,
@@ -96,6 +97,7 @@ export function blend<T extends Position & { yaw: number }>(from: T, to: T | und
 
 export function blendPlayer(from: Player, to: Player, t: number) {
   const p = blend(from, to, t)
+  if (from.boostTicks && to.boostTicks) p.boostTicks = from.boostTicks + (to.boostTicks - from.boostTicks) * t
   p.vx = from.vx + t * (to.vx - from.vx)
   p.vy = from.vy + t * (to.vy - from.vy)
   p.vz = from.vz + t * (to.vz - from.vz)

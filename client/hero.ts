@@ -1453,7 +1453,12 @@ export function createHero(scene: Scene, slot: boolean | number) {
   const seat = Number(slot)
   const root = new TransformNode('Hafenwacht', scene)
   const model = new Mesh('Flutläuferin', scene)
-  model.parent = root
+  // The visual rig turns about the hips. Camera, collider and shadow stay upright.
+  const somersault = new TransformNode('Rückwärtssalto', scene)
+  somersault.parent = root
+  somersault.position.y = 0.9
+  model.parent = somersault
+  model.position.y = -0.9
   root.scaling.setAll(HERO_SCALE)
   outfit(seat).applyToMesh(model)
   model.isPickable = false
@@ -1541,12 +1546,14 @@ export function createHero(scene: Scene, slot: boolean | number) {
       b[5].setYawPitchRoll(0, 0.21, 0)
     },
     bladeTip(grip = false) {
+      somersault.computeWorldMatrix(true)
       model.computeWorldMatrix(true)
       skeleton.computeAbsoluteMatrices(true)
       // Last bevel vertex relative to the right wrist's bind pivot.
       return b[8].getAbsolutePositionFromLocal(new Vector3(-0.026, 0, grip ? 0.13 : 1.299), model)
     },
     palm() {
+      somersault.computeWorldMatrix(true)
       model.computeWorldMatrix(true)
       skeleton.computeAbsoluteMatrices(true)
       const point = b[5].getAbsolutePosition(model)
@@ -1576,6 +1583,8 @@ export function createHero(scene: Scene, slot: boolean | number) {
         core = action === 'core'
       const attack = push || pull || core || action === 'black' || action === 'fire' || action === 'lightning'
       const technique = action === 'cut' || action?.startsWith('slash')
+      const flip = motion?.boostTicks && !motion.grounded ? (motion.boostTicks - 1) / HZ : 0
+      somersault.rotation.x = flip > 0 && flip < 0.55 ? -Math.PI * 2 * ease(flip / 0.55) : 0
       const spin =
         action === 'slash4' ? Math.min(1, Math.max(0, (age * HZ - SLASHES[4].windup) / SPIN_TICKS)) : 0
       if (action === 'slash4') model.rotation.y = spin === 1 ? 0 : spin * Math.PI * 2

@@ -8,6 +8,16 @@ Die acht Bewegungsclips der Spielfigur in [locomotion.json](client/locomotion.js
 
 ## Audio
 
+### Neue Schussaufnahmen vom 17. Dezember 2026
+
+Alle drei Aufnahmen sind auf Freesound als [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) veröffentlicht. Die lokalen MP3-Dateien verwenden zugeschnittene, entzerrte HQ-Vorschauen mit angepasstem Pegel und Ausklang.
+
+- Pistole – [Heckler & Koch USP45](https://freesound.org/people/areniporgen/sounds/734062/) von areniporgen. Drei leicht unterschiedliche Mischungen derselben Außenaufnahme.
+- Gewehr – [AK 47 single shot](https://freesound.org/people/ninebilly/sounds/520934/) von ninebilly. Vier Abstimmungen des Einzelschusses.
+- MG – [AK 47 burst](https://freesound.org/people/ninebilly/sounds/520935/) von ninebilly. Fünf isolierte Schüsse mit kurzem Ausklang aus derselben Aufnahme. Jeder vom Server bestätigte Schuss startet einen einzelnen Klang.
+
+### Weitere Aufnahmen
+
 Für Schritte, Sprint, Sprung, Landung und Treffer enthält der [Foley-Nachweis](docs/foley.md) die geprüften Archive, Lizenzbelege und SHA-256-Prüfsummen. Die Aufnahmen von Stiefeln und Metall sind auf dem erhöhten Stahlsteg und den beiden Rampen als eigene Mischungen zu hören.
 
 Alle in den Mischungen verwendeten Tondateien stehen unter [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.de). Das erlaubt Bearbeitung, kommerzielle Nutzung und Weitergabe. Eine Namensnennung ist für keine dieser Tondateien vorgeschrieben. Die Angaben beziehen sich auf die verlinkten Veröffentlichungen und ihre jeweils aufgeführten Dateien, geprüft am 15. Dezember 2026.

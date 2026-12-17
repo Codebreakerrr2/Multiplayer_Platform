@@ -299,8 +299,8 @@ export class Gait {
     const wave = this.wave
     const shift = 0.055 * side * activity - 0.045 * turn
     const second = (input?.boostTicks ?? 0) / 30
-    const coil = ease(second / 0.083) * (1 - ease((second - 0.083) / 0.12)) * air
-    const extend = ease((second - 0.09) / 0.09) * (1 - ease((second - 0.19) / 0.19)) * air
+    const coil = ease(second / 0.14) * (1 - ease((second - 0.31) / 0.15)) * air
+    const extend = ease((second - 0.33) / 0.13) * (1 - ease((second - 0.46) / 0.14)) * air
     const spin = Math.sin(Math.PI * (input?.spin ?? 0))
     const liftStrike = input?.stroke === 'slash5',
       slam = input?.stroke === 'slash6',
@@ -386,8 +386,8 @@ export class Gait {
       z = mix(z, frame[i + 2] + (k ? -0.14 : 0.23) * (1 - this.fall), tucked)
       y = mix(y, Math.max(0.102, frame[i + 1]), tucked)
       toe = mix(toe, frame[i + 4], tucked)
-      y += coil * (k ? 0.32 : 0.22) + spin * (k ? 0.14 : 0.03) + (dive && k ? 0.21 * windup : 0)
-      z += coil * (k ? 0.21 : -0.16) - extend * 0.14 + (slam ? -0.11 * s * impact : 0)
+      y += coil * (k ? 0.38 : 0.32) + spin * (k ? 0.14 : 0.03) + (dive && k ? 0.21 * windup : 0)
+      z += coil * (k ? 0.24 : 0.16) - extend * 0.14 + (slam ? -0.11 * s * impact : 0)
       y = mix(y, 0.13, extend * 0.88)
       toe += 0.45 * extend
       x = mix(x, s * (0.19 + 0.23 * lateral), dash)

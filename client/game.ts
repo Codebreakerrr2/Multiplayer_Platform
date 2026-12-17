@@ -502,8 +502,7 @@ export async function makeGame(send: (input: Input) => void) {
         break
       case 'shot':
         actor?.fire(e.gun)
-        if (e.gun === 'mg') sound('rifle', where, { rate: 0.83, gain: 1.1 })
-        else sound(e.gun, where)
+        sound(e.gun, where)
         if (self) {
           targets = damage = heads = 0
           showHint = false

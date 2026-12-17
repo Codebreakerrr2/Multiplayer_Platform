@@ -1,3 +1,4 @@
+import { armory } from './armory'
 import { terminal, townFront } from './outskirts'
 import type { Scene } from '@babylonjs/core/scene'
 import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
@@ -80,35 +81,28 @@ export function marketWard(scene: Scene, paint: ShaderMaterial, sector: Batch, h
   }
 }
 
-export function stations(sector: Batch, halos: Halos) {
-  for (const item of [offers.shotgun, offers.heart]) {
-    const { x, z } = item,
-      m = sector(x, z),
-      heart = item === offers.heart,
-      c = heart ? jade : gold
-    for (const [y, h, r, t] of [
-      [0, 0.24, 0.86, 0.75],
-      [0.24, 0.53, 0.6, 0.44],
-      [0.77, 0.16, 0.69, 0.66],
-      [0.93, 1.15, 0.41, 0.41],
-      [2.08, 0.24, 0.58, 0.42],
-    ])
-      m.taper(x, y, z, h, r, t, iron, 8)
-    for (const y of [0.26, 0.82, 2.14]) m.taper(x, y, z, 0.086, 0.64, 0.64, bronze, 8)
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4
-      m.box(x + 0.414 * Math.cos(a), 1.49, z + 0.414 * Math.sin(a), 0.096, 0.93, 0.096, c)
-    }
-    if (heart) {
-      for (const side of [-1, 1]) {
-        m.taper(x, 2.88, z + side * 0.24, 0.25, 0.3, 0.22, c, 8)
-        m.beam([x, 2.91, z + side * 0.33], [x, 2.5, z], 0.33, c)
-      }
-      m.taper(x, 2.32, z, 0.55, 0.01, 0.46, c, 8)
-    } else {
-      for (const sign of [-1, 1]) m.beam([x, 2.31, z - 0.36 * sign], [x, 3.24, z + 0.42 * sign], 0.125, c)
-      m.box(x, 2.74, z, 0.15, 0.115, 0.81, bronze)
-    }
-    halos.add(x, 2.75, z, heart)
+export function stations(sector: Batch, halos: Halos, scene: Scene) {
+  armory(scene, sector(offers.shotgun.x, offers.shotgun.z), halos)
+  const { x, z } = offers.heart,
+    m = sector(x, z),
+    c = jade
+  for (const [y, h, r, t] of [
+    [0, 0.24, 0.86, 0.75],
+    [0.24, 0.53, 0.6, 0.44],
+    [0.77, 0.16, 0.69, 0.66],
+    [0.93, 1.15, 0.41, 0.41],
+    [2.08, 0.24, 0.58, 0.42],
+  ])
+    m.taper(x, y, z, h, r, t, iron, 8)
+  for (const y of [0.26, 0.82, 2.14]) m.taper(x, y, z, 0.086, 0.64, 0.64, bronze, 8)
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4
+    m.box(x + 0.414 * Math.cos(a), 1.49, z + 0.414 * Math.sin(a), 0.096, 0.93, 0.096, c)
   }
+  for (const side of [-1, 1]) {
+    m.taper(x, 2.88, z + side * 0.24, 0.25, 0.3, 0.22, c, 8)
+    m.beam([x, 2.91, z + side * 0.33], [x, 2.5, z], 0.33, c)
+  }
+  m.taper(x, 2.32, z, 0.55, 0.01, 0.46, c, 8)
+  halos.add(x, 2.75, z, true)
 }

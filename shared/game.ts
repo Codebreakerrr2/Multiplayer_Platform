@@ -9,6 +9,7 @@ export const MATCH = HZ * 60
 export const DURATION = 3 * HZ
 export const RADIUS = 5.5
 export const GROUND_REACH = 10
+export const rageRules = { kills: 40, duration: 8 * HZ, speed: 1.25, damage: 1.3 } as const
 export const RUN = 5.4
 export const SPRINT = 9.5
 export const GRAVITY = 24
@@ -53,6 +54,7 @@ export interface Position extends Point {
   y: number
 }
 export interface Motion extends Position {
+  rageTicks?: number
   vx: number
   vz: number
   vy: number
@@ -96,6 +98,7 @@ export type Weapon = Gun | 'katana'
 export type LootKind = 'heal' | 'ammo' | 'spark' | 'rune'
 export type Loot = Position & { id: number; kind: LootKind; expires: number }
 export interface Player extends Motion {
+  rageKills?: number
   vortex?: { start: number; burst: number; origin?: Position }
   healedAt?: number
   pickup?: { kind: LootKind; tick: number; id: number }
@@ -380,6 +383,7 @@ function takeOff(p: Motion) {
 }
 
 export function move(p: Motion, i?: Input) {
+  if (p.rageTicks && --p.rageTicks === 0) delete p.rageTicks
   if (p.dashCooldown) p.dashCooldown--
   if (p.boostTicks) p.boostTicks++
   if (i?.jump) {
@@ -409,7 +413,7 @@ export function move(p: Motion, i?: Input) {
   } else {
     const amount = i ? Math.min(1, Math.hypot(i.forward, i.right)) : 0
     const heading = i ? direction(i) : 0
-    const speed = amount * (i?.sprint ? SPRINT : RUN)
+    const speed = amount * (i?.sprint ? SPRINT : RUN) * (p.rageTicks ? rageRules.speed : 1)
     const vx = Math.sin(heading) * speed,
       vz = Math.cos(heading) * speed
     // Approach the target velocity as one vector. Reversals get extra grip,

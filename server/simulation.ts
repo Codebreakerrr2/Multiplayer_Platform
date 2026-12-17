@@ -10,6 +10,7 @@ import { gateX, offers, arcZone } from '../shared/survival'
 import { verdicts, builds, catchStride, type CrewRole } from '../shared/crew'
 import { TERRACES, GATES as gates } from '../shared/level'
 import {
+  rageRules,
   vortex,
   drills,
   fuse,
@@ -442,6 +443,8 @@ export class Simulation {
   private resetPractice(p: Player) {
     const s = this.state,
       lab = s.practice!
+    delete p.rageTicks
+    delete p.rageKills
     delete p.vortex
     lab.reset++
     this.practiceBuild(p)
@@ -863,6 +866,9 @@ export class Simulation {
     passive = false,
   ) {
     if (!e.hp || e.rise?.hidden) return
+    const attacker = this.state.players.find((p) => p.id === owner)
+    if (attacker?.rageTicks && (source === 'katana' || source in guns))
+      damage = Math.round(damage * rageRules.damage)
     if (e.kind === 'fireMage') {
       if (source === 'fire') damage = Math.max(1, Math.round(damage * 0.42))
       if (source === 'lightning' || source === 'pull' || source === 'push' || source === 'cut')
@@ -904,7 +910,16 @@ export class Simulation {
         dropLoot(this.state, e)
       }
     }
-    if (!e.hp) this.state.kills++
+    if (!e.hp) {
+      this.state.kills++
+      if (this.state.run && attacker?.hp) {
+        const kills = (attacker.rageKills ?? 0) + 1
+        if (kills >= rageRules.kills) {
+          delete attacker.rageKills
+          attacker.rageTicks = rageRules.duration
+        } else attacker.rageKills = kills
+      }
+    }
     this.events.push({
       type: 'hit',
       ...hit,
@@ -1560,6 +1575,7 @@ export class Simulation {
     if (this.state.practice || p.progress?.draft?.rune || !p.hp || c.invulnerable > this.state.tick)
       return false
     p.hp = Math.max(0, p.hp - amount)
+    if (!p.hp) delete p.rageTicks
     c.invulnerable = this.state.tick + grace
     this.events.push({ type: 'hurt', player: p.id, ...at(p) })
     return true

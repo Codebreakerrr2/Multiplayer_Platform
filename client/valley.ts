@@ -179,7 +179,7 @@ export function buildValley(scene: Scene, paint: ShaderMaterial) {
   }
   for (const [u, v] of wrecks) wreck(make(([x, y, z]) => local([x - 40 + u, y, z + 3 + v])))
   const shops = make((p) => p)
-  stations(() => shops, halos)
+  stations(() => shops, halos, scene)
   const imported = scene.getMeshByName('valley-diner') !== null
   for (const [i, p] of plots.entries()) {
     if (imported && (p.style === 'diner' || p.style === 'gas')) continue

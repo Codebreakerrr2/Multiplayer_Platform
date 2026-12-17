@@ -1,7 +1,7 @@
 import { uniforms } from './team'
 import { vortexReady, bindings, thresholds, type Active, preferred } from '../shared/progression'
 import { runHud } from './runHud'
-import { vortex, drills, HZ, POWERS, type Snapshot, type Player, type Power } from '../shared/game'
+import { rageRules, vortex, drills, HZ, POWERS, type Snapshot, type Player, type Power } from '../shared/game'
 import { icon } from './icons'
 import './hud.css'
 
@@ -56,6 +56,19 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
   el('hud').classList.toggle('spectate', me.hp <= 0)
   el('watch').hidden = me.hp > 0
   runHud(state, me)
+  const meter = el('rage')
+  meter.hidden = !me.hp || !state.run
+  const active = me.rageTicks ?? 0,
+    kills = me.rageKills ?? 0
+  const left = active ? active / rageRules.duration : kills / rageRules.kills
+  meter.classList.toggle('active', active > 0)
+  meter.style.setProperty('--remaining', String(left))
+  display(
+    'rageLabel',
+    active
+      ? Math.ceil(active / HZ) + ' s   ·   +25 % Tempo   +30 % Waffenschaden'
+      : kills + ' / ' + rageRules.kills + ' Kills',
+  )
   if (!state.run) {
     const secs = Math.ceil(state.left / HZ)
     display('clock', secs === 60 ? '01:00' : '00:' + String(secs).padStart(2, '0'))

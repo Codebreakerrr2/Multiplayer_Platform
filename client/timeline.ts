@@ -38,6 +38,7 @@ export class Prediction {
     this.pending = player.hp ? this.pending.filter((i) => i.seq > player.ack) : []
     const { x, y, z, vx, vy, vz, dashLeft, dashCooldown, dashYaw, jumpBuffer, coyote, grounded } = player
     this.position = {
+      rageTicks: player.rageTicks,
       gateLocked: player.gateLocked,
       passages: player.passages,
       x,

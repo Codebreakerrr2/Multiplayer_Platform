@@ -138,7 +138,7 @@ export class Controls {
     if (document.pointerLockElement === this.canvas) document.exitPointerLock()
   }
 
-  read(round: number, seq: number, consume = true): Input {
+  read(round: number, seq: number, consume = true, rage = false): Input {
     const key = (name: string) => Number(this.keys.has(name))
     const forward = key('KeyW') - key('KeyS'),
       right = key('KeyD') - key('KeyA')
@@ -146,6 +146,7 @@ export class Controls {
     // Walking uses the existing analog axes on both server and prediction.
     const amount = key('KeyV') && !sprint ? 0.32 / Math.max(1, Math.hypot(right, forward)) : 1
     const input: Input = {
+      revive: !this.practice && this.keys.has('KeyT'),
       practice: this.command,
       progress: this.decision,
       seq,
@@ -155,7 +156,7 @@ export class Controls {
       forward: forward * amount,
       right: right * amount,
       sprint,
-      power: this.queued[0] ?? (this.keys.has('KeyF') ? 'push' : null),
+      power: this.queued[0] ?? (!rage && this.keys.has('KeyF') ? 'push' : null),
       dash: this.dash,
       jump: this.jumps > 0,
       grenade: this.grenade,

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Simulation } from '../server/simulation'
-import { clear, distance, fuse, walkable, type Input } from '../shared/game'
+import { fuse, type Input } from '../shared/game'
 import { offers } from '../shared/survival'
 function team(n = 2) {
   const sim = new Simulation(false, false, false, true)
@@ -26,32 +26,83 @@ function team(n = 2) {
     })
   return { sim, s, p, send }
 }
-test('Three fallen teammates return at intermission with gear and a draft, then can move', () => {
+test('A downed player can only crawl and must be helped in place even across waves', () => {
   const { sim, s, p, send } = team(4)
-  const anchor = s.players[3]
-  for (const v of s.players.slice(0, 3)) v.hp = 0
   p.wallet!.heart = true
   p.wallet!.gun = 'mg'
-  p.grenades = 0
-  sim.step()
-  assert.equal(p.hp, 0)
+  sim['hurt'](p, 200)
+  const x = p.x
+  send({ forward: 1, sprint: true, dash: true, jump: true, power: 'push', melee: true, grenade: true })
+  const events = sim.step()
+  assert.ok(p.downed && p.x > x && p.vx <= 1.28 && p.grounded && !p.dashLeft)
+  assert.ok(!events.some((e) => ['cast', 'swing', 'shot', 'dash'].includes(e.type)))
   s.enemies = []
   const d = s.run!.director!
   d.queued = 0
   d.defeated = d.spawned = d.budget
   sim.step()
-  assert.equal(p.hp, 150)
-  assert.equal(p.wallet!.gun, 'mg')
-  assert.equal(p.grenades, 2)
-  for (const v of s.players) {
-    assert.ok(v.hp && v.progress?.draft && walkable(v) && clear(v, anchor) && distance(v, anchor) < 2)
+  assert.ok(!p.hp && p.downed && p.grenades === 2)
+  const helper = s.players[1]
+  delete helper.progress!.draft
+  const help = (revive = true) => {
+    sim.input(helper.id, {
+      seq: helper.ack + 1,
+      round: s.round,
+      yaw: 0,
+      pitch: 0,
+      forward: 0,
+      right: 0,
+      dash: false,
+      sprint: false,
+      jump: false,
+      melee: false,
+      power: null,
+      revive,
+    })
+    sim.step()
   }
-  send({ progress: { kind: 'pick', card: 'pull', level: 2 } })
+  for (let i = 0; i < 30; i++) help()
+  assert.equal(p.revival?.ticks, 30)
+  help(false)
+  assert.ok(!p.revival)
+  helper.x += 5
+  help()
+  assert.ok(!p.revival)
+  helper.x -= 5
+  for (let i = 0; i < 89; i++) help()
+  assert.ok(p.downed)
+  help()
+  assert.equal(p.hp, 75)
+  assert.ok(!p.downed && !p.revival)
+  assert.equal(p.wallet!.gun, 'mg')
+  assert.equal(p.x, x + 1.28 / 30)
+  assert.equal(sim['hurt'](p, 50), false)
+})
+test('A full squad wipe still ends the run', () => {
+  const { sim, s } = team()
+  for (const p of s.players) sim['hurt'](p, 150)
   sim.step()
-  const x = p.x
-  send({ forward: 1 })
+  assert.equal(s.phase, 'lost')
+})
+test('Rage chains equipped powers on consecutive ticks without energy or duplicate cores', () => {
+  const { sim, s, p, send } = team()
+  p.progress!.owned = ['fire', 'lightning', 'core']
+  p.progress!.slots = ['fire', 'lightning', 'core']
+  p.rageTicks = 90
+  p.energy = 0
+  p.cooldowns.fire = 66
+  for (const power of ['fire', 'lightning', 'fire', 'core'] as const) {
+    send({ power })
+    assert.ok(sim.step().some((e) => e.type === 'cast' && e.power === power))
+    assert.equal(p.cooldowns[power], 0)
+  }
+  send({ power: 'core' })
   sim.step()
-  assert.ok(p.x > x)
+  assert.equal(s.cores.length, 1)
+  assert.ok(p.energy < 5)
+  p.rageTicks = 0
+  send({ power: 'fire' })
+  assert.ok(!sim.step().some((e) => e.type === 'windup'))
 })
 test('Grenade consumes one charge, explodes once, damages a group and spares teammates', () => {
   const { sim, s, p, send } = team()

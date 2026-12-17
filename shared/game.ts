@@ -53,7 +53,20 @@ export type Point = { x: number; z: number; passages?: number }
 export interface Position extends Point {
   y: number
 }
+export const reviveTicks = 3 * HZ
+export function canRevive(helper: Player, target: Player) {
+  return (
+    !!helper.hp &&
+    !!target.downed &&
+    helper.grounded &&
+    target.grounded &&
+    Math.abs(helper.y - target.y) < 1 &&
+    distance(helper, target) <= 2.4 &&
+    clear(helper, target, 0.15)
+  )
+}
 export interface Motion extends Position {
+  downed?: boolean
   rageTicks?: number
   vx: number
   vz: number
@@ -98,6 +111,7 @@ export type Weapon = Gun | 'katana'
 export type LootKind = 'heal' | 'ammo' | 'spark' | 'rune'
 export type Loot = Position & { id: number; kind: LootKind; expires: number }
 export interface Player extends Motion {
+  revival?: { by: string; ticks: number }
   rageKills?: number
   vortex?: { start: number; burst: number; origin?: Position }
   healedAt?: number
@@ -224,6 +238,7 @@ export function acidPoint(a: Acid, tick: number) {
   }
 }
 export interface Input {
+  revive?: boolean
   practice?: 'next' | 'reset' | 'upgrade'
   seq: number
   round: number
@@ -383,6 +398,10 @@ function takeOff(p: Motion) {
 }
 
 export function move(p: Motion, i?: Input) {
+  if (p.downed) {
+    p.dashLeft = p.jumpBuffer = 0
+    if (i) i = { ...i, sprint: false, jump: false, dash: false }
+  }
   if (p.rageTicks && --p.rageTicks === 0) delete p.rageTicks
   if (p.dashCooldown) p.dashCooldown--
   if (p.boostTicks) p.boostTicks++
@@ -401,7 +420,7 @@ export function move(p: Motion, i?: Input) {
     if (p.coyote) p.coyote--
   }
   const start = !!i?.dash && !p.dashCooldown
-  if (start) {
+  if (start && i) {
     p.dashLeft = DASH_TICKS
     p.dashYaw = direction(i)
     p.dashCooldown = DASH_COOLDOWN
@@ -413,7 +432,7 @@ export function move(p: Motion, i?: Input) {
   } else {
     const amount = i ? Math.min(1, Math.hypot(i.forward, i.right)) : 0
     const heading = i ? direction(i) : 0
-    const speed = amount * (i?.sprint ? SPRINT : RUN) * (p.rageTicks ? rageRules.speed : 1)
+    const speed = amount * (p.downed ? 1.28 : i?.sprint ? SPRINT : RUN) * (p.rageTicks ? rageRules.speed : 1)
     const vx = Math.sin(heading) * speed,
       vz = Math.cos(heading) * speed
     // Approach the target velocity as one vector. Reversals get extra grip,

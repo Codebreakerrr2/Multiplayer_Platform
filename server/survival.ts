@@ -412,38 +412,8 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
   s.grenades = []
   s.spells = []
   s.cores = []
-  const anchor = s.players.find((p) => p.hp > 0)
   for (const p of s.players) {
-    if (run.wave < waves.length) {
-      p.grenades = 2
-      if (!p.hp && anchor && !s.solo) {
-        // Keep run purchases, cards and the input sequence. Only reset transient combat state.
-        let spot: { x: number; z: number } = anchor
-        for (let i = 0; i < 12; i++) {
-          const a = p.seat * 1.57 + i * 0.524
-          const q = {
-            x: anchor.x + 1.6 * Math.cos(a),
-            z: anchor.z + 1.6 * Math.sin(a),
-            passages: anchor.passages,
-          }
-          if (walkable(q) && clear(anchor, q, 0.4) && s.players.every((v) => !v.hp || distance(q, v) > 1.1)) {
-            spot = q
-            break
-          }
-        }
-        p.healedAt = s.tick
-        Object.assign(p, atRest(spot.x, spot.z), {
-          hp: p.wallet!.heart ? 150 : 100,
-          energy: 100,
-          reload: 0,
-          combo: 0,
-          delay: 0,
-          yaw: anchor.yaw,
-          pitch: anchor.pitch,
-        })
-        for (const key of Object.keys(p.cooldowns) as (keyof Player['cooldowns'])[]) p.cooldowns[key] = 0
-      }
-    }
+    if (run.wave < waves.length) p.grenades = 2
     waveXP(p, run.wave, s.tick, s.solo)
     credit(p, 350 + 50 * run.wave)
     heal(p, s.tick)

@@ -10,6 +10,8 @@ import { gateX, offers, arcZone } from '../shared/survival'
 import { verdicts, builds, catchStride, type CrewRole } from '../shared/crew'
 import { TERRACES, GATES as gates } from '../shared/level'
 import {
+  reviveTicks,
+  canRevive,
   rageRules,
   vortex,
   drills,
@@ -97,6 +99,7 @@ function valid(i: Input) {
     Number.isFinite(i.yaw) &&
     Number.isFinite(i.pitch) &&
     Math.abs(i.pitch) <= Math.PI / 2 &&
+    (i.revive === undefined || typeof i.revive === 'boolean') &&
     typeof i.sprint === 'boolean' &&
     typeof i.dash === 'boolean' &&
     typeof i.jump === 'boolean' &&
@@ -252,6 +255,7 @@ function separate(enemies: Enemy[]) {
 }
 
 interface Controls {
+  rescue?: number
   queue: Input[]
   taps: number[]
   swing?: { due: number; step: Strike; yaw: number; struck?: Set<number>; energy?: number }
@@ -427,7 +431,7 @@ export class Simulation {
     if (s.phase !== 'playing' || !valid(i) || i.round !== s.round) return
     const p = s.players.find((p) => p.id === id)
     const queue = this.controls.get(id)?.queue
-    if (!p || p.hp <= 0 || !queue || i.seq <= (queue.at(-1)?.seq ?? p.ack)) return
+    if (!p || (!p.hp && !p.downed) || !queue || i.seq <= (queue.at(-1)?.seq ?? p.ack)) return
     if (queue.length === 6) queue.shift()
     if (i.power && !s.practice && !equipped(p, i.power)) i = { ...i, power: null }
     queue.push(i)
@@ -566,10 +570,20 @@ export class Simulation {
   }
 
   private updatePlayer(p: Player) {
-    if (p.hp <= 0) return
+    if (!p.hp && !p.downed) return
     const s = this.state
     const c = this.controls.get(p.id)!
     let i = c.queue.shift()
+    if (i) c.rescue = undefined
+    if (p.downed) {
+      if (i) {
+        p.yaw = i.yaw
+        p.pitch = i.pitch
+        p.ack = i.seq
+      }
+      move(p, i)
+      return
+    }
     if (s.practice && i) {
       if (i.practice === 'next' || i.practice === 'reset') {
         p.ack = i.seq
@@ -593,7 +607,27 @@ export class Simulation {
         i = undefined
       }
     }
-    for (const key of powers) if (p.cooldowns[key]) p.cooldowns[key]--
+    if (i?.revive && s.run && !s.solo && !p.dashLeft && !c.cast && !c.swing) {
+      c.rescue = s.tick
+      c.taps.length = 0
+      c.buffer = undefined
+      i = {
+        ...i,
+        power: null,
+        melee: false,
+        held: false,
+        dash: false,
+        jump: false,
+        grenade: false,
+        buy: undefined,
+        equip: undefined,
+        reload: false,
+        sprint: false,
+      }
+    }
+    for (const key of powers)
+      if (p.rageTicks) p.cooldowns[key] = 0
+      else if (p.cooldowns[key]) p.cooldowns[key]--
     if (s.tick % (has(p, 'flow') ? 2 : 3) === 0) p.energy = Math.min(100, p.energy + 1)
     if (s.tick > c.comboUntil) p.combo = 0
     if (i) {
@@ -663,7 +697,7 @@ export class Simulation {
         this.resolve(p, c.cast.power, c.cast.yaw, c.cast.pitch, c.cast.target)
       c.cast = undefined
     }
-    if (p.vortex && !p.vortex.origin) {
+    if (p.vortex && !p.vortex.origin && !p.rageTicks) {
       c.buffer = undefined
       c.taps.length = 0
       return
@@ -702,7 +736,11 @@ export class Simulation {
     }
     const evolved = key === 'pull' && vortexReady(p, s.practice)
     const spec = evolved ? { ...POWERS.pull, ...vortex } : POWERS[key]
-    if (p.cooldowns[key] || p.energy < spec.cost) return
+    if (evolved && p.vortex && !p.vortex.origin) {
+      c.buffer = undefined
+      return
+    }
+    if (!p.rageTicks && (p.cooldowns[key] || p.energy < spec.cost)) return
     c.buffer = undefined
     let target: number | undefined
     if (key === 'black') {
@@ -718,8 +756,10 @@ export class Simulation {
     }
     c.comboUntil = c.recover = p.combo = 0
     p.reload = 0
-    p.cooldowns[key] = has(p, 'haste') ? Math.round(spec.cooldown * 0.8) : spec.cooldown
-    p.energy -= spec.cost
+    if (!p.rageTicks) {
+      p.cooldowns[key] = has(p, 'haste') ? Math.round(spec.cooldown * 0.8) : spec.cooldown
+      p.energy -= spec.cost
+    }
     if (evolved) {
       p.vortex = { start: s.tick, burst: s.tick + vortex.draw + vortex.hold }
       this.events.push({
@@ -733,7 +773,7 @@ export class Simulation {
       })
       return
     }
-    c.cast = { target, power: key, due: s.tick + spec.windup, yaw: p.yaw, pitch: p.pitch }
+    if (!p.rageTicks) c.cast = { target, power: key, due: s.tick + spec.windup, yaw: p.yaw, pitch: p.pitch }
     this.events.push({
       type: 'windup',
       player: p.id,
@@ -742,6 +782,7 @@ export class Simulation {
       range: powerRange(p, key, spec.range),
       ...at(p),
     })
+    if (p.rageTicks) this.resolve(p, key, p.yaw, p.pitch, target)
   }
 
   // One authoritative overlap pass at the contact tick, using the current
@@ -1570,12 +1611,51 @@ export class Simulation {
     }
   }
 
+  private rescues() {
+    const s = this.state
+    const used = new Set<string>()
+    for (const target of s.players) {
+      if (!target.downed) continue
+      const valid = (p: Player) =>
+        !used.has(p.id) && (this.controls.get(p.id)?.rescue ?? -10) >= s.tick - 5 && canRevive(p, target)
+      const helper = s.players.find((p) => p.id === target.revival?.by && valid(p)) ?? s.players.find(valid)
+      if (!helper) {
+        delete target.revival
+        continue
+      }
+      used.add(helper.id)
+      if (target.revival?.by !== helper.id) target.revival = { by: helper.id, ticks: 0 }
+      // Short network gaps pause progress. A released key cancels immediately.
+      if (this.controls.get(helper.id)?.rescue !== s.tick || ++target.revival.ticks < reviveTicks) continue
+      delete target.revival
+      delete target.downed
+      target.hp = target.wallet?.heart ? 75 : 50
+      target.healedAt = s.tick
+      target.vx = target.vz = 0
+      this.controls.set(target.id, {
+        queue: [],
+        taps: [],
+        recover: 0,
+        comboUntil: 0,
+        invulnerable: s.tick + 2 * HZ,
+      })
+    }
+  }
   private hurt(p: Player, amount: number, grace = 12) {
     const c = this.controls.get(p.id)!
     if (this.state.practice || p.progress?.draft?.rune || !p.hp || c.invulnerable > this.state.tick)
       return false
     p.hp = Math.max(0, p.hp - amount)
-    if (!p.hp) delete p.rageTicks
+    if (!p.hp) {
+      delete p.rageTicks
+      if (this.state.run && !this.state.solo) {
+        p.downed = true
+        p.vx = p.vz = p.dashLeft = p.jumpBuffer = p.combo = p.reload = 0
+        delete p.boostTicks
+        delete p.vortex
+        this.controls.set(p.id, { queue: [], taps: [], recover: 0, comboUntil: 0, invulnerable: 0 })
+      }
+    }
     c.invulnerable = this.state.tick + grace
     this.events.push({ type: 'hurt', player: p.id, ...at(p) })
     return true
@@ -1809,18 +1889,9 @@ export class Simulation {
     if (s.run) {
       if (!s.players.some((p) => p.hp)) s.phase = 'lost'
       else {
-        const fallen = s.players.filter((p) => !p.hp)
+        if (!s.solo) this.rescues()
         updateRun(s, this.spawn.bind(this))
         if (s.phase === 'playing') collectLoot(s)
-        for (const p of fallen)
-          if (p.hp)
-            this.controls.set(p.id, {
-              queue: [],
-              taps: [],
-              recover: 0,
-              comboUntil: 0,
-              invulnerable: s.tick + HZ,
-            })
       }
       return this.events
     }

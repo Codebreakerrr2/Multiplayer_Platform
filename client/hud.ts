@@ -1,7 +1,18 @@
 import { uniforms } from './team'
 import { vortexReady, bindings, thresholds, type Active, preferred } from '../shared/progression'
 import { runHud } from './runHud'
-import { rageRules, vortex, drills, HZ, POWERS, type Snapshot, type Player, type Power } from '../shared/game'
+import {
+  canRevive,
+  reviveTicks,
+  rageRules,
+  vortex,
+  drills,
+  HZ,
+  POWERS,
+  type Snapshot,
+  type Player,
+  type Power,
+} from '../shared/game'
 import { icon } from './icons'
 import './hud.css'
 
@@ -54,7 +65,41 @@ const teammateRows = uniforms.map(({ accent }, seat) => {
 })
 export function updateHud(state: Snapshot, me: Player, watching: Player) {
   el('hud').classList.toggle('spectate', me.hp <= 0)
-  el('watch').hidden = me.hp > 0
+  const help =
+    state.players.find((p) => p.revival?.by === me.id) ?? state.players.find((p) => canRevive(me, p))
+  const fallen = state.players.find((p) => p.downed && p.id !== me.id)
+  const watch = el('watch')
+  watch.hidden = !!me.hp && !fallen
+  const saving = me.downed ? me.revival : help?.revival
+  const percent = saving ? Math.min(100, Math.floor((saving.ticks * 100) / reviveTicks)) : 0
+  if (me.downed)
+    display(
+      'watch',
+      saving
+        ? 'S' +
+            ((state.players.find((p) => p.id === saving.by)?.seat ?? 0) + 1) +
+            ' hilft dir · ' +
+            percent +
+            ' %'
+        : 'Am Boden · Mit WASD zum Team kriechen',
+    )
+  else if (help)
+    display(
+      'watch',
+      saving && saving.by !== me.id
+        ? 'Wiederbelebung läuft · ' + percent + ' %'
+        : '[T] halten · S' + (help.seat + 1) + ' wiederbeleben · ' + percent + ' %',
+    )
+  else if (fallen)
+    display(
+      'watch',
+      '✚ S' +
+        (fallen.seat + 1) +
+        ' am Boden · ' +
+        Math.round(Math.hypot(me.x - fallen.x, me.z - fallen.z)) +
+        ' m · [T] helfen',
+    )
+
   runHud(state, me)
   const meter = el('rage')
   meter.hidden = !me.hp || !state.run
@@ -66,7 +111,7 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
   display(
     'rageLabel',
     active
-      ? Math.ceil(active / HZ) + ' s   ·   +25 % Tempo   +30 % Waffenschaden'
+      ? Math.ceil(active / HZ) + ' s   ·   +25 % Tempo   +30 % Waffen   ·   Kräfte frei'
       : kills + ' / ' + rageRules.kills + ' Kills',
   )
   if (!state.run) {
@@ -126,14 +171,7 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
   el<HTMLMeterElement>('health').style.setProperty('--bar', me.hp <= 33 ? '#ff7042' : '#fff6e3')
   el<HTMLMeterElement>('energy').value = me.energy
   el('ally').hidden = state.solo
-  if (!me.hp)
-    display(
-      'watch',
-      'Du siehst Spieler ' +
-        (watching.seat + 1) +
-        ' zu' +
-        (state.run && state.run.wave < 5 ? ' · Zurück nach dieser Welle' : ''),
-    )
+  if (!me.hp && !me.downed) display('watch', 'Du siehst Spieler ' + (watching.seat + 1) + ' zu')
   if (!state.solo)
     teammateRows.forEach(({ row, meter, value }, seat) => {
       const p = state.players.find((player) => player.seat === seat)
@@ -142,7 +180,7 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
       meter.max = p.wallet?.heart ? 150 : 100
       meter.value = p.hp
       row.classList.toggle('out', !p.hp)
-      const text = p.hp ? String(p.hp) : 'Aus'
+      const text = p.hp ? String(p.hp) : p.downed ? '✚' : 'Aus'
       if (value.textContent !== text) value.textContent = text
     })
   const evolved = vortexReady(me, state.practice)
@@ -192,8 +230,16 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
         (locked && !empty.length))
     if (box.hidden) continue
     const position = active ? (p ? (locked ? empty.shift()! : slot) : preferred[key as Active]) : 0
-    const ticks = key === 'dash' ? me.dashCooldown : me.cooldowns[key]
-    const cost = key === 'dash' ? 0 : key === 'pull' && evolved ? vortex.cost : POWERS[key].cost
+    const ticks =
+      key === 'dash'
+        ? me.dashCooldown
+        : me.rageTicks
+          ? key === 'core'
+            ? (state.cores.find((c) => c.owner === me.id)?.life ?? 0)
+            : 0
+          : me.cooldowns[key]
+    const cost =
+      key === 'dash' || me.rageTicks ? 0 : key === 'pull' && evolved ? vortex.cost : POWERS[key].cost
     box.style.order = String(key === 'push' ? 1 : key === 'dash' ? 5 : position + 2)
     box.classList.toggle('locked', locked)
     box.querySelector('kbd')!.textContent = active ? bindings[position] : keys[key]

@@ -35,9 +35,10 @@ export class Prediction {
   }
 
   reconcile(player: Player) {
-    this.pending = player.hp ? this.pending.filter((i) => i.seq > player.ack) : []
+    this.pending = player.hp || player.downed ? this.pending.filter((i) => i.seq > player.ack) : []
     const { x, y, z, vx, vy, vz, dashLeft, dashCooldown, dashYaw, jumpBuffer, coyote, grounded } = player
     this.position = {
+      downed: player.downed,
       rageTicks: player.rageTicks,
       gateLocked: player.gateLocked,
       passages: player.passages,

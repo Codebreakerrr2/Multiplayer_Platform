@@ -117,7 +117,8 @@ export function avatar(
       } else this.play(move, yaw)
     },
     pose(p: Motion, player: Player, pitch: number, yaw: number, t: number, dt: number, anticipating = false) {
-      const hp = player.hp
+      const hp = player.hp || player.downed
+      if (player.downed) action = null
       if (hp && action === 'dead') this.reset(partner)
       if (!hp && action !== 'dead') this.play('dead')
       root.setEnabled(action !== 'dead' || age < 0.75)
@@ -155,8 +156,11 @@ export function avatar(
       // but retain the windup's facing through the contact frame.
       const moving = speed > 0.25
       const heading = Math.atan2(p.vx, p.vz)
-      const angle =
-        action && age < (action === 'slash4' ? 0.48 : 0.32)
+      const angle = player.downed
+        ? moving
+          ? heading
+          : yaw
+        : action && age < (action === 'slash4' ? 0.48 : 0.32)
           ? facing
           : sprint
             ? heading
@@ -348,6 +352,7 @@ export async function makeGame(send: (input: Input) => void) {
         boom = new Boom()
       }
       const before = previous.players.find((p) => p.id === id)
+      if (me.hp && before?.downed) sound('titanHeart', me)
       if (me.pickup && me.pickup.id !== before?.pickup?.id) {
         const cue = { heal: 'titanHeart', ammo: 'magazine', spark: 'charge', rune: 'unlockGate' } as const
         sound(cue[me.pickup.kind], me)
@@ -390,7 +395,7 @@ export async function makeGame(send: (input: Input) => void) {
         )
       }
     }
-    watching = me.hp ? me : (state.players.find((p) => p.hp) ?? me)
+    watching = me.hp || me.downed ? me : (state.players.find((p) => p.hp) ?? me)
     for (const [key, actor] of actors) {
       if (s.players.some((p) => p.id === key)) continue
       actor.reset()
@@ -703,7 +708,25 @@ export async function makeGame(send: (input: Input) => void) {
   }
 
   function advance() {
-    const input = controls.read(state.round, ++seq)
+    const input = controls.read(state.round, ++seq, true, !!me.rageTicks)
+    if (me.downed) {
+      send({
+        ...input,
+        jump: false,
+        dash: false,
+        sprint: false,
+        melee: false,
+        held: false,
+        power: null,
+        grenade: false,
+        buy: undefined,
+        equip: undefined,
+        reload: false,
+        revive: false,
+      })
+      prediction.push(input)
+      return
+    }
     if (me.wallet && input.equip === 'pistol') input.equip = me.wallet.gun
     if (input.buy === 'shotgun' && state.run) {
       const gate = atGate(me)
@@ -749,6 +772,7 @@ export async function makeGame(send: (input: Input) => void) {
     }
     if (
       input.power &&
+      !me.rageTicks &&
       me.energy <
         (input.power === 'pull' && vortexReady(me, state.practice) ? vortex.cost : POWERS[input.power].cost)
     )
@@ -792,7 +816,7 @@ export async function makeGame(send: (input: Input) => void) {
     debt = Math.min(debt + ((now - lastInput) * HZ) / 1000, 5)
     lastInput = now
     while (debt >= 1) {
-      if (me.hp > 0) advance()
+      if (me.hp > 0 || me.downed) advance()
       debt--
     }
   }
@@ -811,7 +835,7 @@ export async function makeGame(send: (input: Input) => void) {
     el('resume').hidden = controls.modal || controls.active
     const { a, b, alpha } = timeline.sample(dt)
     const input = controls.read(state.round, seq + 1, false)
-    const hero = me.hp ? prediction.sample(input, debt) : me
+    const hero = me.hp || me.downed ? prediction.sample(input, debt) : me
     local.pose(hero, me, controls.pitch, controls.yaw, t, dt, now < anticipation)
     let eye = hero,
       yaw = controls.yaw,
@@ -974,9 +998,9 @@ export async function makeGame(send: (input: Input) => void) {
     }
     for (const tag of tags) tag.hidden = true
     for (const p of state.players) {
-      if (!p.hp || p.id === watching.id) continue
+      if ((!p.hp && !p.downed) || p.id === watching.id) continue
       const anchor = actors.get(p.id)!.root.position.clone()
-      anchor.y += 2.25
+      anchor.y += p.downed ? 1.18 : 2.25
       const pos = Vector3.Project(
         anchor,
         Matrix.IdentityReadOnly,
@@ -993,6 +1017,10 @@ export async function makeGame(send: (input: Input) => void) {
       )
         continue
       const tag = tags[p.seat]
+      tag.textContent = p.downed
+        ? '✚  S' + (p.seat + 1) + ' · ' + Math.round(distance(me, p)) + ' m'
+        : '◆  S' + (p.seat + 1)
+      tag.style.color = p.downed ? '#ff8b70' : uniforms[p.seat].accent
       tag.hidden = false
       tag.style.left = pos.x + 'px'
       tag.style.top = pos.y + 'px'

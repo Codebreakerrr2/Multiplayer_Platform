@@ -1471,6 +1471,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
   const b = skeleton.bones
   let gait = new Gait(),
     blade = new BladeAnimation()
+  let crawl = 0
   let fired = 10
   let lastGun: Weapon = 'pistol'
   const wrist = new Quaternion()
@@ -1489,6 +1490,31 @@ export function createHero(scene: Scene, slot: boolean | number) {
       fired = 0
     },
     arm(p: Player, pitch: number, dt: number, action: Action) {
+      if (p.downed) {
+        material.setFloat('equipped', 0)
+        material.setFloat('flash', 0)
+        material.setFloat('pulse', 0)
+        crawl += Math.hypot(p.vx, p.vz) * dt * 5.2
+        const step = Math.sin(crawl),
+          drive = Math.min(1, Math.hypot(p.vx, p.vz))
+        b[0].setPosition(lid.set(0, 0.27 + 0.018 * Math.cos(2 * crawl), 0))
+        b[0].setYawPitchRoll(0.09 * step, 1.43, 0.04 * step)
+        b[1].setYawPitchRoll(-0.17 * step, -0.18, 0.08 * step)
+        b[2].setYawPitchRoll(0.08 * step, -0.94, 0)
+        for (let k = 0; k < 2; k++) {
+          const side = k ? 1 : -1,
+            reach = side * step,
+            arm = 3 + 3 * k,
+            leg = 9 + 3 * k
+          b[arm].setYawPitchRoll(0.21 * side, -1.74 - 0.35 * reach, 0.39 * side)
+          b[arm + 1].setYawPitchRoll(0, -0.98 + 0.26 * reach, 0)
+          b[arm + 2].setYawPitchRoll(0, -0.23, 0)
+          b[leg].setYawPitchRoll(-0.13 * side, -0.3 - 0.18 * reach, 0.24 * side)
+          b[leg + 1].setYawPitchRoll(0, 0.42 + 0.3 * reach + 0.12 * drive, 0)
+          b[leg + 2].setYawPitchRoll(0, 0.55, 0)
+        }
+        return
+      }
       const weapon: Weapon =
         action === 'cut' || action === 'fire' || action === 'lightning' || action?.startsWith('slash')
           ? 'katana'

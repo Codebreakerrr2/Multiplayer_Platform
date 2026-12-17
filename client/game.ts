@@ -83,7 +83,12 @@ export function avatar(
       root.setEnabled(false)
     },
     play(move: typeof action, yaw = root.rotation.y) {
-      if (move === 'hurt' && age < 0.32 && (action?.startsWith('slash') || action === 'cut')) return
+      if (
+        move === 'hurt' &&
+        age < 0.32 &&
+        (action?.startsWith('slash') || action === 'cut' || action === 'fire' || action === 'lightning')
+      )
+        return
       action = move
       facing = yaw
       age = 0
@@ -517,7 +522,7 @@ export async function makeGame(send: (input: Input) => void) {
         if (e.power === 'black' || e.power === 'lightning' || e.power === 'fire')
           elements.charge(e.player, e.power)
         else effects.windup(e.power, actor.root.position, e.yaw)
-        if (e.power === 'cut') sound('charge', where)
+        if (e.power === 'cut' || e.power === 'fire' || e.power === 'lightning') sound('charge', where)
         if (e.power === 'core') {
           collapsed.delete(e.player)
           chargeHands.set(e.player, now)
@@ -540,7 +545,15 @@ export async function makeGame(send: (input: Input) => void) {
           break
         }
         if (e.inferno || e.power === 'fire') {
-          elements.wave(e.player, actor?.palm() ?? e, e.yaw, e.range, !!e.inferno, me.passages)
+          elements.wave(
+            e.player,
+            (e.inferno ? actor?.palm() : actor?.bladeTip()) ?? e,
+            e.yaw,
+            e.range,
+            !!e.inferno,
+            me.passages,
+            e.elementEnd,
+          )
           sound('collapse', where, { gain: 0.71, rate: 1.28 })
         }
         if (e.power === 'black') {
@@ -548,7 +561,11 @@ export async function makeGame(send: (input: Input) => void) {
           sound('collapse', e, { gain: 0.83, rate: 0.69 })
         } else if (e.power === 'fire') sound('push', where, { gain: 0.8, rate: 0.73 })
         else if (e.power === 'lightning') {
-          elements.strike(e.player, actor?.palm() ?? e, e.chain ?? [])
+          elements.strike(
+            e.player,
+            actor?.bladeTip() ?? e,
+            e.chain?.length ? e.chain : e.elementEnd ? [e.elementEnd] : [],
+          )
           sound('lightning', where)
         } else if (e.power === 'core') {
           if (self) effects.preview(null)
@@ -560,7 +577,9 @@ export async function makeGame(send: (input: Input) => void) {
         }
         if (self) {
           kick = e.power === 'cut' ? 0.085 : 0.05
-          boom.impact(e.power === 'pull' ? 0.009 : 0.019)
+          boom.impact(
+            e.power === 'lightning' ? 0.039 : e.power === 'fire' ? 0.031 : e.power === 'pull' ? 0.009 : 0.019,
+          )
         }
         break
       case 'dash':
@@ -853,7 +872,13 @@ export async function makeGame(send: (input: Input) => void) {
     contacts.clear()
     const clock = a.tick + (b.tick - a.tick) * alpha
     groundFX.update(a, clock, me)
-    elements.update(t, dt, a, (id) => actors.get(id)?.palm(), clock)
+    elements.update(
+      t,
+      dt,
+      a,
+      (id, blade, grip) => (blade ? actors.get(id)?.bladeTip(grip) : actors.get(id)?.palm()),
+      clock,
+    )
     effects.update(t, dt, cores, hands, elements.heat)
     environment(t, a.run, clock, weather?.(a.run, clock, camera.position))
     const trial = state.run?.trial

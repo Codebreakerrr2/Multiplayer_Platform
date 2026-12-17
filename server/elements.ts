@@ -1,3 +1,5 @@
+import { wallDistance } from './shots'
+import { EYE_HEIGHT } from '../shared/camera'
 import { clear, POWERS, type Enemy, type Position, type Player, type Snapshot } from '../shared/game'
 import { has } from '../shared/progression'
 
@@ -31,7 +33,7 @@ export function chainTargets(s: Snapshot, p: Player, yaw: number, pitch: number)
         z: enemy.z,
       },
     }))
-  const start = { x: p.x, y: p.y + 1.85, z: p.z },
+  const start = { x: p.x, y: p.y + EYE_HEIGHT, z: p.z },
     out: typeof pool = []
   const dx = Math.sin(yaw) * Math.cos(pitch),
     dy = -Math.sin(pitch),
@@ -42,7 +44,7 @@ export function chainTargets(s: Snapshot, p: Player, yaw: number, pitch: number)
       score = Infinity
     for (const [i, { point: q }] of pool.entries()) {
       const d = gap(from, q)
-      if (d > (n ? 5.8 : POWERS.lightning.range)) continue
+      if (d > (n ? 5.8 : pitch < -0.035 ? 22 : POWERS.lightning.range)) continue
       let cost = d
       if (!n) {
         const along = (q.x - from.x) * dx + (q.y - from.y) * dy + (q.z - from.z) * dz
@@ -50,7 +52,18 @@ export function chainTargets(s: Snapshot, p: Player, yaw: number, pitch: number)
         if (along <= 0 || miss > 1.05 + d * 0.15) continue
         cost = miss / (d + 2) + d * 0.002
       }
-      if (cost < score && clear({ ...from, passages: p.passages }, q)) {
+      if (cost >= score) continue
+      const origin = { ...from, passages: p.passages }
+      if (
+        d < 0.001 ||
+        (pitch < -0.035
+          ? wallDistance(
+              origin,
+              { x: (q.x - from.x) / d, y: (q.y - from.y) / d, z: (q.z - from.z) / d },
+              d,
+            ) >= d
+          : clear(origin, q))
+      ) {
         best = i
         score = cost
       }

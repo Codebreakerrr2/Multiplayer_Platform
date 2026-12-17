@@ -864,12 +864,39 @@ export class Simulation {
     Object.assign(b, { owner, vx: Math.sin(yaw) * speed, vz: Math.cos(yaw) * speed, vy: lift, strike: 0 })
   }
 
-  private airCut(p: Player, yaw: number, pitch: number) {
+  private directedCast(p: Player, yaw: number, pitch: number, key: 'cut' | 'fire' | 'lightning') {
     const origin = { x: p.x, y: p.y + EYE_HEIGHT, z: p.z, passages: p.passages }
     const flat = Math.cos(pitch)
     const dir = { x: Math.sin(yaw) * flat, y: -Math.sin(pitch), z: Math.cos(yaw) * flat }
     // A diagonal through the apex needs more travel than the ground lane.
-    const range = wallDistance(origin, dir, 22)
+    const range = wallDistance(
+      origin,
+      dir,
+      key === 'lightning' && pitch >= -0.035 ? POWERS.lightning.range : 22,
+    )
+    const elementEnd = {
+      x: origin.x + dir.x * range,
+      y: origin.y + dir.y * range,
+      z: origin.z + dir.z * range,
+    }
+    if (key === 'lightning') {
+      const targets = chainTargets(this.state, p, yaw, pitch)
+      this.events.push({
+        type: 'cast',
+        power: key,
+        player: p.id,
+        yaw,
+        range,
+        ...at(p),
+        elementEnd,
+        chain: targets.map(({ point }) => point),
+      })
+      for (const [i, { enemy }] of targets.entries()) {
+        this.damage(enemy, p.id, key, 88 - 5 * i, towards(p, enemy))
+        if (enemy.hp) shock(enemy, this.state.tick, has(p, 'overload'))
+      }
+      return
+    }
     const project = (q: Position) => {
       const x = q.x - origin.x,
         y = q.y - origin.y,
@@ -887,12 +914,12 @@ export class Simulation {
     }
     this.events.push({
       type: 'cast',
-      power: 'cut',
+      power: key,
       player: p.id,
       yaw,
       range,
       ...at(p),
-      airCut: { pitch, coreDistance },
+      ...(key === 'cut' ? { airCut: { pitch, coreDistance } } : { elementEnd }),
     })
     for (const e of this.state.enemies) {
       if (e.rise?.hidden || !e.hp) continue
@@ -900,7 +927,8 @@ export class Simulation {
       const { along, offset } = project(q)
       if (along < 0 || along > range) continue
       const widened = coreDistance !== undefined && Math.abs(along - coreDistance) < 4
-      if (offset > (widened ? 3.9 : 1.85)) continue
+      const width = key === 'fire' ? Math.min(4.2, 1.05 + 0.19 * along) : 1.85
+      if (offset > (widened ? Math.max(3.9, width) : width)) continue
       const length = Math.hypot(q.x - origin.x, q.y - origin.y, q.z - origin.z)
       if (length < 0.001) continue
       const toward = {
@@ -909,6 +937,11 @@ export class Simulation {
         z: (q.z - origin.z) / length,
       }
       if (wallDistance(origin, toward, length) < length) continue
+      if (key === 'fire') {
+        this.damage(e, p.id, key, 54, towards(p, e))
+        if (e.hp) ignite(e, p, this.state.tick)
+        continue
+      }
       this.launch(e, p.id, yaw, 5, 3, 14)
       this.damage(e, p.id, 'cut', has(p, 'rift') ? 135 : 100, yaw + 1.19, 'cut')
     }
@@ -928,7 +961,8 @@ export class Simulation {
     )
   }
   private resolve(p: Player, key: Power, yaw: number, pitch: number, target?: number) {
-    if (key === 'cut' && pitch < -0.035) return this.airCut(p, yaw, pitch)
+    if (key === 'lightning' || ((key === 'cut' || key === 'fire') && pitch < -0.035))
+      return this.directedCast(p, yaw, pitch, key)
     const s = this.state
     const range = powerRange(p, key, POWERS[key].range)
     if (key === 'black') {
@@ -944,23 +978,6 @@ export class Simulation {
           ...at(e),
           y: e.y + e.height + builds[e.kind].scale[1],
         })
-      return
-    }
-    if (key === 'lightning') {
-      const targets = chainTargets(s, p, yaw, pitch)
-      this.events.push({
-        type: 'cast',
-        power: key,
-        player: p.id,
-        yaw,
-        range,
-        ...at(p),
-        chain: targets.map(({ point }) => point),
-      })
-      for (const [i, { enemy }] of targets.entries()) {
-        this.damage(enemy, p.id, key, 88 - 5 * i, towards(p, enemy))
-        if (enemy.hp) shock(enemy, s.tick, has(p, 'overload'))
-      }
       return
     }
     const end = key === 'core' ? coreTarget({ ...p, yaw, pitch }) : aimPoint(p, yaw, range, 0)

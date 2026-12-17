@@ -266,3 +266,49 @@ test('Losing the original target during windup never ignites the next in line', 
   for (let i = 0; i < 18; i++) sim.step()
   assert.ok(!s.enemies.some((e) => e.blackBurning))
 })
+
+for (const power of ['fire', 'lightning'] as const) {
+  test(power + ' reaches an airborne target above the street without hitting bystanders below', () => {
+    const { sim, s, p } = arena()
+    const high = sim['spawn'](85, -66, 'heavy')
+    high.height = 13
+    sim['resolve'](p, power, Math.PI / 2, -Math.PI / 4)
+    assert.ok(power === 'fire' ? high.burning : high.shocked)
+    assert.ok(s.enemies.every((e) => e === high || (!e.burning && !e.shocked)))
+  })
+  test(power + ' sends the upward trajectory to clients even on a miss', () => {
+    const { sim, s, p } = arena()
+    p.progress!.owned = [power]
+    p.progress!.slots[0] = power
+    sim.input(p.id, {
+      round: s.round,
+      seq: 1,
+      yaw: Math.PI / 2,
+      pitch: -1,
+      sprint: false,
+      jump: false,
+      dash: false,
+      forward: 0,
+      right: 0,
+      power,
+      melee: false,
+    })
+    const events = Array.from({ length: POWERS[power].windup + 1 }, () => sim.step()).flat()
+    const event = events.find((e) => e.type === 'cast' && e.power === power)
+    assert.ok(event?.type === 'cast' && event.elementEnd && event.elementEnd.y > p.y + 15)
+    assert.ok(!events.some((e) => e.type === 'hit'))
+  })
+}
+
+test('The city facade clips both aerial casts before the elevated target', () => {
+  for (const power of ['fire', 'lightning'] as const) {
+    const { sim, p, s } = arena()
+    p.x = 77
+    const high = sim['spawn'](77, -48, 'heavy')
+    high.height = 8
+    sim['resolve'](p, power, 0, -0.38)
+    const cast = sim['events'].find((e) => e.type === 'cast' && e.power === power)
+    assert.ok(cast?.type === 'cast' && cast.elementEnd && cast.elementEnd.z <= -55)
+    assert.ok(s.enemies.every((e) => !e.burning && !e.shocked))
+  }
+})

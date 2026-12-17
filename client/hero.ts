@@ -1483,7 +1483,11 @@ export function createHero(scene: Scene, slot: boolean | number) {
     },
     arm(p: Player, pitch: number, dt: number, action: Action) {
       const weapon: Weapon =
-        action === 'cut' || action?.startsWith('slash') ? 'katana' : fired < 0.067 ? lastGun : p.weapon
+        action === 'cut' || action === 'fire' || action === 'lightning' || action?.startsWith('slash')
+          ? 'katana'
+          : fired < 0.067
+            ? lastGun
+            : p.weapon
       material.setFloat(
         'equipped',
         weapon === 'katana' ? 1 : weapon === 'pistol' ? 2 : weapon === 'mg' ? 8 : weapon === 'rifle' ? 4 : 3,
@@ -1535,11 +1539,11 @@ export function createHero(scene: Scene, slot: boolean | number) {
       b[4].setYawPitchRoll(0.27, -0.62 - load * 0.8, 0)
       b[5].setYawPitchRoll(0, 0.21, 0)
     },
-    bladeTip() {
+    bladeTip(grip = false) {
       model.computeWorldMatrix(true)
       skeleton.computeAbsoluteMatrices(true)
       // Last bevel vertex relative to the right wrist's bind pivot.
-      return b[8].getAbsolutePositionFromLocal(new Vector3(-0.026, 0, 1.299), model)
+      return b[8].getAbsolutePositionFromLocal(new Vector3(-0.026, 0, grip ? 0.13 : 1.299), model)
     },
     palm() {
       model.computeWorldMatrix(true)
@@ -1571,7 +1575,14 @@ export function createHero(scene: Scene, slot: boolean | number) {
         core = action === 'core'
       const attack = push || pull || core || action === 'black' || action === 'fire' || action === 'lightning'
       const technique = action === 'slash1' || action === 'slash2' || action === 'slash3' || action === 'cut'
-      blade.sample(technique ? action : null, age, dt)
+      const elemental = action === 'fire' || action === 'lightning'
+      const timing = elemental ? POWERS[action].windup / HZ : 0
+      const release = POWERS.cut.windup / HZ
+      blade.sample(
+        elemental ? 'cut' : technique ? action : null,
+        elemental ? Math.min(age / timing, 1) * release + Math.max(0, age - timing) : age,
+        dt,
+      )
       // Centre the fastest part of the gesture on the server's impact tick.
       const delay = attack ? POWERS[action].windup / HZ : 0
       const wind = attack ? ease(age / (delay * 0.7)) : 0

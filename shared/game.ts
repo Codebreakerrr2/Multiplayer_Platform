@@ -240,6 +240,7 @@ export type GameEvent = Position &
         yaw: number
         range: number
         airCut?: AirCut
+        elementEnd?: Position
         chain?: Position[]
         target?: number
         vortex?: 'draw' | 'burst'

@@ -7,7 +7,7 @@ import { vortex, groundAt, clear, grenadePoint, blastRadius } from '../shared/ga
 import type { Position, Snapshot } from '../shared/game'
 import { Trails } from './ribbons'
 
-type Arc = { start: Position; chain: Position[]; age: number }
+type Arc = { player: string; start: Position; chain: Position[]; age: number }
 const noise = (i: number) => {
   const a = Math.sin(i * 12.9898) * 43758.5453
   return a - Math.floor(a) - 0.5
@@ -22,7 +22,13 @@ export class ElementFX {
   private impacts: (Position & { age: number })[] = []
   private hands = new Map<string, { age: number; power: 'black' | 'fire' | 'lightning' }>()
   readonly heat: Field[] = []
-  private waves: (Position & { age: number; yaw: number; range: number; inferno: boolean })[] = []
+  private waves: (Position & {
+    age: number
+    yaw: number
+    range: number
+    end?: Position
+    inferno: boolean
+  })[] = []
   constructor(scene: Scene) {
     this.soot = new Trails(scene, true)
     this.lines = new Trails(scene)
@@ -50,12 +56,20 @@ export class ElementFX {
   strike(player: string, start: Position, chain: Position[]) {
     this.hands.delete(player)
     if (this.arcs.length === 8) this.arcs.shift()
-    this.arcs.push({ start: { x: start.x, y: start.y, z: start.z }, chain, age: 0 })
+    this.arcs.push({ player, start: { x: start.x, y: start.y, z: start.z }, chain, age: 0 })
   }
-  wave(player: string, p: Position, yaw: number, range: number, inferno: boolean, passages?: number) {
+  wave(
+    player: string,
+    p: Position,
+    yaw: number,
+    range: number,
+    inferno: boolean,
+    passages?: number,
+    end?: Position,
+  ) {
     this.hands.delete(player)
     if (this.waves.length >= 6) this.waves.shift()
-    this.waves.push({ x: p.x, y: p.y, z: p.z, age: 0, yaw, range, inferno, passages })
+    this.waves.push({ x: p.x, y: p.y, z: p.z, age: 0, yaw, range, inferno, passages, end })
   }
   explode(p: Position) {
     if (this.blasts.length >= 4) this.blasts.shift()
@@ -140,7 +154,7 @@ export class ElementFX {
         y,
         z,
         k === 0 || k === n ? 0 : w * (1 - 0.38 * u + noise(j + 3) * 0.33),
-        fork ? 0x5586ff : 0x9951ff,
+        fork ? 0x287eff : 0x6fdfff,
         alpha,
       )
     }
@@ -401,8 +415,80 @@ export class ElementFX {
       const u = Math.min(1, w.age / 0.58),
         reach = w.range * (1 - (1 - u) ** 2),
         alpha = Math.min(1, Math.max(0, (0.84 - w.age) * 3.2))
+      if (!w.inferno) {
+        // A sweeping cutting edge with trailing tongues of fire. Its centre travels
+        // from the animated blade to the server's wall-clipped aim point.
+        const sx = Math.sin(w.yaw),
+          sz = Math.cos(w.yaw)
+        const end = w.end ?? { x: w.x + sx * w.range, y: w.y, z: w.z + sz * w.range }
+        const dx = end.x - w.x,
+          dy = end.y - w.y,
+          dz = end.z - w.z
+        const len = Math.hypot(dx, dy, dz) || 1
+        const tilt = dy / len,
+          flat = Math.hypot(dx, dz) / len
+        const front = 1 - (1 - Math.min(1, w.age / 0.39)) ** 2
+        const width = Math.min(w.end ? 4.2 : 7, w.range * (w.end ? 0.24 : 0.6)) * front
+        const taper = 0.36 + 0.64 * front
+        for (let layer = 0; layer < 2; layer++) {
+          for (let i = -22; i <= 22; i++) {
+            const h = i / 22,
+              edge = 1 - h * h
+            const side = h * width,
+              up = side * 0.25 + 0.1 * Math.sin(t * 23 + h * 11)
+            const v = front * (1 - 0.23 * h * h) - layer * 0.016
+            const x = w.x + dx * v + sz * side - tilt * sx * up,
+              z = w.z + dz * v - sx * side - tilt * sz * up
+            const y = w.end
+              ? w.y + dy * v + up * flat
+              : w.y + (groundAt(x, z) + 1 - w.y) * Math.min(1, front * 2) + up * 0.48
+            if (!w.end && !clear(w, { x, z })) continue
+            this.lines.point(
+              x,
+              y,
+              z,
+              edge ** 0.47 * taper * (layer ? 0.19 : 0.85),
+              layer ? 0xffdb63 : 0xff3704,
+              alpha,
+              layer ? false : 'flame',
+            )
+            if (layer || i % 2 !== 0) continue
+            if (i === 0) {
+              this.flash({ x, y, z }, 3.4 * alpha, true)
+              this.heat.push({ x, y, z, radius: 2.4, compression: 0, wave: -1 - t * 23 })
+            }
+            const tail = Math.min(v, (1.8 + noise(i) * 2.1) / len)
+            for (let j = 0; j <= 7; j++) {
+              const a = j / 7,
+                bend = Math.sin(t * 16 + i + a * 6) * a * 0.31
+              this.lines.point(
+                x - dx * tail * a + sz * bend,
+                y - dy * tail * a + a * a * (1 + noise(i) * 1.6),
+                z - dz * tail * a - sx * bend,
+                j === 0 || j === 7 ? 0 : (1 - a) * 0.64 * taper,
+                0xff4809,
+                alpha,
+                'flame',
+              )
+            }
+            this.lines.spark(
+              x,
+              y + 0.28 + noise(i) * front,
+              z,
+              -dx * 0.04,
+              0.26 - dy * 0.04,
+              -dz * 0.04,
+              0.065,
+              0xffb025,
+              alpha,
+            )
+            if (front > 0.75 && i % 4 === 0) this.blaze(x, y - 0.42, z, 1.3 + edge, t + i, 3, alpha)
+          }
+        }
+        continue
+      }
       for (let i = -13; i <= 13; i++) {
-        const a = w.yaw + (i * (w.inferno ? 1.06 : 0.64)) / 13,
+        const a = w.yaw + (i * 1.06) / 13,
           d = reach * (0.92 + 0.135 * noise(i))
         const x = w.x + Math.sin(a) * d,
           z = w.z + Math.cos(a) * d
@@ -541,7 +627,13 @@ export class ElementFX {
       }
     }
   }
-  update(t: number, dt: number, s: Snapshot, palm: (id: string) => Position | undefined, tick = s.tick) {
+  update(
+    t: number,
+    dt: number,
+    s: Snapshot,
+    anchor: (id: string, blade: boolean, grip?: boolean) => Position | undefined,
+    tick = s.tick,
+  ) {
     const frame = Math.floor(t * 22)
     this.light.intensity = 0
     this.lines.begin()
@@ -563,7 +655,7 @@ export class ElementFX {
     }
     for (const [id, hand] of this.hands) {
       const { age, power } = hand
-      const p = palm(id)
+      const p = anchor(id, power !== 'black')
       if (!p || age > 0.65) {
         this.hands.delete(id)
         continue
@@ -573,6 +665,36 @@ export class ElementFX {
         this.shadowFire(p.x, p.y - 0.15, p.z, 0.19 + age * 0.53, t, 6, 1)
         this.flash(p, 0.45 + age * 2, 'black')
         continue
+      }
+      const guard = anchor(id, true, true)
+      if (guard) {
+        const fire = power === 'fire'
+        const charge = Math.min(1, age * 3)
+        for (let j = 0; j <= 12; j++) {
+          const u = j / 12,
+            flare = Math.sin(Math.PI * u)
+          const x = guard.x + (p.x - guard.x) * u,
+            y = guard.y + (p.y - guard.y) * u,
+            z = guard.z + (p.z - guard.z) * u
+          this.lines.point(x, y, z, flare * (0.12 + charge * 0.19), fire ? 0xff6509 : 0x32caff, 0.97)
+        }
+        if (!fire) this.bolt(guard, p, frame, 0.18, 0.94, false)
+        for (let i = 0; i < 10; i++) {
+          const u = (i * 0.618 + t * 1.7) % 1,
+            a = i * 2.4 + t * 8,
+            r = (1 - u) * 0.55
+          this.lines.spark(
+            guard.x + (p.x - guard.x) * u + r * Math.cos(a),
+            guard.y + (p.y - guard.y) * u + r * Math.sin(a),
+            guard.z + (p.z - guard.z) * u,
+            (p.x - guard.x) * 0.18,
+            (p.y - guard.y) * 0.18,
+            (p.z - guard.z) * 0.18,
+            0.042,
+            fire ? 0xffae22 : 0x77edff,
+            0.94,
+          )
+        }
       }
       if (power === 'fire') {
         this.blaze(p.x, p.y - 0.15, p.z, 0.42 + age * 1.52, t, 4, 1)
@@ -586,6 +708,11 @@ export class ElementFX {
     for (const arc of this.arcs) {
       arc.age += dt
       const fade = Math.max(0, 1 - arc.age * 2)
+      // Follow the blade through contact, then detach the fading afterimage.
+      if (arc.age < 0.25) {
+        const tip = anchor(arc.player, true)
+        if (tip) arc.start = { x: tip.x, y: tip.y, z: tip.z }
+      }
       this.corona(arc.start, frame, 1.3 * fade)
       this.flash(arc.chain[0] ?? arc.start, fade * 1.35)
       let a = arc.start
@@ -594,7 +721,48 @@ export class ElementFX {
         if (age < 0) break
         const seed = Math.floor(age * 24) + i * 99
         const pulse = 0.5 + 0.5 * Math.cos(age * 46)
-        this.bolt(a, b, seed, 0.31 + pulse * 0.15, Math.min(1, fade * 2))
+        this.bolt(a, b, seed, (i === 0 ? 0.52 : 0.28) + pulse * 0.19, Math.min(1, fade * 2))
+        // Perpendicular axes keep the discharge round even on vertical casts.
+        const dx = b.x - a.x,
+          dy = b.y - a.y,
+          dz = b.z - a.z
+        const d = Math.hypot(dx, dy, dz) || 1,
+          yaw = Math.atan2(dx, dz)
+        const rx = Math.cos(yaw),
+          rz = -Math.sin(yaw)
+        const ux = (dy * rz) / d,
+          uy = Math.hypot(dx, dz) / d,
+          uz = (-dy * rx) / d
+        if (i === 0) {
+          const r = 2.1 * (1 - fade ** 3) + 0.12
+          this.heat.push({ ...b, radius: 1.15, compression: 0, wave: Math.max(0.01, 1 - fade) })
+          for (let k = 0; k <= 40; k++) {
+            const angle = (k * Math.PI) / 20,
+              side = Math.cos(angle) * r,
+              up = Math.sin(angle) * r
+            this.lines.point(
+              b.x + side * rx + up * ux,
+              b.y + up * uy,
+              b.z + side * rz + up * uz,
+              k === 0 || k === 40 ? 0 : 0.19 * fade,
+              0x52dfff,
+              fade,
+            )
+          }
+          for (let k = 0; k < 6; k++) {
+            const angle = (k * Math.PI) / 3 + seed * 0.14,
+              side = Math.cos(angle) * r,
+              up = Math.sin(angle) * r
+            this.bolt(
+              b,
+              { x: b.x + side * rx + up * ux, y: b.y + up * uy, z: b.z + side * rz + up * uz },
+              seed + 43 * k,
+              0.19,
+              fade,
+              false,
+            )
+          }
+        }
         // Two counter-wound streamers snap around the main discharge.
         for (const sign of [-1, 1]) {
           for (let j = 0; j <= 16; j++) {
@@ -602,11 +770,11 @@ export class ElementFX {
               theta = v * 9 + age * 32,
               rad = Math.sin(v * Math.PI) * sign * (0.16 + 0.25 * pulse)
             this.lines.point(
-              a.x + (b.x - a.x) * v + Math.cos(theta) * rad,
-              a.y + (b.y - a.y) * v + Math.sin(theta) * rad,
-              a.z + (b.z - a.z) * v + Math.cos(theta) * rad,
+              a.x + dx * v + (rx * Math.cos(theta) + ux * Math.sin(theta)) * rad,
+              a.y + dy * v + uy * Math.sin(theta) * rad,
+              a.z + dz * v + (rz * Math.cos(theta) + uz * Math.sin(theta)) * rad,
               j === 0 || j === 16 ? 0 : 0.074,
-              sign > 0 ? 0x43eaff : 0xad55ff,
+              sign > 0 ? 0x43eaff : 0x2860ff,
               fade,
             )
           }

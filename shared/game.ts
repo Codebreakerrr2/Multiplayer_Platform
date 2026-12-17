@@ -23,6 +23,7 @@ const JUMP_BUFFER = 5
 import { WEST, HALF_X, HALF_Z, BLOCKS, BODY, groundAt } from './level'
 export { HALF_X, HALF_Z, BLOCKS, BODY, groundAt }
 
+export const vortex = { radius: 11, draw: 23, hold: 6, cost: 44, cooldown: 210, blastRadius: 5.5 } as const
 export const POWERS = {
   black: { cost: 52, cooldown: 300, windup: 17, range: 21, label: 'Schwarzbrand' },
   fire: { cost: 32, cooldown: 135, windup: 12, range: 11, label: 'Flammenwelle' },
@@ -83,6 +84,7 @@ export type Weapon = Gun | 'katana'
 export type LootKind = 'heal' | 'ammo' | 'spark' | 'rune'
 export type Loot = Position & { id: number; kind: LootKind; expires: number }
 export interface Player extends Motion {
+  vortex?: { start: number; burst: number; origin?: Position }
   healedAt?: number
   pickup?: { kind: LootKind; tick: number; id: number }
   grenades: number
@@ -104,6 +106,8 @@ export interface Player extends Motion {
   combo: 0 | 1 | 2 | 3
 }
 export interface Enemy extends Position {
+  suction?: { owner: string; start: number }
+  scorchedAt?: number
   rise?: {
     depth?: number
     start: number
@@ -238,6 +242,7 @@ export type GameEvent = Position &
         airCut?: AirCut
         chain?: Position[]
         target?: number
+        vortex?: 'draw' | 'burst'
         inferno?: boolean
       }
     | {

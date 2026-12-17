@@ -1439,7 +1439,7 @@ function footprint(scene: Scene, root: TransformNode) {
 }
 
 const charge = {
-  black: new Color3(0.8, 0.05, 1),
+  black: new Color3(0.7, 0.12, 0.02),
   fire: new Color3(1, 0.21, 0.03),
   lightning: new Color3(0.23, 0.44, 1),
   push: new Color3(1, 0.4, 0.06),

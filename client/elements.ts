@@ -3,7 +3,7 @@ import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Scene } from '@babylonjs/core/scene'
 import type { Field } from './lens'
-import { groundAt, clear, grenadePoint, blastRadius } from '../shared/game'
+import { vortex, groundAt, clear, grenadePoint, blastRadius } from '../shared/game'
 import type { Position, Snapshot } from '../shared/game'
 import { Trails } from './ribbons'
 
@@ -13,6 +13,7 @@ const noise = (i: number) => {
   return a - Math.floor(a) - 0.5
 }
 export class ElementFX {
+  private soot: Trails
   private lines: Trails
   private light: PointLight
   private ignitions: (Position & { age: number })[] = []
@@ -23,12 +24,15 @@ export class ElementFX {
   readonly heat: Field[] = []
   private waves: (Position & { age: number; yaw: number; range: number; inferno: boolean })[] = []
   constructor(scene: Scene) {
+    this.soot = new Trails(scene, true)
     this.lines = new Trails(scene)
     this.light = new PointLight('Impulslicht', new Vector3(), scene)
     this.light.range = 7
     this.light.intensity = 0
   }
   reset() {
+    this.soot.begin()
+    this.soot.finish()
     this.ignitions = []
     this.arcs = []
     this.blasts = []
@@ -111,7 +115,7 @@ export class ElementFX {
   private flash(p: Position, strength: number, hot: boolean | 'black' = false) {
     if (strength <= this.light.intensity) return
     this.light.position.copyFromFloats(p.x, p.y, p.z)
-    if (hot === 'black') this.light.diffuse.set(0.8, 0.025, 1)
+    if (hot === 'black') this.light.diffuse.set(0.68, 0.109, 0.032)
     else if (hot) this.light.diffuse.set(1, 0.24, 0.055)
     else this.light.diffuse.set(0.31, 0.44, 1)
     this.light.intensity = strength
@@ -228,12 +232,12 @@ export class ElementFX {
         u = (t * (1.15 + 0.4 * noise(i)) + i * 0.618) % 1
       const base = y + size * (i % 3) * 0.33,
         h = size * (0.87 + 0.54 * Math.sin(u * Math.PI))
-      const tint = i % 3 === 0 ? 0xff1041 : 0xb536ff
+      const tint = i % 4 === 0 ? 0x9b2b0b : i % 2 ? 0x454441 : 0x696560
       for (let j = 0; j <= 6; j++) {
         const v = j / 6,
           twist = a + v * 1.9 + 0.38 * Math.sin(13 * t + v * 6 + i)
         const r = size * (0.31 + 0.096 * Math.sin(v * 8 + a))
-        const w = j === 0 || j === 6 ? 0 : size * (0.29 - 0.22 * v) * (0.9 + 0.16 * Math.cos(a + v * 8))
+        const w = j === 0 || j === 6 ? 0 : size * (0.35 - 0.26 * v) * (0.9 + 0.16 * Math.cos(a + v * 8))
         l.point(x + r * Math.sin(twist), base + v * h, z + r * Math.cos(twist), w, tint, fade, 'black')
       }
       const dx = Math.sin(a) * size,
@@ -255,10 +259,140 @@ export class ElementFX {
           base + size * (1.15 + u * 1.46),
           z + dz * 0.33,
           size * (0.21 + u * 0.48),
-          0x24142f,
+          0x181818,
           (1 - u) * fade * 0.62,
         )
     }
+  }
+  private drawVortices(s: Snapshot, tick: number) {
+    const l = this.lines,
+      ground = this.soot
+    ground.begin()
+    for (const p of s.players) {
+      const v = p.vortex
+      if (!v) continue
+      const q = v.origin ?? p,
+        x = q.x,
+        y = q.y,
+        z = q.z
+      const dt = (tick - v.burst) / 30,
+        t = tick / 30
+      if (!v.origin) {
+        const u = Math.min(1, Math.max(0, (tick - v.start) / vortex.draw))
+        this.heat.push({ x, y: y + 1, z, radius: 0.39 + 0.23 * u, compression: -0.93 + 0.21 * u })
+        // Winding streamers collapse into the caster. Their trailing ends skim the street.
+        for (let i = 0; i < 18; i++) {
+          const phase = (u * 0.92 + i * 0.071) % 1
+          for (let j = 0; j <= 10; j++) {
+            const h = j / 10,
+              r = 0.48 + vortex.radius * (1 - 0.83 * u) * (1 - 0.66 * phase) * (1 - h * 0.94)
+            const a = i * 2.4 + t * 2.3 + h * h * 1.25
+            const w = Math.sin(h * Math.PI) * (0.09 + 0.11 * u)
+            l.point(
+              x + Math.sin(a) * r,
+              y + 0.12 + h * (0.68 + 0.54 * Math.sin(i + u * 5)) + 0.19 * Math.sin(h * 3.14),
+              z + Math.cos(a) * r,
+              w,
+              i % 6 === 0 ? 0x863415 : 0x696862,
+              0.84,
+              'black',
+            )
+          }
+        }
+        this.shadowFire(x, y + 0.09, z, 0.5 + 0.74 * u, t, 7, 0.82)
+        continue
+      }
+      if (dt < 0) continue
+      const u = Math.min(1, dt / 0.63),
+        radius = 0.38 + vortex.blastRadius * (1 - (1 - u) ** 3)
+      const fade = Math.min(1, Math.max(0, (2.75 - dt) * 0.85))
+      ground.origin(q)
+      ground.stain(0, 0, Math.min(3.9, radius), 0x0b0908, 0.72 * fade)
+      for (let i = 0; i < 32; i++) {
+        const a = i * 2.39996,
+          dx = Math.sin(a),
+          dz = Math.cos(a),
+          r = Math.min(radius, 3.8 + 0.51 * Math.sin(i * 37))
+        ground.stain(
+          dx * r,
+          dz * r,
+          0.38 + 0.29 * Math.sin(i * 5),
+          i % 7 === 0 ? 0x752008 : 0x121110,
+          0.87 * fade,
+        )
+      }
+      if (dt > 1.55) continue
+      if (u < 1) {
+        this.flash({ x, y: y + 1, z }, 2.75 * (1 - u) ** 2, 'black')
+        this.heat.push({ x, y: y + 0.87, z, radius: 1.55, compression: 0.78, wave: 0.06 + 0.9 * u })
+        this.shadowFire(x, y + 0.12, z, 2.1 - u, t, 10, 1 - u)
+        // Two torn fronts, a low soot skirt and a higher rolling crest.
+        for (let k = 0; k < 2; k++)
+          for (let j = 0; j <= 72; j++) {
+            const a = (j * Math.PI) / 36,
+              r = radius * (1 - 0.16 * k) + 0.1 * Math.sin(a * 7 + t * 16)
+            const w = j === 0 || j === 72 ? 0 : (0.39 - 0.13 * k) * (1 - u * u)
+            l.point(
+              x + r * Math.sin(a),
+              y + 0.21 + k * (0.46 + 0.18 * Math.cos(9 * a)),
+              z + r * Math.cos(a),
+              w,
+              k ? 0x65625b : 0x8e2d0b,
+              0.95 * (1 - u * u),
+              'black',
+            )
+          }
+      }
+      for (let i = 0; i < 28; i++) {
+        const a = i * 2.4,
+          dx = Math.sin(a),
+          dz = Math.cos(a)
+        const life = Math.min(1, dt / (0.82 + 0.31 * Math.cos(i)))
+        const r = 0.29 + (2.97 + 1.91 * Math.sin(13 * i)) * (1 - (1 - life) ** 3)
+        const h = (1.87 + 1.21 * Math.sin(i * 7.38)) * Math.sin(life * Math.PI)
+        if (life < 1)
+          for (let j = 0; j <= 7; j++) {
+            const f = j / 7,
+              bend = 0.32 * Math.sin(i + f * 7 + t * 9) * f
+            const d = r * (0.53 + f * 0.7)
+            const w = j === 0 || j === 7 ? 0 : (0.64 - 0.46 * f) * (1 - life * life)
+            l.point(
+              x + d * dx + dz * bend,
+              y + 0.14 + f * h,
+              z + d * dz - dx * bend,
+              w,
+              i % 5 === 0 ? 0x96310e : 0x484744,
+              1 - life ** 3,
+              'black',
+            )
+          }
+        const smoke = dt / 1.55
+        l.puff(
+          x + r * dx,
+          y + 0.41 + smoke * (1.9 + Math.sin(i)),
+          z + r * dz,
+          0.48 + smoke * 0.96,
+          0x151514,
+          (1 - smoke) * 0.66,
+        )
+        for (let j = 0; j < 2; j++) {
+          const d = smoke * (4 + 2.7 * Math.cos(i + j)),
+            up = 0.25 + smoke * (4 + 1.9 * Math.sin(i + j)) - smoke * smoke * 2
+          l.spark(
+            x + dx * d,
+            y + up,
+            z + dz * d,
+            dx * 0.14,
+            0.12,
+            dz * 0.14,
+            0.031,
+            i % 5 ? 0x9b9589 : 0xe45816,
+            1 - smoke,
+          )
+        }
+      }
+    }
+    ground.finish()
   }
   private drawWaves(t: number, dt: number) {
     this.waves = this.waves.filter((w) => w.age < 0.84)
@@ -413,6 +547,7 @@ export class ElementFX {
     this.lines.begin()
     this.lines.origin({ x: 0, y: 0, z: 0 })
     this.heat.length = 0
+    this.drawVortices(s, tick)
     this.drawMagic(s, tick, t)
     this.drawBlasts(s, tick, t, dt)
     this.impacts = this.impacts.filter((p) => p.age < 0.38)

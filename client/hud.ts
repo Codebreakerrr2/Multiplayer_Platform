@@ -1,7 +1,7 @@
 import { uniforms } from './team'
-import { bindings, thresholds, type Active, preferred } from '../shared/progression'
+import { vortexReady, bindings, thresholds, type Active, preferred } from '../shared/progression'
 import { runHud } from './runHud'
-import { drills, HZ, POWERS, type Snapshot, type Player, type Power } from '../shared/game'
+import { vortex, drills, HZ, POWERS, type Snapshot, type Player, type Power } from '../shared/game'
 import { icon } from './icons'
 import './hud.css'
 
@@ -129,14 +129,18 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
       const text = p.hp ? String(p.hp) : 'Aus'
       if (value.textContent !== text) value.textContent = text
     })
+  const evolved = vortexReady(me, state.practice)
   const p = me.progress
+  const label = el('skill-pull').querySelector('b')!
+  const title = evolved ? 'Schwarzsog' : POWERS.pull.label
+  if (label.textContent !== title) label.textContent = title
   el('lab').hidden = !state.practice
   el('powerXp').hidden = !!state.practice || !p || !me.hp
   if (state.practice) {
     el('runHud').hidden = true
     display('clock', 'Testmodus')
     display('wave', drills[state.practice.drill] + ' · ' + state.enemies.length)
-    display('boost', state.practice.enhanced ? 'Upgrades aktiv' : 'Basiskräfte')
+    display('boost', state.practice.enhanced ? 'Schwarzflammen-Sog aktiv' : 'Basiskräfte')
     display('loadout', 'Unverwundbar    ·    Unbegrenzte Energie')
   }
   if (p) {
@@ -147,7 +151,14 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     display('xp', next ? p.xp + ' / ' + next + ' XP' : p.xp + ' XP')
     el('powerXp').querySelector('i')!.style.transform =
       'scaleX(' + (next ? Math.min(1, (p.xp - start) / (next - start)) : 1) + ')'
-    display('buildHint', next && p.xp >= next ? 'Aufstieg nach der Welle' : '[K] Kräfte belegen')
+    display(
+      'buildHint',
+      evolved
+        ? 'Schwarzflammen-Sog aktiv'
+        : next && p.xp >= next
+          ? 'Aufstieg nach der Welle'
+          : '[K] Kräfte belegen',
+    )
   }
   const empty = [0, 1, 2].filter((i) => !p?.slots[i])
   for (const key of slots) {
@@ -162,7 +173,7 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     if (box.hidden) continue
     const position = active ? (p ? (locked ? empty.shift()! : slot) : preferred[key as Active]) : 0
     const ticks = key === 'dash' ? me.dashCooldown : me.cooldowns[key]
-    const cost = key === 'dash' ? 0 : POWERS[key].cost
+    const cost = key === 'dash' ? 0 : key === 'pull' && evolved ? vortex.cost : POWERS[key].cost
     box.style.order = String(key === 'push' ? 1 : key === 'dash' ? 5 : position + 2)
     box.classList.toggle('locked', locked)
     box.querySelector('kbd')!.textContent = active ? bindings[position] : keys[key]
@@ -186,7 +197,7 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
         ((key === 'black' || key === 'push') && id === 'cinder') ||
         (key === 'push' && id === 'inferno'),
     )
-    box.classList.toggle('enhanced', !!upgraded)
+    box.classList.toggle('enhanced', !!upgraded || (key === 'pull' && evolved))
     if (locked) {
       display('cooldown-' + key, 'Gesperrt')
       continue

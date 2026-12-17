@@ -40,7 +40,10 @@ function draw(p: Progress) {
   if (p.level === 2) take(['pull'])
   if (p.level === 2) take(['lightning', 'fire'])
   // Four drafts per run. Offer the missing counterpart and surface an evolution once it is legal.
+  if (p.level === 3) take(['force'])
   take(['black'])
+  if (p.owned.includes('black') && !p.owned.includes('pull')) take(['pull'])
+  if (p.owned.includes('pull') && !p.owned.includes('fire')) take(['fire'])
   if (p.owned.includes('black')) {
     take(['eclipse'])
     take(['cinder'])
@@ -49,7 +52,6 @@ function draw(p: Progress) {
   if (p.owned.includes('lightning') && !p.owned.includes('core')) take(['core'])
   else if (p.owned.includes('core') && !p.owned.includes('lightning')) take(['lightning'])
   else take(newPowers)
-  if (p.level === 3) take(['force'])
   if (options.length < 3) take(['tempest', 'inferno'])
   if (options.length < 3) take(['hellfire', 'spread', 'overload', 'chain'])
   while (options.length < 3 && options.length < allowed.length) take(allowed)

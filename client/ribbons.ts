@@ -105,7 +105,7 @@ export class Trails {
             float curl=sin(p.x+cos(p.y*1.7)+p.z)+.55*cos(p.z*2.-p.y);
             float d=abs(wing-12.)+.105*curl;
             float rim=smoothstep(.35,.76,d);
-            vec3 rgb=mix(vec3(.012,.002,.025),color.rgb*1.42,rim);
+            vec3 rgb=mix(vec3(.006,.006,.007),color.rgb*1.16,rim);
             gl_FragColor=vec4(rgb,color.a*(1.-smoothstep(.72,1.,d)));
             return;
           }

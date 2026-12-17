@@ -1,4 +1,6 @@
 import { uniforms } from './team'
+import { vortexReady } from '../shared/progression'
+import { vortex } from '../shared/game'
 import { emergence, lootName } from './emergence'
 import { ProgressMenu } from './progressMenu'
 import { closeMap } from './valleyMap'
@@ -523,6 +525,20 @@ export async function makeGame(send: (input: Input) => void) {
         }
         break
       case 'cast':
+        if (e.vortex) {
+          if (e.vortex === 'draw') {
+            actor?.play('pull', e.yaw)
+            sound('pull', e, { rate: 0.63, gain: 1.04 })
+            sound('charge', e, { rate: 0.82, gain: 0.62 })
+          } else {
+            actor?.play('push', e.yaw)
+            sound('collapse', e, { rate: 0.68, gain: 1.02 })
+            sound('push', e, { rate: 0.91, gain: 0.87 })
+            boom.impact(0.042 * Math.max(0, 1 - distance(me, e) / 18))
+          }
+          if (self) showHint = false
+          break
+        }
         if (e.inferno || e.power === 'fire') {
           elements.wave(e.player, actor?.palm() ?? e, e.yaw, e.range, !!e.inferno, me.passages)
           sound('collapse', where, { gain: 0.71, rate: 1.28 })
@@ -672,7 +688,12 @@ export async function makeGame(send: (input: Input) => void) {
       sound('dash')
       kick = 0.12
     }
-    if (input.power && me.energy < POWERS[input.power].cost) reminder = performance.now() + 800
+    if (
+      input.power &&
+      me.energy <
+        (input.power === 'pull' && vortexReady(me, state.practice) ? vortex.cost : POWERS[input.power].cost)
+    )
+      reminder = performance.now() + 800
     if (input.power === 'core' && !me.cooldowns.core && me.energy >= POWERS.core.cost) {
       effects.preview(coreTarget({ ...prediction.position, ...input }))
     }

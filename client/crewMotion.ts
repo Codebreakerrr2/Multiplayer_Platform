@@ -781,6 +781,25 @@ export class CrewMotion {
       pose[8] = pose[10] = -0.36 - 0.39 * lift
       pose[11] = 0.31 + lift * 0.27
     }
+    if (!death && (p.suction || p.scorchedAt !== undefined)) {
+      const caught = !!p.suction
+      const u = caught ? ease((tick - p.suction!.start) / 6) : 1 - ease((tick - p.scorchedAt!) / 16)
+      const dir = p.id % 2 ? 1 : -1
+      const weight = (boss ? 0.38 : big ? 0.72 : 1) * u
+      const twist = Math.sin((tick + p.id * 4) * 0.43)
+      tracks.sample('brace', ((tick + p.id * 9) % 25) / 25, weight)
+      armWeight *= 1 - weight
+      pose[3] += weight * (caught ? 0.51 : -0.49)
+      pose[4] += weight * dir * (0.16 + 0.1 * twist)
+      pose[5] += weight * (dir * 0.31 + 0.12 * twist)
+      pose[6] -= weight * 0.32
+      pose[2] += weight * 0.09
+      if (!boss) {
+        pose[7] = mix(pose[7], caught ? 0.38 + 0.21 * twist : -2.76 + 0.31 * dir, weight)
+        pose[9] = mix(pose[9], caught ? -0.25 + 0.28 * dir : -2.34 - 0.36 * dir, weight)
+        pose[11] = mix(pose[11], 0.73 + 0.24 * twist, weight)
+      }
+    }
     if (p.rise && !death) {
       const u = clamp((tick - p.rise.start) / (p.rise.end - p.rise.start))
       const w = 1 - ease((u - 0.83) / 0.17),

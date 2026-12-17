@@ -33,7 +33,7 @@ export const cards = {
     power: 'black',
     requires: ['fire'],
     effect:
-      'Fixiere ein Ziel im Fadenkreuz bis 21 m. Nach kurzer Konzentration brennt es 4 s lang. Kostet 52 Energie.',
+      'Fixiere ein Ziel im Fadenkreuz bis 21 m. 4 s Brand, 52 Energie. Mit Sog und Feuer in allen drei Slots wird Sog zum Schwarzflammen-Sog.',
   },
   eclipse: {
     name: 'Schwarzbrand-Singularität',
@@ -191,6 +191,12 @@ export function freshProgress(): Progress {
   return { xp: 0, level: 1, owned: [], slots: [null, null, null] }
 }
 export const has = (p: Player, id: CardId) => !!p.progress?.owned.includes(id)
+// The three active bindings are the recipe. Practice exposes all powers without rebinding.
+export function vortexReady(p: Player, practice?: { enhanced: boolean }) {
+  return (['pull', 'fire', 'black'] as const).every(
+    (k) => has(p, k) && (practice ? practice.enhanced : p.progress?.slots.includes(k)),
+  )
+}
 export function equipped(p: Player, power: Power) {
   return (
     power === 'push' ||

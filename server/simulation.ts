@@ -3,13 +3,14 @@ import { castMagic, interrupt, tickMagic } from './mage'
 import { igniteBlack, spreadBlack, chainTargets, shock, statusRules, ignite, tickBurns } from './elements'
 import { applyProgress } from './progression'
 import { allOpen, doors } from '../shared/valley'
-import { cards, type CardId, has, equipped, powerRange } from '../shared/progression'
+import { cards, type CardId, has, equipped, powerRange, vortexReady } from '../shared/progression'
 import { ValleyRoutes } from './valleyRoutes'
 import { beginRun, updateRun, buy, payKill } from './survival'
 import { gateX, offers, arcZone } from '../shared/survival'
 import { verdicts, builds, catchStride, type CrewRole } from '../shared/crew'
 import { TERRACES, GATES as gates } from '../shared/level'
 import {
+  vortex,
   drills,
   fuse,
   blastRadius,
@@ -438,6 +439,7 @@ export class Simulation {
   private resetPractice(p: Player) {
     const s = this.state,
       lab = s.practice!
+    delete p.vortex
     lab.reset++
     this.practiceBuild(p)
     Object.assign(p, atRest(73, -66), {
@@ -575,6 +577,7 @@ export class Simulation {
     if (s.tick > c.comboUntil) p.combo = 0
     if (i) {
       if (
+        !(p.vortex && !p.vortex.origin) &&
         i.grenade === true &&
         s.run &&
         p.grenades > 0 &&
@@ -637,6 +640,11 @@ export class Simulation {
         this.resolve(p, c.cast.power, c.cast.yaw, c.cast.pitch, c.cast.target)
       c.cast = undefined
     }
+    if (p.vortex && !p.vortex.origin) {
+      c.buffer = undefined
+      c.taps.length = 0
+      return
+    }
     if (c.cast || c.swing) return
     if (c.buffer && s.tick > c.buffer.until) c.buffer = undefined
     while (c.taps.length && c.taps[0] < s.tick) c.taps.shift()
@@ -665,7 +673,8 @@ export class Simulation {
       c.buffer = undefined
       return
     }
-    const spec = POWERS[key]
+    const evolved = key === 'pull' && vortexReady(p, s.practice)
+    const spec = evolved ? { ...POWERS.pull, ...vortex } : POWERS[key]
     if (p.cooldowns[key] || p.energy < spec.cost) return
     c.buffer = undefined
     let target: number | undefined
@@ -684,6 +693,19 @@ export class Simulation {
     p.reload = 0
     p.cooldowns[key] = has(p, 'haste') ? Math.round(spec.cooldown * 0.8) : spec.cooldown
     p.energy -= spec.cost
+    if (evolved) {
+      p.vortex = { start: s.tick, burst: s.tick + vortex.draw + vortex.hold }
+      this.events.push({
+        type: 'cast',
+        power: 'pull',
+        vortex: 'draw',
+        player: p.id,
+        yaw: p.yaw,
+        range: vortex.radius,
+        ...at(p),
+      })
+      return
+    }
     c.cast = { target, power: key, due: s.tick + spec.windup, yaw: p.yaw, pitch: p.pitch }
     this.events.push({
       type: 'windup',
@@ -828,7 +850,7 @@ export class Simulation {
   }
 
   private launch(e: Enemy, owner: string, yaw: number, speed: number, lift: number, ticks: number) {
-    if (e.rise) return
+    if (e.rise || e.suction) return
     const b = this.brains.get(e.id)!
     if (e.kind === 'hammerBoss') return
     interrupt(e, b)
@@ -1017,6 +1039,94 @@ export class Simulation {
     if (hits) p.energy = Math.min(100, p.energy + Math.min(12, 3 * hits))
   }
 
+  private vortices() {
+    const s = this.state
+    // An enemy belongs to one draw at a time. Release it if its caster dies or disconnects.
+    for (const e of s.enemies) {
+      if (
+        e.suction &&
+        !s.players.some((p) => p.hp && p.id === e.suction!.owner && p.vortex && !p.vortex.origin)
+      ) {
+        delete e.suction
+        e.height = 0
+      }
+      if (e.scorchedAt !== undefined && s.tick - e.scorchedAt > 18) delete e.scorchedAt
+    }
+    for (const p of s.players) {
+      const v = p.vortex
+      if (!v) continue
+      if (!p.hp || s.tick - v.burst > 85) {
+        delete p.vortex
+        continue
+      }
+      if (v.origin) continue
+      const age = s.tick - v.start,
+        burst = s.tick >= v.burst
+      if (burst) {
+        v.origin = at(p)
+        this.events.push({
+          type: 'cast',
+          power: 'pull',
+          vortex: 'burst',
+          player: p.id,
+          range: vortex.blastRadius,
+          yaw: p.yaw,
+          ...v.origin,
+        })
+      }
+      for (const e of s.enemies) {
+        if (
+          !e.hp ||
+          e.pulled ||
+          e.rise ||
+          e.falling ||
+          e.capturedBy ||
+          (e.suction && e.suction.owner !== p.id)
+        )
+          continue
+        const d = distance(e, p),
+          boss = e.kind === 'hammerBoss',
+          heavy = e.kind === 'heavy'
+        if (!e.suction && d > (burst ? vortex.blastRadius : age < vortex.draw ? vortex.radius : 0)) continue
+        if (d > vortex.radius + 1 || Math.abs(e.y + e.height - p.y) > 3 || !clear(e, p, 0.15)) {
+          if (e.suction) {
+            delete e.suction
+            e.height = 0
+          }
+          continue
+        }
+        const b = this.brains.get(e.id)!
+        if (!e.suction) {
+          if (e.scorchedAt === s.tick) continue
+          interrupt(e, b)
+          e.suction = { owner: p.id, start: s.tick }
+          e.attackStart = e.attackTicks = e.charge = e.aim = undefined
+          e.attacking = e.leaping = false
+          e.stagger = 0
+          b.strike = b.vx = b.vy = b.vz = 0
+          b.advanceLeft = b.nudge = b.sprintStart = undefined
+          b.jump = b.blackImpact = false
+          b.contacts?.clear()
+          b.recovery = Math.max(9, b.recovery)
+        }
+        e.height = Math.max(0, e.height - 0.18)
+        if (!burst) {
+          const stop = boss ? 3.3 : heavy ? 2.75 : 1.75 + (e.id % 4) * 0.21
+          const speed = boss ? 2.6 : heavy ? 7.4 : 17.5
+          if (d > stop)
+            approach(e, p, Math.min((d - stop) * HZ, speed * (0.35 + 0.65 * Math.min(1, age / 6))))
+          continue
+        }
+        delete e.suction
+        e.scorchedAt = s.tick
+        const yaw = towards(p, e)
+        this.damage(e, p.id, 'black', boss ? 20 : heavy ? 32 : 45, yaw)
+        if (!e.hp) continue
+        if (igniteBlack(e, p.id, s.tick) && (boss || heavy)) e.blackBurning!.until = s.tick + (boss ? 48 : 72)
+        if (!boss) this.launch(e, p.id, yaw, heavy ? 4 : 9 + (e.id % 4), heavy ? 1.2 : 3.1, 13)
+      }
+    }
+  }
   private gravity() {
     const s = this.state
     for (const core of s.cores) {
@@ -1043,7 +1153,7 @@ export class Simulation {
       }
       if (core.life) {
         for (const e of s.enemies) {
-          if (e.rise || !e.hp || e.capturedBy || e.falling) continue
+          if (e.suction || e.rise || !e.hp || e.capturedBy || e.falling) continue
           if (!inCorePath(e, core)) continue
           const b = this.brains.get(e.id)!
           if (e.kind === 'hammerBoss') {
@@ -1462,13 +1572,21 @@ export class Simulation {
         }
       }
     }
+    this.vortices()
     this.gravity()
     this.tickAcid()
     const alive = s.players.filter((p) => p.hp > 0)
     if (s.run) this.valley.update(alive)
     else routes(alive, this.direct, this.via)
     for (const e of s.enemies) {
-      if (e.rise || !e.hp || e.pulled) continue
+      if (
+        e.rise ||
+        e.suction ||
+        !e.hp ||
+        e.pulled ||
+        (e.kind === 'hammerBoss' && e.scorchedAt !== undefined && s.tick - e.scorchedAt < 5)
+      )
+        continue
       const b = this.brains.get(e.id)!
       if (e.stagger) {
         this.impulse(e, b)

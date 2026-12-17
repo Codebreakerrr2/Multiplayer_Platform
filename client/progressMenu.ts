@@ -15,6 +15,7 @@ import { closeMap } from './valleyMap'
 import './powers.css'
 
 const tones = {
+  blood: '#ff3046',
   black: '#d886ff',
   fire: '#ff8a4c',
   lightning: '#91bcff',

@@ -52,6 +52,7 @@ export class Controls {
       if (this.modal || !this.active || e.repeat) return
       if (e.code === 'Escape') return this.release()
       if (this.practice) {
+        if (e.code === 'KeyO') this.queued.push('blood')
         if (e.code === 'KeyJ') this.queued.push('lightning')
         if (e.code === 'KeyL') this.queued.push('fire')
         if (e.code === 'KeyU') this.queued.push('black')

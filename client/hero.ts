@@ -1442,6 +1442,7 @@ function footprint(scene: Scene, root: TransformNode) {
 const charge = {
   black: new Color3(0.7, 0.12, 0.02),
   fire: new Color3(1, 0.21, 0.03),
+  blood: new Color3(1, 0.01, 0.025),
   lightning: new Color3(0.23, 0.44, 1),
   push: new Color3(1, 0.4, 0.06),
   pull: new Color3(0.01, 1, 0.8),
@@ -1505,6 +1506,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
       if (
         weapon === 'katana' ||
         action === 'dead' ||
+        action === 'blood' ||
         action === 'black' ||
         action === 'fire' ||
         action === 'lightning' ||
@@ -1581,7 +1583,14 @@ export function createHero(scene: Scene, slot: boolean | number) {
       const push = action === 'push',
         pull = action === 'pull',
         core = action === 'core'
-      const attack = push || pull || core || action === 'black' || action === 'fire' || action === 'lightning'
+      const attack =
+        push ||
+        pull ||
+        core ||
+        action === 'blood' ||
+        action === 'black' ||
+        action === 'fire' ||
+        action === 'lightning'
       const technique = action === 'cut' || action?.startsWith('slash')
       const flip = motion?.boostTicks && !motion.grounded ? (motion.boostTicks - 1) / HZ : 0
       somersault.rotation.x = flip > 0 && flip < 0.55 ? -Math.PI * 2 * ease(flip / 0.55) : 0
@@ -1650,7 +1659,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
         const tracks = gait.tracks
         if (k && attack) {
           tracks.arm(k, 0, 0.81, 0.56, -0.49, gesture)
-        } else if (action === 'black') {
+        } else if (action === 'blood' || action === 'black') {
           tracks.arm(k, -0.28, -1.23, -0.33, -2.16, windup)
           tracks.arm(k, 0.11, -1.51, -0.26, -0.21, impact)
         } else if (action === 'fire' || action === 'lightning') {

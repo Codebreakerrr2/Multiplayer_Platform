@@ -2,7 +2,15 @@ import type { Power, Player } from './game'
 
 export type Active = Exclude<Power, 'push'>
 export const bindings = ['RMT', 'Q', 'E'] as const
-export const preferred: Record<Active, number> = { pull: 0, core: 1, cut: 2, lightning: 1, fire: 2, black: 1 }
+export const preferred: Record<Active, number> = {
+  blood: 1,
+  pull: 0,
+  core: 1,
+  cut: 2,
+  lightning: 1,
+  fire: 2,
+  black: 1,
+}
 const soloLevels = [0, 100, 245, 430, 675]
 const duoLevels = [0, 100, 215, 375, 575]
 export const thresholds = (solo: boolean) => (solo ? soloLevels : duoLevels)
@@ -77,6 +85,14 @@ export const cards = {
     kind: 'evolution',
     requires: ['core', 'lightning'],
     effect: 'Die Singularität schockt gefangene Gegner jede halbe Sekunde.',
+  },
+  blood: {
+    name: 'Blutfäden',
+    icon: 'blood',
+    power: 'blood',
+    kind: 'unlock',
+    requires: [],
+    effect: 'Zieht bis zu 18 Gegner zusammen. Fesselt normale Zombies 120 s, Schwere 20 s und Bosse 4 s.',
   },
   lightning: {
     name: 'Blitzkette',
@@ -200,7 +216,12 @@ export function vortexReady(p: Player, practice?: { enhanced: boolean }) {
 export function equipped(p: Player, power: Power) {
   return (
     power === 'push' ||
-    (!p.wallet && !p.progress && power !== 'lightning' && power !== 'fire' && power !== 'black') ||
+    (!p.wallet &&
+      !p.progress &&
+      power !== 'blood' &&
+      power !== 'lightning' &&
+      power !== 'fire' &&
+      power !== 'black') ||
     !!(
       (power !== 'black' || has(p, 'fire')) &&
       p.progress?.slots.includes(power) &&

@@ -781,9 +781,10 @@ export class CrewMotion {
       pose[8] = pose[10] = -0.36 - 0.39 * lift
       pose[11] = 0.31 + lift * 0.27
     }
-    if (!death && (p.suction || p.scorchedAt !== undefined)) {
-      const caught = !!p.suction
-      const u = caught ? ease((tick - p.suction!.start) / 6) : 1 - ease((tick - p.scorchedAt!) / 16)
+    const restraint = p.bind ?? p.suction
+    if (!death && (restraint || p.scorchedAt !== undefined)) {
+      const caught = !!restraint
+      const u = caught ? ease((tick - restraint!.start) / 6) : 1 - ease((tick - p.scorchedAt!) / 16)
       const dir = p.id % 2 ? 1 : -1
       const weight = (boss ? 0.38 : big ? 0.72 : 1) * u
       const twist = Math.sin((tick + p.id * 4) * 0.43)

@@ -10,6 +10,7 @@ export function el<T extends HTMLElement = HTMLElement>(id: string) {
 }
 
 const keys = {
+  blood: 'Q',
   black: 'Q',
   fire: 'E',
   lightning: 'Q',
@@ -82,9 +83,11 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
       ? me.reload
         ? 'Laden ...'
         : gun.loaded + ' / ' + gun.reserve
-      : !me.grounded?"Luftschnitt":me.combo
-        ? me.combo + ' / 6'
-        : 'Bereit',
+      : !me.grounded
+        ? 'Luftschnitt'
+        : me.combo
+          ? me.combo + ' / 6'
+          : 'Bereit',
   )
   display(
     'loadout',
@@ -169,7 +172,11 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     box.hidden =
       active &&
       slot < 0 &&
-      (key === 'black' || key === 'fire' || key === 'lightning' || (locked && !empty.length))
+      (key === 'blood' ||
+        key === 'black' ||
+        key === 'fire' ||
+        key === 'lightning' ||
+        (locked && !empty.length))
     if (box.hidden) continue
     const position = active ? (p ? (locked ? empty.shift()! : slot) : preferred[key as Active]) : 0
     const ticks = key === 'dash' ? me.dashCooldown : me.cooldowns[key]
@@ -181,6 +188,7 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     const upgraded = p?.owned.some(
       (id) =>
         ({
+          blood: '',
           black: 'eclipse',
           fire: 'spread',
           lightning: 'chain',

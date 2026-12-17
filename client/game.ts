@@ -546,6 +546,10 @@ export async function makeGame(send: (input: Input) => void) {
         if (self) showHint = false
         if (!actor) return
         actor.play(e.power, e.yaw)
+        if (e.power === 'blood') {
+          sound('charge', where, { rate: 0.66, gain: 0.65 })
+          break
+        }
         if (e.power === 'black') sound('charge', where, { gain: 0.55, rate: 0.77 })
         if (e.power === 'black' || e.power === 'lightning' || e.power === 'fire')
           elements.charge(e.player, e.power)
@@ -558,6 +562,13 @@ export async function makeGame(send: (input: Input) => void) {
         }
         break
       case 'cast':
+        if (e.power === 'blood') {
+          if (e.knot) elements.bind(e.player, e.knot)
+          sound('pull', where, { rate: 0.76, gain: 0.92 })
+          sound('slash1', where, { rate: 0.77, gain: 0.65 })
+          if (self) boom.impact(0.021)
+          break
+        }
         if (e.vortex) {
           if (e.vortex === 'draw') {
             actor?.play('pull', e.yaw)

@@ -31,7 +31,7 @@ function setup(solo = true, practice = true) {
   }
   return { sim, s, p, send }
 }
-test('Practice starts with every card, all seven bindings work immediately and reset clears ongoing casts', () => {
+test('Practice starts with every card, all eight bindings work immediately and reset clears ongoing casts', () => {
   const { sim, s, p, send } = setup()
   assert.equal(p.progress!.owned.length, Object.keys(cards).length)
   for (const power of Object.keys(POWERS) as Power[]) {
@@ -77,4 +77,47 @@ test('Normal solo and multiplayer rooms reject practice shortcuts and grant no p
       ids,
     )
   }
+})
+
+test('Blood threads gather the drill and release enemies after their resistance timer', () => {
+  const { sim, s, send } = setup()
+  send({ power: 'blood' })
+  for (let i = 0; i < POWERS.blood.windup; i++) sim.step()
+  assert.equal(s.enemies.filter((e) => e.bind).length, 12)
+  const start = s.tick
+  for (let i = 0; i < 40; i++) sim.step()
+  for (const e of s.enemies) {
+    assert.ok(e.bind)
+    assert.ok(Math.hypot(e.x - e.bind.x, e.z - e.bind.z) < 2.1)
+  }
+  s.tick = start + 599
+  sim.step()
+  assert.ok(s.enemies.every((e) => !!e.bind === (e.kind !== 'heavy')))
+  s.tick = start + 3599
+  sim.step()
+  assert.ok(s.enemies.every((e) => !e.bind))
+})
+test('Blood threads interrupt attacks, cannot stack and leave the group vulnerable in co-op', () => {
+  const { sim, s, p } = setup(false, false)
+  s.enemies = []
+  s.run!.director!.next = 10000
+  Object.assign(p, { x: 73, z: -66 })
+  const boss = sim['spawn'](77.5, -66, 'hammerBoss')
+  boss.attacking = true
+  boss.attackStart = 0
+  boss.attackTicks = 1
+  for (let i = 0; i < 22; i++) sim['spawn'](77 + i * 0.2, -65, 'driver')
+  sim['resolve'](p, 'blood', Math.PI / 2, 0.45)
+  assert.equal(s.enemies.filter((e) => e.bind).length, 18)
+  assert.ok(!boss.attacking && boss.bind)
+  assert.equal(boss.bind.until - s.tick, 120)
+  const until = boss.bind.until
+  for (let i = 0; i < 20; i++) sim.step()
+  assert.equal(p.hp, 100)
+  sim['resolve'](p, 'blood', Math.PI / 2, 0.45)
+  assert.equal(boss.bind.until, until)
+  const hp = boss.hp
+  Object.assign(s.players[1], { x: 73, z: -66 })
+  sim['resolve'](s.players[1], 'fire', Math.PI / 2, 0)
+  assert.ok(boss.hp < hp)
 })

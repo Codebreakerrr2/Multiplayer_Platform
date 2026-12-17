@@ -24,6 +24,7 @@ const cyan = 0x45ebff,
 const tones = {
   black: 0xbd42ff,
   fire: 0xff5818,
+  blood: 0xe30928,
   lightning: 0x7867ff,
   push: orange,
   pull: aqua,

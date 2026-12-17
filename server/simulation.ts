@@ -78,7 +78,7 @@ function newPlayer(id: string, index: number): Player {
     pitch: 0.23,
     hp: 100,
     energy: 100,
-    cooldowns: { black: 0, fire: 0, lightning: 0, push: 0, pull: 0, core: 0, cut: 0 },
+    cooldowns: { blood: 0, black: 0, fire: 0, lightning: 0, push: 0, pull: 0, core: 0, cut: 0 },
     ack: 0,
     ready: false,
   }
@@ -245,8 +245,8 @@ function separate(enemies: Enemy[]) {
       const dz = force * (d ? (a.z - b.z) / d : 0)
       const left = { x: a.x + dx, z: a.z + dz },
         right = { x: b.x - dx, z: b.z - dz }
-      if (walkable(left) && traverse(a, left)) Object.assign(a, left)
-      if (walkable(right) && traverse(b, right)) Object.assign(b, right)
+      if (!a.bind && walkable(left) && traverse(a, left)) Object.assign(a, left)
+      if (!b.bind && walkable(right) && traverse(b, right)) Object.assign(b, right)
     }
 }
 
@@ -925,7 +925,7 @@ export class Simulation {
   }
 
   private launch(e: Enemy, owner: string, yaw: number, speed: number, lift: number, ticks: number) {
-    if (e.rise || e.suction) return
+    if (e.rise || e.suction || e.bind) return
     const b = this.brains.get(e.id)!
     if (e.kind === 'hammerBoss') return
     interrupt(e, b)
@@ -1036,6 +1036,54 @@ export class Simulation {
     )
   }
   private resolve(p: Player, key: Power, yaw: number, pitch: number, target?: number) {
+    if (key === 'blood') {
+      const s = this.state
+      const point = aimPoint(p, yaw, Math.max(2, Math.min(POWERS.blood.range, 10 - 12 * pitch)))
+      const knot = { ...point, y: groundAt(point.x, point.z) }
+      this.events.push({
+        type: 'cast',
+        power: key,
+        player: p.id,
+        yaw,
+        range: distance(p, knot),
+        ...at(p),
+        knot,
+      })
+      const targets = s.enemies
+        .filter(
+          (e) =>
+            e.hp &&
+            !e.bind &&
+            !e.rise &&
+            !e.pulled &&
+            !e.capturedBy &&
+            !e.suction &&
+            !e.falling &&
+            e.height < 0.5 &&
+            distance(e, knot) <= 8 &&
+            Math.abs(e.y - knot.y) < 2.5 &&
+            clear(e, knot, 0.1) &&
+            clear(p, e),
+        )
+        .sort((a, b) => distance(a, knot) - distance(b, knot) || a.id - b.id)
+        .slice(0, 18)
+      for (const [rank, e] of targets.entries()) {
+        const b = this.brains.get(e.id)!
+        interrupt(e, b)
+        e.attackStart = e.attackTicks = e.charge = e.aim = undefined
+        e.attacking = e.leaping = false
+        e.stagger = e.height = 0
+        b.strike = b.vx = b.vy = b.vz = 0
+        b.advanceLeft = b.nudge = b.sprintStart = undefined
+        b.jump = b.blackImpact = false
+        b.contacts?.clear()
+        b.recovery = 10
+        if (s.run && !s.practice) (b.helpers ??= new Set<string>()).add(p.id)
+        const seconds = e.kind === 'hammerBoss' ? 4 : e.kind === 'heavy' ? 20 : 120
+        e.bind = { ...point, owner: p.id, start: s.tick, until: s.tick + seconds * HZ, rank }
+      }
+      return
+    }
     if (key === 'lightning' || ((key === 'cut' || key === 'fire') && pitch < -0.035))
       return this.directedCast(p, yaw, pitch, key)
     const s = this.state
@@ -1191,6 +1239,7 @@ export class Simulation {
         if (!e.suction) {
           if (e.scorchedAt === s.tick) continue
           interrupt(e, b)
+          delete e.bind
           e.suction = { owner: p.id, start: s.tick }
           e.attackStart = e.attackTicks = e.charge = e.aim = undefined
           e.attacking = e.leaping = false
@@ -1247,6 +1296,7 @@ export class Simulation {
         for (const e of s.enemies) {
           if (e.suction || e.rise || !e.hp || e.capturedBy || e.falling) continue
           if (!inCorePath(e, core)) continue
+          delete e.bind
           const b = this.brains.get(e.id)!
           if (e.kind === 'hammerBoss') {
             if (!e.charge && !e.attacking) {
@@ -1664,6 +1714,20 @@ export class Simulation {
         }
       }
     }
+    for (const e of s.enemies) {
+      const k = e.bind
+      if (!k) continue
+      if (s.tick >= k.until) {
+        delete e.bind
+        continue
+      }
+      if (s.tick - k.start < 36) {
+        const r = 0.52 * Math.sqrt(k.rank + 0.3),
+          a = k.rank * 2.399963
+        const slot = { x: k.x + r * Math.sin(a), z: k.z + r * Math.cos(a) }
+        approach(e, clear(e, slot, 0.1) ? slot : k, e.kind === 'hammerBoss' ? 2 : e.kind === 'heavy' ? 6 : 12)
+      }
+    }
     this.vortices()
     this.gravity()
     this.tickAcid()
@@ -1673,6 +1737,7 @@ export class Simulation {
     for (const e of s.enemies) {
       if (
         e.rise ||
+        e.bind ||
         e.suction ||
         !e.hp ||
         e.pulled ||

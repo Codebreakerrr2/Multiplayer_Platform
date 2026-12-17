@@ -13,6 +13,11 @@ const noise = (i: number) => {
   return a - Math.floor(a) - 0.5
 }
 export class ElementFX {
+  private knots: { owner: string; point: Position; age: number }[] = []
+  bind(owner: string, point: Position) {
+    if (this.knots.length >= 4) this.knots.shift()
+    this.knots.push({ owner, point, age: 0 })
+  }
   private soot: Trails
   private lines: Trails
   private light: PointLight
@@ -39,6 +44,7 @@ export class ElementFX {
   reset() {
     this.soot.begin()
     this.soot.finish()
+    this.knots = []
     this.ignitions = []
     this.arcs = []
     this.blasts = []
@@ -640,6 +646,112 @@ export class ElementFX {
     this.lines.origin({ x: 0, y: 0, z: 0 })
     this.heat.length = 0
     this.drawVortices(s, tick)
+    this.knots = this.knots.filter((k) => k.age < 1.12)
+    for (const k of this.knots) {
+      k.age += dt
+      const palm = anchor(k.owner, false)
+      if (!palm) continue
+      const q = k.point,
+        age = k.age,
+        alpha = Math.min(1, Math.max(0, (1.12 - age) * 2.5))
+      this.flash(palm, alpha * 1.35, 'black')
+      for (let i = 0; i < 11; i++) {
+        const a = i * 2.4 + age * 3
+        for (let j = 0; j <= 22; j++) {
+          const u = j / 22,
+            v = u * Math.min(1, age * 6)
+          const bend = Math.sin(v * Math.PI) * (1.3 + 0.82 * Math.sin(i + age * 6)) * (1 - 0.63 * age)
+          const r = a + v * 3.4 + 0.3 * Math.sin(v * 12 + age * 9)
+          const width =
+            j === 0 || j === 22 ? 0 : 0.036 + 0.061 * (1 - u) + 0.022 * Math.sin(v * 9 - age * 16 + i)
+          this.lines.point(
+            palm.x + (q.x - palm.x) * v + Math.cos(r) * bend,
+            palm.y + (q.y + 1.3 - palm.y) * v + Math.sin(r) * bend,
+            q.z * v + palm.z * (1 - v) + Math.cos(r + 1.2) * bend,
+            width,
+            i % 3 ? 0xee001c : 0x9a0010,
+            alpha,
+            'thread',
+          )
+        }
+      }
+    }
+    let countBound = 0
+    for (const e of s.enemies) {
+      const k = e.bind
+      if (!k || !e.hp) continue
+      const detail = ++countBound <= 36
+      const age = Math.max(0, (tick - k.start) / 30),
+        fade = Math.max(0, Math.min(1, (k.until - tick) / 12))
+      const size = e.kind === 'hammerBoss' ? 2.17 : e.kind === 'heavy' ? 1.32 : 1
+      const y = e.y + e.height,
+        phase = e.id * 2.4,
+        taut = Math.min(1, age * 1.6)
+      const originY = groundAt(k.x, k.z) + 1.2
+      const pulse = 0.5 + 0.5 * Math.sin(phase + t * 4)
+      for (let j = 0; j <= 12; j++) {
+        const u = j / 12,
+          bow = Math.sin(u * Math.PI)
+        this.lines.point(
+          e.x + (k.x - e.x) * u + bow * Math.sin(phase) * (0.22 + 1 - taut),
+          y + size * 1.38 + (originY - y - size * 1.38) * u + bow * ((1 - taut) * 1.5 - 0.22 + pulse * 0.18),
+          e.z + (k.z - e.z) * u + bow * Math.cos(phase) * (0.22 + 1 - taut),
+          j === 0 || j === 12 ? 0 : 0.028 + 0.017 * pulse + 0.034 * (1 - taut),
+          0xed001c,
+          fade,
+          'thread',
+        )
+      }
+      if (!detail) continue
+      // Two opposing coils cinch down on the chest and wrists.
+      for (const side of [-1, 1]) {
+        for (let j = 0; j <= 26; j++) {
+          const u = j / 26,
+            a = phase + side * u * 8.6 + Math.min(age, 1) * 4 + 0.08 * Math.sin(t * 5 + phase)
+          const r = size * (0.55 + 0.24 * (1 - taut) + 0.063 * Math.cos(u * 6))
+          this.lines.point(
+            e.x + r * Math.sin(a),
+            y + size * (0.57 + u * 1.04 + 0.11 * Math.cos(a)),
+            e.z + r * Math.cos(a),
+            j === 0 || j === 26 ? 0 : (0.031 + 0.011 * pulse + 0.021 * (1 - taut)) * size,
+            side > 0 ? 0xfd001d : 0xc90013,
+            fade,
+            'thread',
+          )
+        }
+      }
+      for (let i = 0; i < 3; i++) {
+        const f = (t * 0.83 + i * 0.33 + e.id * 0.49) % 1,
+          a = phase + i * 2.1
+        this.lines.point(
+          e.x + 0.58 * size * Math.sin(a),
+          y + size * (1.55 - f),
+          e.z + 0.58 * size * Math.cos(a),
+          0,
+          0xff0011,
+          0,
+          'thread',
+        )
+        this.lines.point(
+          e.x + 0.58 * size * Math.sin(a),
+          y + size * (1.43 - f),
+          e.z + 0.58 * size * Math.cos(a),
+          0.048,
+          0xe80011,
+          (1 - f) * fade,
+          'thread',
+        )
+        this.lines.point(
+          e.x + 0.58 * size * Math.sin(a),
+          y + size * (1.39 - f),
+          e.z + 0.58 * size * Math.cos(a),
+          0,
+          0xff0011,
+          0,
+          'thread',
+        )
+      }
+    }
     this.drawMagic(s, tick, t)
     this.drawBlasts(s, tick, t, dt)
     this.impacts = this.impacts.filter((p) => p.age < 0.38)

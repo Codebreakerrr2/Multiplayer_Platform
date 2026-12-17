@@ -100,6 +100,14 @@ export class Trails {
         varying float wing;
         varying vec3 worldPoint;
         void main() {
+          if(wing>14.){
+            float v=wing-16.;
+            float d=abs(v);
+            float glint=1.-smoothstep(.0,.17,abs(v+.21));
+            vec3 dye=mix(color.rgb,vec3(.09,.002,.013),smoothstep(.29,.83,d));
+            gl_FragColor=vec4(dye+vec3(.34,.14,.08)*glint,color.a*(1.-smoothstep(.74,1.,d)));
+            return;
+          }
           if(wing>10.){
             vec3 p=worldPoint*9.;
             float curl=sin(p.x+cos(p.y*1.7)+p.z)+.55*cos(p.z*2.-p.y);
@@ -180,7 +188,7 @@ export class Trails {
     width: number,
     color: number,
     alpha = 1,
-    mist: boolean | 'flame' | 'black' = false,
+    mist: boolean | 'flame' | 'black' | 'thread' = false,
   ) {
     const px = this.x + x * this.cos + z * this.sin
     const pz = this.z + z * this.cos - x * this.sin
@@ -236,7 +244,7 @@ export class Trails {
     width: number,
     color: number,
     alpha: number,
-    mist: boolean | 'flame' | 'black' = false,
+    mist: boolean | 'flame' | 'black' | 'thread' = false,
     flat = false,
   ) {
     if (this.count === capacity) return
@@ -270,8 +278,19 @@ export class Trails {
       this.data[k++] = y + ny * s
       this.data[k++] = pz + nz * s
       this.data[k++] =
-        (this.liquid ? (flat ? 4 : 0) : mist === 'black' ? 12 : mist === 'flame' ? 8 : mist ? 4 : 0) +
-        (wide ? s : 0)
+        (this.liquid
+          ? flat
+            ? 4
+            : 0
+          : mist === 'thread'
+            ? 16
+            : mist === 'black'
+              ? 12
+              : mist === 'flame'
+                ? 8
+                : mist
+                  ? 4
+                  : 0) + (wide ? s : 0)
       this.data[k++] = (color >> 16) / 255
       this.data[k++] = ((color >> 8) & 255) / 255
       this.data[k++] = (color & 255) / 255

@@ -25,6 +25,7 @@ export { HALF_X, HALF_Z, BLOCKS, BODY, groundAt }
 
 export const vortex = { radius: 11, draw: 23, hold: 6, cost: 44, cooldown: 210, blastRadius: 5.5 } as const
 export const POWERS = {
+  blood: { cost: 46, cooldown: 900, windup: 11, range: 14, label: 'Blutfäden' },
   black: { cost: 52, cooldown: 300, windup: 17, range: 21, label: 'Schwarzbrand' },
   fire: { cost: 32, cooldown: 135, windup: 12, range: 11, label: 'Flammenwelle' },
   lightning: { cost: 28, cooldown: 110, windup: 10, range: 18, label: 'Blitzkette' },
@@ -117,6 +118,7 @@ export interface Player extends Motion {
   combo: 0 | Exclude<Strike, typeof AIR_STRIKE>
 }
 export interface Enemy extends Position {
+  bind?: { owner: string; start: number; until: number; x: number; z: number; rank: number }
   suction?: { owner: string; start: number }
   scorchedAt?: number
   rise?: {
@@ -252,6 +254,7 @@ export type GameEvent = Position &
         range: number
         airCut?: AirCut
         elementEnd?: Position
+        knot?: Position
         chain?: Position[]
         target?: number
         vortex?: 'draw' | 'burst'

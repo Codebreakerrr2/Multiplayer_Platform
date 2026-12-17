@@ -132,8 +132,12 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
               : hit.source === 'wall'
                 ? -1.5
                 : 2
-        const travel = (time: number) => Math.max(0, 1 - time / 0.58) ** 3
-        const d = ((speed * 0.58) / 3) * (travel(body.age) - travel(body.age + dt))
+        // Airborne victims clear the core before they hit the street.
+        const blast = !boss && hit.source === 'collapse' && body.pose.height > 1
+        const duration = blast ? 1.18 : 0.58
+        const launch = blast ? 12 + (id % 4) : speed
+        const travel = (time: number) => Math.max(0, 1 - time / duration) ** 3
+        const d = ((launch * duration) / 3) * (travel(body.age) - travel(body.age + dt))
         const steps = Math.max(1, Math.ceil(Math.abs(d) / 0.15))
         const pose = body.pose
         for (let i = 0; i < steps; i++) stride(pose, hit.yaw, d / steps)

@@ -121,3 +121,30 @@ test('Blood threads interrupt attacks, cannot stack and leave the group vulnerab
   sim['resolve'](s.players[1], 'fire', Math.PI / 2, 0)
   assert.ok(boss.hp < hp)
 })
+
+test('Eclipse and Tempest hold the entire drill until the blast, even at one HP', () => {
+  const { sim, s, send } = setup()
+  send({ power: 'core' })
+  for (let i = 0; i < POWERS.core.windup; i++) sim.step()
+  const core = s.cores[0]
+  assert.ok(core.eclipse && core.electric)
+  const group = s.enemies.slice()
+  const held = new Set<number>()
+  while (core.life > 1) {
+    for (const e of group)
+      if (e.capturedBy) {
+        held.add(e.id)
+        e.hp = 1
+      }
+    const events = sim.step()
+    assert.ok(!events.some((e) => e.type === 'hit' && e.kill))
+    assert.ok(group.every((e) => !held.has(e.id) || (e.capturedBy === core.owner && e.hp === 1)))
+  }
+  assert.equal(held.size, 12)
+  const events = sim.step()
+  assert.equal(events.filter((e) => e.type === 'collapse').length, 1)
+  const kills = events.filter((e) => e.type === 'hit' && e.source === 'collapse' && e.kill)
+  assert.equal(kills.length, 12)
+  assert.ok(kills.every((e) => e.type === 'hit' && e.y > 9))
+  assert.equal(s.kills, 12)
+})

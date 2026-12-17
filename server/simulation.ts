@@ -860,6 +860,7 @@ export class Simulation {
     yaw: number,
     step?: Strike | 'cut',
     hit?: Impact,
+    passive = false,
   ) {
     if (!e.hp || e.rise?.hidden) return
     if (e.kind === 'fireMage') {
@@ -887,6 +888,12 @@ export class Simulation {
     }
     if (e.shocked?.amplified && this.state.tick < e.shocked.until)
       damage = Math.round(damage * statusRules.shocked.bonus)
+    // Passive damage must leave the captive in orbit for the terminal blast.
+    // Keep deliberate attacks (notably a mid-air rift) lethal.
+    if (e.capturedBy && passive) {
+      damage = Math.min(damage, e.hp - 1)
+      if (damage <= 0) return
+    }
     e.hp = Math.max(0, e.hp - damage)
     if (this.state.run && !this.state.practice) {
       const brain = this.brains.get(e.id)!
@@ -1333,7 +1340,7 @@ export class Simulation {
           continue
         }
         if (core.electric && age > 0 && age % 15 === 0) {
-          this.damage(e, core.owner, 'lightning', 14, towards(core, e))
+          this.damage(e, core.owner, 'lightning', 14, towards(core, e), undefined, undefined, true)
           if (e.rise?.hidden || !e.hp) continue
           shock(e, s.tick, !!s.players.find((p) => p.id === core.owner)?.progress?.owned.includes('overload'))
         }
@@ -1687,7 +1694,9 @@ export class Simulation {
       this.brains.delete(trial.boss)
     }
     for (const e of s.enemies) if (e.shocked && e.shocked.until <= s.tick) delete e.shocked
-    tickBurns(s, (e, owner, amount, source) => this.damage(e, owner, source, amount, e.yaw + Math.PI))
+    tickBurns(s, (e, owner, amount, source) =>
+      this.damage(e, owner, source, amount, e.yaw + Math.PI, undefined, undefined, true),
+    )
     for (const core of s.cores) core.life--
     if (!s.run) this.reinforce()
     for (const p of s.players) this.updatePlayer(p)

@@ -80,7 +80,11 @@ export const guns = {
 }
 export type Gun = keyof typeof guns
 export type Weapon = Gun | 'katana'
+export type LootKind = 'heal' | 'ammo' | 'spark' | 'rune'
+export type Loot = Position & { id: number; kind: LootKind; expires: number }
 export interface Player extends Motion {
+  healedAt?: number
+  pickup?: { kind: LootKind; tick: number; id: number }
   grenades: number
   seat: number
   wallet?: Wallet
@@ -100,6 +104,13 @@ export interface Player extends Motion {
   combo: 0 | 1 | 2 | 3
 }
 export interface Enemy extends Position {
+  rise?: {
+    depth?: number
+    start: number
+    end: number
+    hidden: boolean
+    surface: 'soil' | 'road' | 'concrete'
+  }
   spell?: import('./magic').MageSpell
   blackBurning?: { owner: string; until: number; next: number }
   burning?: { owner: string; until: number; next: number; spread: boolean }

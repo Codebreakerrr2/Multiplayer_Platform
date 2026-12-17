@@ -25,6 +25,7 @@ for (const solo of [true, false])
     for (let n = 0; n < HZ; n++) step()
     const giants = s.enemies.filter((e) => e.storm)
     assert.equal(giants.length, 3)
+    while (giants.some((e) => e.rise?.hidden)) step()
     const initial = r.director!.spawned
     const e = giants[0]
     sim['damage'](e, 'a', 'arc', 5000, 0)

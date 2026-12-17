@@ -36,11 +36,15 @@ export interface Wallet {
 }
 export const budgets = [30, 60, 120, 240, 480]
 export interface Run {
+  loot?: import('./game').Loot[]
+  drops?: number
   tempest?: { at: number; x: number; z: number; remaining: number; group: number }
   bountyUntil?: number
   director?: {
     budget: number
     spawned: number
+    spawning?: number
+    active?: number
     alive: number
     defeated: number
     queued: number

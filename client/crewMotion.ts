@@ -324,7 +324,27 @@ export function thrown(hit: CrewHit) {
   return hit.source === 'push' || hit.source === 'collapse'
 }
 
+// Phase, hip offset, spine pitch, twist, lead shoulder/elbow, brace shoulder/elbow,
+// lead hip/knee, trailing hip/knee. The floor hides the submerged parts of the rig.
+const excavation = [
+  [0, -2.16, 0.16, 0.12, -2.15, -0.9, -0.6, -1.2, -0.4, 0.8, -0.25, 0.4],
+  [0.15, -1.87, 0.08, 0.23, -3.15, -0.12, -1.1, -0.8, -0.65, 1.1, -0.33, 0.81],
+  [0.29, -1.54, 0.18, 0.38, -2.71, -0.34, -2.98, -0.31, -0.92, 1.4, -0.33, 0.77],
+  [0.43, -1.02, 0.52, -0.24, -2.06, -0.72, -2.45, -0.66, -1.14, 1.82, -0.24, 0.82],
+  [0.56, -0.63, 0.88, -0.36, -1.92, -0.55, -1.48, -1.16, -1.48, 2.1, -0.09, 0.98],
+  [0.68, -0.46, 1.04, 0.17, -1.52, -0.27, -1.39, -0.56, -1.62, 1.94, 0.04, 1.32],
+  [0.79, -0.32, 0.81, 0.31, -1.1, -0.55, -1.62, -0.32, -1.16, 1.49, -0.47, 1.56],
+  [0.91, -0.085, 0.42, -0.13, -0.65, -0.88, -1.14, -0.59, -0.41, 0.63, -0.26, 0.56],
+  [1, 0, 0.15, 0, -0.8, -0.56, -0.8, -0.56, -0.16, 0.28, -0.16, 0.28],
+]
 export class CrewMotion {
+  private climb = new Float32Array(13)
+  private liftJoint = Quaternion.Identity()
+  private mixJoint(bone: Bone, pitch: number, roll: number, weight: number) {
+    Quaternion.RotationYawPitchRollToRef(0, pitch, roll, this.liftJoint)
+    Quaternion.SlerpToRef(bone.rotationQuaternion, this.liftJoint, weight, this.shoulder)
+    bone.setRotationQuaternion(this.shoulder)
+  }
   private left = new Boot(6, -1)
   private right = new Boot(8, 1)
   private phase: number
@@ -760,6 +780,33 @@ export class CrewMotion {
       pose[9] = -0.48 - 2.37 * lift - 0.23 * pose[5]
       pose[8] = pose[10] = -0.36 - 0.39 * lift
       pose[11] = 0.31 + lift * 0.27
+    }
+    if (p.rise && !death) {
+      const u = clamp((tick - p.rise.start) / (p.rise.end - p.rise.start))
+      const w = 1 - ease((u - 0.83) / 0.17),
+        lead = p.id % 2,
+        side = lead ? 1 : -1
+      const v = this.climb
+      sample(excavation, u, v)
+      const effort = Math.sin(Math.PI * clamp((u - 0.45) / 0.45))
+      const weight = big || boss ? 1.32 : fast ? 0.74 : 1
+      mesh.position.y = mix(mesh.position.y, (v[1] - 0.065 * effort * weight) * mesh.scaling.y, w)
+      mesh.position.x += side * v[3] * 0.32 * mesh.scaling.x * w
+      mesh.position.z = effort * (fast ? 0.36 : 0.19) * mesh.scaling.z
+      pose[3] = mix(pose[3], v[2] * weight, w)
+      pose[4] = mix(pose[4], side * 0.19 * effort, w)
+      pose[5] = mix(pose[5], side * v[3], w)
+      pose[6] = mix(pose[6], -0.22 * effort, w)
+      pose[11] = mix(pose[11], 0.27 + 0.23 * effort, w)
+      armWeight *= 1 - w
+      for (let i = 0; i < 2; i++) {
+        const j = lead === i ? 0 : 2
+        pose[7 + i * 2] = mix(pose[7 + i * 2], v[4 + j], w)
+        pose[8 + i * 2] = mix(pose[8 + i * 2], v[5 + j], w)
+        this.mixJoint(bones[6 + i * 2], v[8 + j], (i ? 1 : -1) * 0.23 * effort, w)
+        this.mixJoint(bones[7 + i * 2], v[9 + j], 0, w)
+        this.mixJoint(bones[10 + i], -0.45 * effort, 0, w)
+      }
     }
     const baseWeight = (boss ? 0.23 : 0.32) * (1 - dead) * (1 - attacking)
     bones[0].setYawPitchRoll(

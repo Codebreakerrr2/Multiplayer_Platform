@@ -208,7 +208,7 @@ function fight(power: Power | null, upgrades: CardId[], d = 4) {
     p = s.players[0],
     e = s.enemies[0]
   s.enemies = [e]
-  Object.assign(e, { x: p.x + d, z: p.z, hp: 500 })
+  Object.assign(e, { rise: undefined, x: p.x + d, z: p.z, hp: 500 })
   p.energy = 60
   if (power && power !== 'push') {
     p.progress!.owned.push(power)

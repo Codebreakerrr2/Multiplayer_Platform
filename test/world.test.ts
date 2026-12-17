@@ -101,7 +101,7 @@ test('Generator is shared. A rune is personal, changes damage and survives re-eq
   a.x = 32
   const e = s.enemies[0]
   s.enemies = [e]
-  Object.assign(e, { x: 38, z: platform, hp: 300 })
+  Object.assign(e, { rise: undefined, x: 38, z: platform, hp: 300 })
   send(sim, { melee: true, pitch: 0.16 })
   sim.step()
   assert.equal(e.hp, 300 - Math.round(34 * 1.6))
@@ -116,7 +116,8 @@ test('The fence is authoritative, deals area damage only to zombies and charges 
   buy(s, a, 'fence')
   assert.equal(Boolean(s.run!.arc), false)
   s.run!.powered = true
-  for (const [i, e] of s.enemies.entries()) Object.assign(e, { x: arcZone.x - 5 + i, z: arcZone.z - 0.3 })
+  for (const [i, e] of s.enemies.entries())
+    Object.assign(e, { rise: undefined, x: arcZone.x - 5 + i, z: arcZone.z - 0.3 })
   const outside = s.enemies.at(-1)!
   outside.x = arcZone.x + 12
   for (const i of [0, 1]) send(sim, { buy: 'fence' }, i)
@@ -158,7 +159,7 @@ test('One optional judge, one payout per player, then an independent wave-five b
     s = sim.state,
     e = s.enemies[0]
   const p = s.players[0]
-  Object.assign(e, { x: p.x + 5, z: p.z, hp: 1 })
+  Object.assign(e, { rise: undefined, x: p.x + 5, z: p.z, hp: 1 })
   send(sim, { melee: true, pitch: 0 })
   sim.step()
   assert.equal(s.run!.trial!.status, 'won')

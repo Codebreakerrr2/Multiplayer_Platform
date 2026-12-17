@@ -181,7 +181,7 @@ test('An enemy pursues a player into the market after unlocking', () => {
     s = sim.state,
     p = s.players[0]
   s.enemies = s.enemies.slice(0, 1)
-  Object.assign(s.enemies[0], { x: 42, z: offers.gate.z, passages: 1 })
+  Object.assign(s.enemies[0], { rise: undefined, x: 42, z: offers.gate.z, passages: 1 })
   Object.assign(p, { x: 58, z: offers.gate.z, passages: 1, gateLocked: false })
   s.run!.opened = 1
   s.run!.unlocked = { gate: 1 }

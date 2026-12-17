@@ -40,9 +40,9 @@ export function sightRay(o: Position & { passages?: number }, d: Position, enemi
   let target: Enemy | undefined,
     head = false
   for (const e of enemies) {
-    if (!e.hp) continue
-    const base = e.y + e.height,
-      scale = e.storm ? stormScale[1] : builds[e.kind].scale[1]
+    if (!e.hp || e.rise?.hidden) continue
+    const scale = e.storm ? stormScale[1] : builds[e.kind].scale[1],
+      base = e.y + e.height - (e.rise?.depth ?? 0) * scale
     const body = box(o, d, e.x, base + 0.706 * scale, e.z, 0.315 * scale, 0.706 * scale, 0.29 * scale)
     const x = e.x - o.x,
       y = base + 1.614 * scale - o.y,

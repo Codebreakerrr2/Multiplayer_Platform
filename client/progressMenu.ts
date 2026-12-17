@@ -183,7 +183,7 @@ export class ProgressMenu {
           .join('')
       : p.draft!.choices.map((id, i) => card(id, i, p)).join('')
     this.panel.innerHTML = `<section class="powerSheet">
-  <div class="powerKicker">${draft ? 'Levelaufstieg' : 'Kräfte'} &nbsp; / &nbsp; Stufe ${p.level}</div>
+  <div class="powerKicker">${draft ? (p.draft?.rune ? 'Runensplitter' : 'Levelaufstieg') : 'Kräfte'} &nbsp; / &nbsp; Stufe ${p.level}</div>
   <h2 id="powerTitle">${title}</h2><div class="powerCards">${choices}</div>
   ${
     draft

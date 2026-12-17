@@ -59,6 +59,14 @@ function draw(p: Progress) {
   }
   return options
 }
+export function runeDraft(p: Progress, tick: number, id: number) {
+  if (p.draft || p.pendingLevel) return false
+  const choices = draw(p)
+  if (!choices.length) return false
+  // Separate tokens keep stale pickup confirmations out of regular level drafts.
+  p.draft = { rune: true, level: -id, choices, ends: tick + choiceSeconds * HZ }
+  return true
+}
 export function waveXP(player: Player, wave: number, tick: number, solo: boolean) {
   const levels = thresholds(solo)
   const p = player.progress!
@@ -67,6 +75,10 @@ export function waveXP(player: Player, wave: number, tick: number, solo: boolean
   if (wave === 1) p.xp = Math.max(levels[1], p.xp)
   if (!player.hp || wave === completion.length || p.level >= levels.length || p.xp < levels[p.level]) return
   p.level++
+  if (p.draft) {
+    p.pendingLevel = p.level
+    return
+  }
   p.draft = { level: p.level, choices: draw(p), ends: tick + choiceSeconds * HZ }
 }
 const validSlot = (slot: number) => Number.isInteger(slot) && slot >= 0 && slot < 3
@@ -115,5 +127,9 @@ export function expireProgress(p: Progress, tick: number) {
   if (p.draft && tick >= p.draft.ends) {
     const first = p.draft.choices[0]
     pick(p, first)
+  }
+  if (!p.draft && p.pendingLevel) {
+    p.draft = { level: p.pendingLevel, choices: draw(p), ends: tick + choiceSeconds * HZ }
+    delete p.pendingLevel
   }
 }

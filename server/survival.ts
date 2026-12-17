@@ -1,6 +1,7 @@
 import { freshProgress } from '../shared/progression'
 import { xpFor, waveXP, expireProgress } from './progression'
-import { passages, doors, platform } from '../shared/valley'
+import { heal } from './loot'
+import { district, roads, passages, doors, platform } from '../shared/valley'
 import {
   HZ,
   atRest,
@@ -101,6 +102,7 @@ export function buy(
           )
         if (!spot) return
         const boss = summon(spot.x, spot.z, 'hammerBoss')
+        startRise(boss, s.tick)
         run.trial = { boss: boss.id, status: 'active', end: s.tick + trialSeconds * HZ }
         break
       }
@@ -221,15 +223,45 @@ function approachPoints(p: Player, party: Player[]) {
   return points
 }
 
+function groundType(x: number, z: number) {
+  if (district(x, z) === 'KRAFTWERK') return 'concrete'
+  for (const road of roads)
+    for (let i = 1; i < road.length; i++) {
+      const [ax, az] = road[i - 1],
+        [bx, bz] = road[i],
+        dx = bx - ax,
+        dz = bz - az
+      const u = Math.max(
+        0,
+        Math.min(1, ((x - ax) * dx + (z - platform - az) * dz) / (dx * dx + dz * dz || 1)),
+      )
+      if (Math.hypot(x - ax - dx * u, z - platform - az - dz * u) < 3.65) return 'road'
+    }
+  return 'soil'
+}
+function startRise(born: Enemy, tick: number) {
+  const kind = born.kind
+  const duration = kind === 'runner' ? 38 : kind === 'hammerBoss' || kind === 'heavy' ? 82 : 58
+  const start = tick + ((born.id * 7) % 13)
+  born.rise = {
+    start,
+    end: start + duration + ((born.id * 17) % 9),
+    hidden: true,
+    surface: groundType(born.x, born.z),
+  }
+}
 function launch(s: Snapshot, spawn: Spawn) {
   const run = s.run!
   const roles = [...waves[run.wave - 1]]
   if (!s.solo) roles.push('driver', 'driver', run.wave > 1 ? 'runner' : 'driver')
+  run.drops = 0
   run.tempest = undefined
   const budget = budgets[run.wave - 1]
   run.director = {
     budget,
     spawned: 0,
+    spawning: 0,
+    active: 0,
     defeated: 0,
     alive: 0,
     queued: budget,
@@ -270,13 +302,15 @@ function deploy(s: Snapshot, spawn: Spawn, roles: CrewRole[], storm = false) {
       walkable({ ...q, passages: p.passages }, 0.82) &&
       party.every((other) => distance(q, other) > 6) &&
       placed.every((other) => distance(q, other) > 1.3)
-    let q = candidates.find((q) => hiddenFromParty(q, party) && safe(q))
+    let q = candidates.find((q) => safe(q))
     if (!q) {
       if (!alternatives.has(p)) alternatives.set(p, approachPoints(p, party))
       q = alternatives.get(p)!.find((b) => placed.every((o) => distance(b, o) > 1.3))
     }
     if (q) {
       spawn(q.x, q.z, kind)
+      startRise(s.enemies.at(-1)!, s.tick)
+      d.spawning = (d.spawning ?? 0) + 1
       if (storm) {
         const e = s.enemies.at(-1)!
         e.storm = true
@@ -304,12 +338,17 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
     p.gateLocked = !(mask & passages.gate.bit)
   }
   for (const e of s.enemies) e.passages = mask
+  const counts = run.director!
+  counts.spawning = s.enemies.filter((e) => e.rise && e.id !== run.trial?.boss).length
+  counts.active = s.enemies.length - counts.spawning - (run.trial?.status === 'active' ? 1 : 0)
   if (run.trial?.status === 'active') {
     run.director!.alive = s.enemies.filter((e) => e.id !== run.trial!.boss).length
     if (run.nextWave) run.nextWave++
     return
   }
   if (run.nextWave) {
+    if (s.players.some((p) => p.progress?.draft?.rune || p.progress?.pendingLevel))
+      run.nextWave = Math.max(run.nextWave, s.tick + 9 * HZ)
     if (s.tick >= run.nextWave) {
       run.nextWave = 0
       run.wave++
@@ -392,6 +431,7 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
             break
           }
         }
+        p.healedAt = s.tick
         Object.assign(p, atRest(spot.x, spot.z), {
           hp: p.wallet!.heart ? 150 : 100,
           energy: 100,
@@ -406,7 +446,7 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
     }
     waveXP(p, run.wave, s.tick, s.solo)
     credit(p, 350 + 50 * run.wave)
-    if (p.hp) p.hp = Math.min(p.wallet!.heart ? 150 : 100, p.hp + 25)
+    heal(p, s.tick)
   }
   if (run.wave === waves.length) s.phase = 'won'
   else run.nextWave = s.tick + 10 * HZ

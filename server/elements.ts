@@ -22,7 +22,7 @@ function dischargeBudget(p: Player, _run: Snapshot['run']) {
 }
 export function chainTargets(s: Snapshot, p: Player, yaw: number, pitch: number) {
   const pool = s.enemies
-    .filter((e) => e.hp > 0)
+    .filter((e) => !e.rise?.hidden && e.hp > 0)
     .map((enemy) => ({
       enemy,
       point: {
@@ -81,6 +81,7 @@ export function igniteBlack(e: Enemy, owner: string, tick: number) {
 export function spreadBlack(s: Snapshot, from: Position, owner: string, radius = 4.5) {
   const near = s.enemies.filter(
     (e) =>
+      !e.rise?.hidden &&
       e.hp &&
       !e.blackBurning &&
       !e.capturedBy &&
@@ -116,6 +117,7 @@ export function tickBurns(
         const p = s.players.find((p) => p.id === b.owner)
         const next = s.enemies.find(
           (n) =>
+            !n.rise?.hidden &&
             n.hp &&
             !n.burning &&
             gap({ ...e, y: e.y + e.height }, { ...n, y: n.y + n.height }) <= r.radius &&

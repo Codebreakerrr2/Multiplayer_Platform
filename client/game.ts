@@ -1,4 +1,5 @@
 import { uniforms } from './team'
+import { emergence, lootName } from './emergence'
 import { ProgressMenu } from './progressMenu'
 import { closeMap } from './valleyMap'
 import { atGate, atService, nearby, available, offers, trialReward } from '../shared/survival'
@@ -212,6 +213,7 @@ export async function makeGame(send: (input: Input) => void) {
     return tag
   })
   let judgeGait: { id: number; phase: number; stride: number; foot: number; travel: number } | undefined
+  const groundFX = emergence(scene)
   const danger = hazards(scene)
   const enemies = crowd(scene, (p) => sound('bodyDrop', p))
   const controls = new Controls(canvas)
@@ -283,6 +285,7 @@ export async function makeGame(send: (input: Input) => void) {
     for (const actor of actors.values()) actor.reset()
     actors.clear()
     for (const tag of tags) tag.hidden = true
+    groundFX.reset()
     danger.reset()
     enemies.reset()
     el('hud').hidden = true
@@ -307,6 +310,20 @@ export async function makeGame(send: (input: Input) => void) {
         controls.yaw = me.yaw
         controls.pitch = me.pitch
         boom = new Boom()
+      }
+      const before = previous.players.find((p) => p.id === id)
+      if (me.pickup && me.pickup.id !== before?.pickup?.id) {
+        const cue = { heal: 'titanHeart', ammo: 'magazine', spark: 'charge', rune: 'unlockGate' } as const
+        sound(cue[me.pickup.kind], me)
+      }
+      if (me.healedAt !== undefined && me.healedAt !== before?.healedAt) {
+        el('vitals').animate(
+          [
+            { zIndex: 19, filter: 'drop-shadow(0 0 16px #59ffd1) brightness(1.9)', transform: 'scale(1.07)' },
+            { zIndex: 19, filter: 'none', transform: 'scale(1)' },
+          ],
+          850,
+        )
       }
       const prior = previous.players.find((p) => p.id === id)?.wallet
       if (Object.keys(previous.run.unlocked ?? {}).length < Object.keys(s.run.unlocked ?? {}).length) {
@@ -814,12 +831,16 @@ export async function makeGame(send: (input: Input) => void) {
     }
     contacts.clear()
     const clock = a.tick + (b.tick - a.tick) * alpha
+    groundFX.update(a, clock, me)
     elements.update(t, dt, a, (id) => actors.get(id)?.palm(), clock)
     effects.update(t, dt, cores, hands, elements.heat)
     environment(t, a.run, clock, weather?.(a.run, clock, camera.position))
     const trial = state.run?.trial
-    const message =
-      (state.run?.bountyUntil ?? 0) > state.tick
+    const collected = me.pickup && state.tick - me.pickup.tick < 48
+    notice.classList.toggle('collected', !!collected)
+    const message = collected
+      ? lootName[me.pickup!.kind] + ' eingesammelt'
+      : (state.run?.bountyUntil ?? 0) > state.tick
         ? 'STURMRIESE   +240 ◆ FÜR ALLE'
         : state.run?.tempest && state.tick - state.run.tempest.at < 105
           ? 'BLITZEINSCHLAG   /   STURMRIESEN'

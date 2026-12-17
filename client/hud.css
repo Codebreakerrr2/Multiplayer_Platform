@@ -129,3 +129,4 @@ meter::-moz-meter-bar { background:var(--bar,#fff6e3) }
 #lab kbd {display:inline-block;text-align:center;width:22px;padding:0;margin-right:5px;color:#99f8ef}
 #lab small {display:block;max-width:175px;color:#ccbcdc;line-height:1.15;padding:5px 0 10px}
 @media(max-height:570px){#lab{line-height:1.25;padding:6px 12px;font-size:13px}#lab small{max-width:160px}}
+#notice.collected { top:calc(var(--edge) + 71px);right:auto;left:50%;transform:translateX(-50%);border-right:0;border-bottom:2px solid #78ebd5;color:#cefff6 }

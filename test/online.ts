@@ -535,6 +535,13 @@ async function checkSurvivalDuo() {
       power: null,
       ...fields,
     }
+    const bonus = latest().players[index].progress?.draft
+    if (bonus?.rune && !input.progress)
+      input.progress = {
+        kind: 'pick',
+        level: bonus.level,
+        card: bonus.choices.find((c) => c !== 'pull') ?? bonus.choices[0],
+      }
     peers[index].room.send('input', input)
   }
   for (const i of [0, 1]) {
@@ -551,7 +558,7 @@ async function checkSurvivalDuo() {
   while (!latest().run!.nextWave && Date.now() < stop) {
     const s = latest()
     for (const [i, p] of s.players.entries()) {
-      const targets = s.enemies.slice().sort((x, y) => distance(p, x) - distance(p, y))
+      const targets = s.enemies.filter((e) => !e.rise).sort((x, y) => distance(p, x) - distance(p, y))
       const e = targets[i] ?? targets[0]
       if (!e) continue
       send(i, {
@@ -580,9 +587,12 @@ async function checkSurvivalDuo() {
     send(i, { progress: { kind: 'pick', card, level: draft.level } })
   }
   await until('Zwei unabhängige Kraftwahlen', () =>
-    latest().players.every((p) => p.progress?.owned.length === 1),
+    latest().players.every(
+      (p, i) =>
+        !p.progress?.draft && p.progress!.owned.length === clear.players[i].progress!.owned.length + 1,
+    ),
   )
-  assert.equal(latest().players[0].progress!.owned[0], 'pull')
+  assert.equal(latest().players[0].progress!.owned.at(-1), 'pull')
   assert.notEqual(latest().players[1].progress!.owned[0], 'pull')
   const limit = Date.now() + 6400
   while (latest().players.some((p) => p.x < 54) && Date.now() < limit) {
@@ -617,7 +627,7 @@ async function checkSurvivalDuo() {
   while (!latest().run!.nextWave && Date.now() < second) {
     const s = latest()
     for (const [i, p] of s.players.entries()) {
-      const targets = s.enemies.slice().sort((x, y) => distance(p, x) - distance(p, y))
+      const targets = s.enemies.filter((e) => !e.rise).sort((x, y) => distance(p, x) - distance(p, y))
       const e = targets[i] ?? targets[0]
       if (e)
         send(i, {

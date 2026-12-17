@@ -1,3 +1,4 @@
+import { collectLoot, dropLoot } from './loot'
 import { castMagic, interrupt, tickMagic } from './mage'
 import { igniteBlack, spreadBlack, chainTargets, shock, statusRules, ignite, tickBurns } from './elements'
 import { applyProgress } from './progression'
@@ -230,6 +231,7 @@ function separate(enemies: Enemy[]) {
     for (let j = 0; j < i; j++) {
       const a = enemies[i],
         b = enemies[j]
+      if (a.rise || b.rise) continue
       if (Math.abs(a.y + a.height - b.y - b.height) > 1.65) continue
       const d = distance(a, b)
       const gap = a.pulled && b.pulled ? 0.55 : 0.9
@@ -655,7 +657,7 @@ export class Simulation {
     }
     if (!c.buffer) return
     const key = c.buffer.power
-    if (s.practice && key === 'core' && s.cores.some((c) => c.owner === p.id)) {
+    if (key === 'core' && s.cores.some((c) => c.owner === p.id)) {
       c.buffer = undefined
       return
     }
@@ -703,7 +705,7 @@ export class Simulation {
       dz = Math.cos(yaw)
     let hits = 0
     for (const e of this.state.enemies) {
-      if (!e.hp || !clear(p, e) || Math.abs(p.y - (e.y + e.height)) > 1.45) continue
+      if (e.rise?.hidden || !e.hp || !clear(p, e) || Math.abs(p.y - (e.y + e.height)) > 1.45) continue
       const d = distance(p, e)
       const ahead = (e.x - p.x) * dx + (e.z - p.z) * dz
       if (d > spec.range || ahead < d * (step === 3 ? -0.12 : 0.12) - 0.4) continue
@@ -762,7 +764,7 @@ export class Simulation {
     step?: Strike | 'cut',
     hit?: Impact,
   ) {
-    if (!e.hp) return
+    if (!e.hp || e.rise?.hidden) return
     if (e.kind === 'fireMage') {
       if (source === 'fire') damage = Math.max(1, Math.round(damage * 0.42))
       if (source === 'lightning' || source === 'pull' || source === 'push' || source === 'cut')
@@ -793,7 +795,10 @@ export class Simulation {
       const brain = this.brains.get(e.id)!
       const helpers = (brain.helpers ??= new Set<string>())
       helpers.add(owner)
-      if (!e.hp) payKill(this.state, e, owner, helpers, hit?.zone === 'head', brain.captor)
+      if (!e.hp) {
+        payKill(this.state, e, owner, helpers, hit?.zone === 'head', brain.captor)
+        dropLoot(this.state, e)
+      }
     }
     if (!e.hp) this.state.kills++
     this.events.push({
@@ -823,6 +828,7 @@ export class Simulation {
   }
 
   private launch(e: Enemy, owner: string, yaw: number, speed: number, lift: number, ticks: number) {
+    if (e.rise) return
     const b = this.brains.get(e.id)!
     if (e.kind === 'hammerBoss') return
     interrupt(e, b)
@@ -867,7 +873,7 @@ export class Simulation {
       airCut: { pitch, coreDistance },
     })
     for (const e of this.state.enemies) {
-      if (!e.hp) continue
+      if (e.rise?.hidden || !e.hp) continue
       const q = { x: e.x, y: e.y + e.height + 1.05, z: e.z }
       const { along, offset } = project(q)
       if (along < 0 || along > range) continue
@@ -969,7 +975,7 @@ export class Simulation {
     const focus = aimPoint(p, yaw, 2.45)
     let hits = 0
     for (const e of s.enemies) {
-      if (!e.hp || e.height + e.y > p.y + 2.5 || !clear(p, e)) continue
+      if (e.rise?.hidden || !e.hp || e.height + e.y > p.y + 2.5 || !clear(p, e)) continue
       const d = distance(p, e)
       const forward = dx * (e.x - p.x) + dz * (e.z - p.z)
       const side = dz * (e.x - p.x) - dx * (e.z - p.z)
@@ -1037,7 +1043,7 @@ export class Simulation {
       }
       if (core.life) {
         for (const e of s.enemies) {
-          if (!e.hp || e.capturedBy || e.falling) continue
+          if (e.rise || !e.hp || e.capturedBy || e.falling) continue
           if (!inCorePath(e, core)) continue
           const b = this.brains.get(e.id)!
           if (e.kind === 'hammerBoss') {
@@ -1076,7 +1082,7 @@ export class Simulation {
         }
         if (core.electric && age > 0 && age % 15 === 0) {
           this.damage(e, core.owner, 'lightning', 14, towards(core, e))
-          if (!e.hp) continue
+          if (e.rise?.hidden || !e.hp) continue
           shock(e, s.tick, !!s.players.find((p) => p.id === core.owner)?.progress?.owned.includes('overload'))
         }
         const angle = (b.orbit = (b.orbit ?? 0) + (0.046 + 0.007 * (e.id % 4)))
@@ -1292,7 +1298,8 @@ export class Simulation {
 
   private hurt(p: Player, amount: number, grace = 12) {
     const c = this.controls.get(p.id)!
-    if (this.state.practice || !p.hp || c.invulnerable > this.state.tick) return false
+    if (this.state.practice || p.progress?.draft?.rune || !p.hp || c.invulnerable > this.state.tick)
+      return false
     p.hp = Math.max(0, p.hp - amount)
     c.invulnerable = this.state.tick + grace
     this.events.push({ type: 'hurt', player: p.id, ...at(p) })
@@ -1411,6 +1418,16 @@ export class Simulation {
     s.tick++
     this.events = []
     if (s.phase !== 'playing') return this.events
+    for (const e of s.enemies) {
+      const r = e.rise
+      if (!r) continue
+      if (s.tick >= r.end) delete e.rise
+      else {
+        const t = (s.tick - r.start) / (r.end - r.start)
+        r.hidden = t < 0.43
+        r.depth = Math.max(0, t < 0.56 ? 2.36 - 3.1 * t : 1.55 - 1.67 * t)
+      }
+    }
     const trial = s.run?.trial
     if (trial?.status === 'active' && s.tick >= trial.end) {
       trial.status = 'failed'
@@ -1451,7 +1468,7 @@ export class Simulation {
     if (s.run) this.valley.update(alive)
     else routes(alive, this.direct, this.via)
     for (const e of s.enemies) {
-      if (!e.hp || e.pulled) continue
+      if (e.rise || !e.hp || e.pulled) continue
       const b = this.brains.get(e.id)!
       if (e.stagger) {
         this.impulse(e, b)
@@ -1494,6 +1511,7 @@ export class Simulation {
       else {
         const fallen = s.players.filter((p) => !p.hp)
         updateRun(s, this.spawn.bind(this))
+        if (s.phase === 'playing') collectLoot(s)
         for (const p of fallen)
           if (p.hp)
             this.controls.set(p.id, {

@@ -175,12 +175,13 @@ export const cards = {
   },
 } as const satisfies Record<string, Card>
 export type CardId = keyof typeof cards
-export type Draft = { level: number; ends: number; choices: CardId[] }
+export type Draft = { rune?: boolean; level: number; ends: number; choices: CardId[] }
 export type Progress = {
   xp: number
   level: number
   owned: CardId[]
   slots: (Active | null)[]
+  pendingLevel?: number
   draft?: Draft
 }
 export type ProgressAction =

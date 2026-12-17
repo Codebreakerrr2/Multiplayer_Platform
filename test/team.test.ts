@@ -109,6 +109,7 @@ test('Facing outwards cannot block reinforcements, including the final judge', (
     const yaw = (i * Math.PI) / 2
     Object.assign(p, { x: 24 + Math.sin(yaw), z: platform + Math.cos(yaw), yaw })
   }
+  while (s.enemies.some((e) => e.rise?.hidden)) sim.step()
   for (const e of s.enemies) sim['damage'](e, 'a', 'arc', 5000, 0)
   s.run!.director!.next = s.tick + 1
   sim.step()

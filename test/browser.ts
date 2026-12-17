@@ -131,12 +131,12 @@ async function jumpAndFight(page: Page) {
   await page.mouse.up({ button: 'right' })
   await cooldown(page, 'pull')
   await page.waitForTimeout(500)
-  for (const step of [1, 2, 3]) {
+  for (const step of [1, 2, 3, 4, 5, 6]) {
     await page.mouse.down()
     await page.mouse.up()
     await page.waitForFunction(
       (stage) => document.getElementById('combo')?.textContent === stage,
-      step + ' / 3',
+      step + ' / 6',
       { timeout: 3000 },
     )
     await page.waitForTimeout(140)
@@ -228,7 +228,7 @@ try {
   await a.click('#quit')
   await a.waitForSelector('#home')
   console.log('✓ Solo, Pull, Push, Dimensionsschnitt, Dash, Niederlage und Neustart')
-  console.log('✓ Sprint, Sprung auf den Laufweg, Landung und dreistufige Katana-Kombo')
+  console.log('✓ Sprint, Sprung auf den Laufweg, Landung und sechsstufige Katana-Kombo')
 
   // The legacy traversal scenario relies on the original spawn next to the ramp.
   // Use the normal five-wave room for all two-browser scenarios.

@@ -71,7 +71,7 @@ test('Seitlicher Dash bleibt an der Kante hängen. Beide Rampen führen bis nach
   }
 })
 
-test('Kurzes Absprungfenster an der Kante, kein Doppelsprung und frühe Eingabe vor dem Aufsetzen', () => {
+test('Kurzes Absprungfenster an der Kante, zweiter Absprung und frühe Eingabe vor dem Aufsetzen', () => {
   const p = atRest(7, -7.51)
   move(p, go)
   assert.ok(!p.grounded && p.coyote === COYOTE)
@@ -111,4 +111,34 @@ test('Treiber finden von beiden Seiten der erhöhten Plattform eine Rampe bis zu
     }
     assert.ok(ramp && p.hp < 100 && e.y === WALKWAY.height)
   }
+})
+
+test('Double jump survives replay, dash and a rejected third tap until landing', () => {
+  const sim = new Simulation(true)
+  sim.add('a')
+  sim.ready('a')
+  const p = sim.state.players[0],
+    local = new Prediction()
+  local.reconcile(p)
+  let peak = 0
+  for (let seq = 1; seq <= 44; seq++) {
+    const i = { ...go, seq, forward: 0, jump: [1, 12, 16, 29, 44].includes(seq), dash: seq === 15 }
+    const before = p.y,
+      vy = p.vy
+    sim.input('a', i)
+    sim.step()
+    local.push(i)
+    assert.ok(Math.abs(before - p.y) < 0.45)
+    if (seq === 12) assert.ok(Math.abs(p.vy + 24 / HZ - 9.1 * 0.83) < 0.001)
+    if (seq === 16 || seq === 29) assert.ok(p.vy < vy)
+    if (seq === 43) assert.ok(p.grounded && !p.boostTicks)
+    if (seq === 44) assert.ok(p.vy > 8)
+    peak = Math.max(peak, p.y)
+    assert.deepEqual(
+      [p.y, p.vy, p.boostTicks],
+      [local.position.y, local.position.vy, local.position.boostTicks],
+    )
+    if (seq % 3 === 0) local.reconcile(p)
+  }
+  assert.ok(peak > 2.8 && peak < 3)
 })

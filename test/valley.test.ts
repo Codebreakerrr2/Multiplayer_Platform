@@ -14,13 +14,13 @@ function play() {
   }
   return sim
 }
-function walk(p: ReturnType<typeof atRest>, yaw: number, dash = false) {
+function walk(p: ReturnType<typeof atRest>, yaw: number, dash = false, jump = dash) {
   move(p, {
     yaw,
     forward: 1,
     right: 0,
     pitch: 0,
-    jump: dash,
+    jump,
     dash,
     melee: false,
     power: null,
@@ -41,7 +41,11 @@ for (const g of doors)
       p.wallet!.marks = 2000
       assert.ok(walkable(p))
       assert.ok(armLength(p, yaw + (1 - i) * Math.PI, 0, 4) < 2)
-      for (let t = 0; t < 25; t++) walk(p, yaw + i * Math.PI, t === 0)
+      for (let t = 0; t < 42; t++) {
+        walk(p, yaw + i * Math.PI, t === 9, t === 0 || t === 9)
+        assert.ok((g.alongX ? g.x - p.x : g.z - p.z) * sign >= BODY + 0.18)
+      }
+      assert.ok(p.grounded)
       assert.ok(distance(p, g) >= BODY + 0.18)
     }
     for (const p of s.players) {

@@ -82,8 +82,8 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
       ? me.reload
         ? 'Laden ...'
         : gun.loaded + ' / ' + gun.reserve
-      : me.combo
-        ? me.combo + ' / 3'
+      : !me.grounded?"Luftschnitt":me.combo
+        ? me.combo + ' / 6'
         : 'Bereit',
   )
   display(

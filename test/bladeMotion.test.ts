@@ -104,6 +104,9 @@ test('Kombowechsel übernehmen die vorige Pose und blenden nach Unterbrechung au
       ['slash1', SLASHES[1]],
       ['slash2', SLASHES[2]],
       ['slash3', SLASHES[3]],
+      ['slash4', SLASHES[4]],
+      ['slash5', SLASHES[5]],
+      ['slash6', SLASHES[6]],
     ] as const) {
       const before = state()
       blade.sample(move, 0, dt)
@@ -127,9 +130,9 @@ test('Die Oberarme blenden auf dem kürzesten Bogen in die Laufanimation zurück
   const track = new Tracks()
   let time = 0
   let previous: Quaternion | undefined
-  for (const step of [1, 2, 3] as const) {
+  for (const step of [1, 2, 3, 4, 5, 6, 7] as const) {
     const move = `slash${step}` as const
-    for (let f = 0; f <= 76; f++) {
+    for (let f = 0; f <= (SLASHES[step].duration + 8) * 4; f++) {
       time += 1 / 120
       track.sample('sprint', (time * 2.35) % 1)
       const source = track.arms[1],

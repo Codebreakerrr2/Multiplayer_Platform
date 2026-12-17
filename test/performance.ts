@@ -19,15 +19,15 @@ for (const solo of [true, false]) {
       for (const p of s.players) {
         p.hp = 100
         const attacking = i % 480 < 240
-        const beat = i % 60
-        const power = attacking && !beat ? cycle[(i / 60) % 4] : null
+        const beat = i % 120
+        const power = attacking && !beat ? cycle[(i / 120) % 4] : null
         sim.input(p.id, {
           round: s.round,
           seq: i + 1,
           sprint: i % 180 < 90,
           jump: i % 73 === 15,
           dash: i % 103 === 0,
-          melee: attacking && (beat === 13 || beat === 22 || beat === 31),
+          melee: attacking && [26,34,45,61,77,89].includes(beat),
           power,
           yaw: i * 0.008,
           pitch: 0.3,
@@ -39,7 +39,7 @@ for (const solo of [true, false]) {
       const events = sim.step()
       if (round) {
         samples.push(performance.now() - start)
-        for (const e of events) if (e.type === 'slash' && e.step === 3) finishers++
+        for (const e of events) if (e.type === 'slash' && e.step === 6) finishers++
         peak = Math.max(peak, s.enemies.length)
         if (s.enemies.length === (solo ? 16 : 22)) full++
       }

@@ -60,6 +60,8 @@ test('Practice starts with every card, all seven bindings work immediately and r
   assert.equal(p.hp, 100)
   assert.equal(s.phase, 'playing')
   send({ practice: 'next' })
+  assert.equal(s.practice!.drill, 4)
+  send({ practice: 'next' })
   assert.equal(s.practice!.drill, 0)
 })
 test('Normal solo and multiplayer rooms reject practice shortcuts and grant no powers', () => {

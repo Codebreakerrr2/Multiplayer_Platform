@@ -46,16 +46,16 @@ Im vorhandenen Checkout genügen auf diesem Branch die letzten beiden Befehle. �
 
 ## Der erste Versuch
 
-Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustaste** zusammen. Klicke **dreimal links**. Der erste Treffer lässt Gegner zusammenzucken, der zweite bringt sie aus dem Gleichgewicht. Ein [tödlicher Katana-Treffer](docs/katana-v1.md) trennt den Oberkörper diagonal ab. Sobald ein Läufer ausholt, halte eine Richtung und drücke **C**. Richte die Kamera auf die nächste Gruppe und drücke **E** für den [Dimensionsschnitt](docs/dimensionsschnitt.mp4). Die Umgebung verschiebt sich auf beiden Seiten der leuchtenden Risse. Tödliche Treffer trennen den Oberkörper diagonal ab. Du kannst dabei weiterlaufen.
+Lass die erste Gruppe ein Stück herankommen. Zieh sie mit der **rechten Maustaste** zusammen. Klicke für jeden Schlag einmal links. Auf Querschnitt, Konter und Diagonalschnitt folgen Wirbelhieb, Aufwärtsschnitt und der schwere Abschluss. Im Testmodus erreichst du die **Klingenprobe** mit viermal **T**. Geh nach dem Wirbel einen Schritt vor, um die zweite Reihe zu treffen. **N** stellt die Gruppe neu auf. Der erste Treffer lässt Gegner zusammenzucken, der zweite bringt sie aus dem Gleichgewicht. Ein [tödlicher Katana-Treffer](docs/katana-v1.md) trennt den Oberkörper diagonal ab. Sobald ein Läufer ausholt, halte eine Richtung und drücke **C**. Richte die Kamera auf die nächste Gruppe und drücke **E** für den [Dimensionsschnitt](docs/dimensionsschnitt.mp4). Die Umgebung verschiebt sich auf beiden Seiten der leuchtenden Risse. Tödliche Treffer trennen den Oberkörper diagonal ab. Du kannst dabei weiterlaufen.
 
 | Eingabe | Aktion | Energie | Wieder bereit nach |
 | --- | --- | ---: | ---: |
 | Maus und WASD | Umsehen und relativ zur Kamera laufen | – | – |
 | V + WASD | Gehen mit 1,73 m/s | – | – |
 | Shift + WASD | Sprint bis 9,5 m/s, Übergang in den Ninja-Sprint | – | – |
-| Leertaste | Springen, in der Luft mit WASD nachsteuern | – | bei Bodenkontakt |
+| Leertaste | Springen, in der Luft erneut drücken für den Doppelsprung. Mit WASD nachsteuern | – | bei Bodenkontakt |
 | Strg links oder C | Dash in Bewegungsrichtung, im Stand nach vorn | 0 | 1,2 s |
-| Linksklick | Katana, bis zu drei schnelle Klicks pro Kombo | 0 | je nach Schlag |
+| Linksklick | Katana, sechs Schläge am Boden oder ein eigener Luftschnitt im Sprung | 0 | je nach Schlag |
 | Rechtsklick | **Sog** zieht Gegner aus bis zu 13 m vor dir zusammen | 12 | 2,5 s |
 | F | **Stoß** bis 8 m, zum Wiederholen halten | 0 | 0,87 s |
 | Q | **Tiefpunkt** bis 12 m entfernt, mit Blick zum Boden näher platzieren | 38 | 8 s |

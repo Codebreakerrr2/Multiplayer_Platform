@@ -33,10 +33,17 @@ export const POWERS = {
   cut: { cost: 22, cooldown: 93, windup: 7, range: 16, label: 'Raumriss' },
   core: { cost: 38, cooldown: 240, windup: 21, range: 12, label: 'Tiefpunkt' },
 }
+export const AIR_STRIKE = 7
+export const COMBO_SIZE = 6
+export const SPIN_TICKS = 9
 export const SLASHES = {
   1: { windup: 3, duration: 10, range: 3.15, damage: 26 },
   2: { windup: 4, duration: 11, range: 3.3, damage: 28 },
   3: { windup: 6, duration: 16, range: 3.65, damage: 49 },
+  4: { windup: 4, duration: 16, range: 3.85, damage: 37 },
+  5: { windup: 5, duration: 12, range: 3.35, damage: 35 },
+  6: { windup: 8, duration: 19, range: 3.75, damage: 86 },
+  [AIR_STRIKE]: { windup: 3, duration: 12, range: 3.15, damage: 46 },
 } as const
 export type Strike = keyof typeof SLASHES
 export type Power = keyof typeof POWERS
@@ -51,6 +58,8 @@ export interface Motion extends Position {
   grounded: boolean
   coyote: number
   jumpBuffer: number
+  jumped?: boolean
+  boostTicks?: number
   gateLocked?: boolean
   dashLeft: number
   dashYaw: number
@@ -67,6 +76,8 @@ export function atRest(x: number, z: number): Motion {
     grounded: true,
     coyote: COYOTE,
     jumpBuffer: 0,
+    jumped: false,
+    boostTicks: 0,
     dashLeft: 0,
     dashYaw: 0,
     dashCooldown: 0,
@@ -103,7 +114,7 @@ export interface Player extends Motion {
   ammo: Record<Gun, { loaded: number; reserve: number }>
   reload: number
   delay: number
-  combo: 0 | 1 | 2 | 3
+  combo: 0 | Exclude<Strike, typeof AIR_STRIKE>
 }
 export interface Enemy extends Position {
   suction?: { owner: string; start: number }
@@ -178,7 +189,7 @@ export function grenadePoint(g: Grenade, tick: number) {
     z: g.from.z + (g.to.z - g.from.z) * u,
   }
 }
-export const drills = ['Zielgruppe', 'Horde', 'Aschenmagier', 'Eisenrichter'] as const
+export const drills = ['Zielgruppe', 'Horde', 'Aschenmagier', 'Eisenrichter', 'Klingenprobe'] as const
 export interface Snapshot {
   practice?: { drill: number; enhanced: boolean; reset: number }
   grenades?: Grenade[]
@@ -359,6 +370,7 @@ function translate(p: Motion, dx: number, dz: number) {
 }
 
 function takeOff(p: Motion) {
+  p.jumped = true
   p.vy = JUMP
   p.grounded = false
   p.coyote = p.jumpBuffer = 0
@@ -366,7 +378,14 @@ function takeOff(p: Motion) {
 
 export function move(p: Motion, i?: Input) {
   if (p.dashCooldown) p.dashCooldown--
-  if (i?.jump) p.jumpBuffer = JUMP_BUFFER
+  if (p.boostTicks) p.boostTicks++
+  if (i?.jump) {
+    if (p.grounded || !p.jumped) p.jumpBuffer = JUMP_BUFFER
+    else if (!p.boostTicks) {
+      p.vy = JUMP * 0.83
+      p.boostTicks = 1
+    }
+  }
   if (p.jumpBuffer && (p.grounded || p.coyote > 0)) takeOff(p)
   if (!p.grounded) {
     // Exact ballistic displacement per tick. Resolve landing after translation.
@@ -404,6 +423,8 @@ export function move(p: Motion, i?: Input) {
     p.y = floor
     p.vy = 0
     p.grounded = true
+    delete p.boostTicks
+    delete p.jumped
     if (p.jumpBuffer) takeOff(p)
   }
   if (p.grounded) p.coyote = COYOTE

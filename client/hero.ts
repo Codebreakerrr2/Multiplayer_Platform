@@ -1,4 +1,5 @@
 import { uniforms } from './team'
+import { SLASHES, SPIN_TICKS } from '../shared/game'
 import { HERO_SCALE } from '../shared/camera'
 import { Bone } from '@babylonjs/core/Bones/bone'
 import { Skeleton } from '@babylonjs/core/Bones/skeleton'
@@ -1574,12 +1575,18 @@ export function createHero(scene: Scene, slot: boolean | number) {
         pull = action === 'pull',
         core = action === 'core'
       const attack = push || pull || core || action === 'black' || action === 'fire' || action === 'lightning'
-      const technique = action === 'slash1' || action === 'slash2' || action === 'slash3' || action === 'cut'
+      const technique = action === 'cut' || action?.startsWith('slash')
+      const spin =
+        action === 'slash4' ? Math.min(1, Math.max(0, (age * HZ - SLASHES[4].windup) / SPIN_TICKS)) : 0
+      if (action === 'slash4') model.rotation.y = spin === 1 ? 0 : spin * Math.PI * 2
+      else
+        model.rotation.y =
+          Math.atan2(Math.sin(model.rotation.y), Math.cos(model.rotation.y)) * Math.max(0, 1 - dt * 28)
       const elemental = action === 'fire' || action === 'lightning'
       const timing = elemental ? POWERS[action].windup / HZ : 0
       const release = POWERS.cut.windup / HZ
       blade.sample(
-        elemental ? 'cut' : technique ? action : null,
+        elemental ? 'cut' : technique ? (action as Slash | 'cut') : null,
         elemental ? Math.min(age / timing, 1) * release + Math.max(0, age - timing) : age,
         dt,
       )
@@ -1597,6 +1604,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
       shadow.position.y = -altitude / HERO_SCALE
       shadow.visibility = 1 / (1 + altitude * 0.95)
       shadow.scaling.setAll(1 + 0.15 * altitude)
+      if (motion && technique && action) motion = { ...motion, stroke: action, spin }
       gait.pose(b, root, dt, speed, motion, dash, dead, windup, impact, action === 'hurt' ? age : -1)
       const frame = gait.tracks.values
       shadow.rotation.set(-gait.slope * Math.sin(root.rotation.y), 0, gait.slope * Math.cos(root.rotation.y))

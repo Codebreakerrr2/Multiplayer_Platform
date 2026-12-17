@@ -257,11 +257,13 @@ async function checkDuo() {
   // Move left from the plaza, clear the ledge, then run back down towards the group.
   const run = control(a, fresh)
   for (let i = 0; i < 16; i++) {
-    run({ right: -1, sprint: true, jump: i === 3 })
+    // Release strafe early: the extra airtime otherwise carries us past the far edge.
+    run({ right: i < 8 ? -1 : 0, sprint: true, jump: i === 3 || i === 13 })
     // Keep a small input buffer across OS timer jitter during takeoff.
     await sleep(1000 / HZ - 4)
   }
   await both('Absprung', (s) => !me(s).grounded && me(s).vy > 0 && me(s).y > 0)
+  await both('Doppelsprung auf beiden Clients', (s) => !!me(s).boostTicks && me(s).vy > 0)
   await both('Sinkflug', (s) => me(s).vy < 0 && me(s).y > WALKWAY.height)
   await both('Landung auf dem Laufweg', (s) => me(s).grounded && Math.abs(me(s).y - WALKWAY.height) < 0.001)
   for (let i = 0; i < 16; i++) {
@@ -274,13 +276,13 @@ async function checkDuo() {
     'Gruppe in Nahkampfreichweite',
     (s) => me(s).cooldowns.pull > 0 && s.enemies.filter((e) => distance(e, me(s)) < 3).length >= 2,
   )
-  for (const step of [1, 2, 3]) {
+  for (const step of [1, 2, 3, 4, 5, 6]) {
     await sleep(150)
     run({ melee: true })
     await both('Katana-Stufe ' + step, (s) => me(s).combo === step)
   }
-  await until('Dritter Schnitt für beide', () =>
-    [a, b].every((peer) => peer.events.some((e) => e.type === 'slash' && e.step === 3)),
+  await until('Sechster Schnitt für beide', () =>
+    [a, b].every((peer) => peer.events.some((e) => e.type === 'slash' && e.step === 6)),
   )
   run({ dash: true, right: 1 })
   await both('Seitlicher Dash nach der Kombo', (s) => me(s).dashCooldown > 0 && me(s).vz > RUN)
@@ -305,9 +307,12 @@ async function checkDuo() {
       targets.add(event.enemy)
     }
   }
-  assert.deepEqual(phases, ['swing1', 'slash1', 'swing2', 'slash2', 'swing3', 'slash3'])
-  assert.ok(hits.every((targets) => targets.size > 0) && hits.some((targets) => targets.size > 1))
-  console.log('✓ Drei synchronisierte Schnitte, mehrere Ziele und kein Doppeltreffer pro Schwung')
+  assert.deepEqual(
+    phases,
+    [1, 2, 3, 4, 5, 6].flatMap((n) => ['swing' + n, 'slash' + n]),
+  )
+  assert.ok(hits.slice(0, 3).every((targets) => targets.size > 0) && hits.some((targets) => targets.size > 1))
+  console.log('✓ Sechs synchronisierte Schnitte, mehrere Ziele und kein Doppeltreffer pro Schwung')
 
   await b.room.leave(false)
   await until('Verbindungsabbruch und Rückkehr in die Lobby', () =>

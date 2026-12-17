@@ -18,6 +18,9 @@ import {
   MIN_COOP,
   BLOCKS,
   SLASHES,
+  AIR_STRIKE,
+  SPIN_TICKS,
+  COMBO_SIZE,
   type Strike,
   groundAt,
   atRest,
@@ -250,7 +253,7 @@ function separate(enemies: Enemy[]) {
 interface Controls {
   queue: Input[]
   taps: number[]
-  swing?: { due: number; step: Strike; yaw: number }
+  swing?: { due: number; step: Strike; yaw: number; struck?: Set<number>; energy?: number }
   recover: number
   comboUntil: number
   invulnerable: number
@@ -461,7 +464,22 @@ export class Simulation {
     s.grenades = []
     s.kills = 0
     for (const key of powers) p.cooldowns[key] = 0
-    if (lab.drill === 3) this.spawn(84, -66, 'hammerBoss')
+    if (lab.drill === 4) {
+      for (const [x, z] of [
+        [2, -0.68],
+        [2, 0.68],
+        [-2.35, 0],
+        [-1.85, 1.66],
+        [-1.85, -1.66],
+        [0, 2.38],
+        [0, -2.38],
+        [3.77, 0],
+        [4.5, -1],
+        [4.5, 1],
+      ])
+        this.spawn(73 + x, -66 + z, 'driver')
+      this.spawn(78.1, -66, 'heavy')
+    } else if (lab.drill === 3) this.spawn(84, -66, 'hammerBoss')
     else if (lab.drill === 2) this.spawn(86, -66, 'fireMage')
     else
       for (let j = 0; j < (lab.drill === 0 ? 12 : 24); j++) {
@@ -632,8 +650,10 @@ export class Simulation {
     }
 
     if (c.swing && c.swing.due <= s.tick) {
-      this.slash(p, c.swing.step, c.swing.yaw)
-      c.swing = undefined
+      const swing = c.swing,
+        phase = s.tick - swing.due
+      this.slash(p, swing, phase)
+      if (swing.step !== 4 || phase >= SPIN_TICKS) c.swing = undefined
     }
     if (c.cast && c.cast.due <= s.tick) {
       if (s.practice || equipped(p, c.cast.power))
@@ -651,11 +671,15 @@ export class Simulation {
     // One active swing, two buffered presses. Movement is never locked.
     if (c.taps.length && s.tick >= c.recover && !p.dashLeft && !c.buffer) {
       c.taps.shift()
-      const step: Strike = p.combo === 1 ? 2 : p.combo === 2 ? 3 : 1
+      const step: Strike = p.grounded
+        ? (((p.combo % COMBO_SIZE) + 1) as Player['combo'] & Strike)
+        : AIR_STRIKE
       const { windup, duration, range } = SLASHES[step]
-      p.combo = step
       c.recover = s.tick + duration
-      c.comboUntil = c.recover + (step === 3 ? 0 : 12)
+      if (step !== AIR_STRIKE) {
+        p.combo = step
+        c.comboUntil = c.recover + 12
+      }
       c.swing = { step, due: s.tick + windup, yaw: p.yaw }
       this.events.push({ type: 'swing', player: p.id, step, yaw: p.yaw, range, ...at(p) })
       return
@@ -719,25 +743,76 @@ export class Simulation {
 
   // One authoritative overlap pass at the contact tick, using the current
   // position and committed facing. No enemy ID can be dealt damage twice.
-  private slash(p: Player, step: Strike, yaw: number) {
+  private slash(
+    p: Player,
+    swing: { step: Strike; yaw: number; struck?: Set<number>; energy?: number },
+    phase: number,
+  ) {
+    const { step, yaw } = swing
+    const spin = step === 4,
+      air = step === AIR_STRIKE
+    const heading = spin ? yaw + (phase * 2 * Math.PI) / SPIN_TICKS : yaw
     const spec = SLASHES[step]
-    const end = aimPoint(p, yaw, spec.range, 0)
-    this.events.push({ type: 'slash', player: p.id, step, yaw, range: distance(p, end), ...at(p) })
-    const dx = Math.sin(yaw),
-      dz = Math.cos(yaw)
+    if (!phase)
+      this.events.push({
+        type: 'slash',
+        player: p.id,
+        step,
+        yaw,
+        range: spin ? spec.range : distance(p, aimPoint(p, yaw, spec.range, 0)),
+        ...at(p),
+      })
+    const dx = Math.sin(heading),
+      dz = Math.cos(heading)
     let hits = 0
     for (const e of this.state.enemies) {
-      if (e.rise?.hidden || !e.hp || !clear(p, e) || Math.abs(p.y - (e.y + e.height)) > 1.45) continue
+      const drop = p.y - e.y - e.height
+      if (
+        e.rise?.hidden ||
+        !e.hp ||
+        swing.struck?.has(e.id) ||
+        drop < -1.45 ||
+        drop > (air ? 2.12 : 1.45) ||
+        !clear(p, e)
+      )
+        continue
       const d = distance(p, e)
       const ahead = (e.x - p.x) * dx + (e.z - p.z) * dz
-      if (d > spec.range || ahead < d * (step === 3 ? -0.12 : 0.12) - 0.4) continue
-      // Follow the authored left sweep, rising return and descending finish.
-      const angle = yaw + (step === 2 ? 1.29 : step === 1 ? -1.35 : -0.83)
-      this.launch(e, p.id, angle, step === 1 ? 0.95 : step === 2 ? 1.85 : 3.4, 0, step === 1 ? 7 : 12)
+      const cone = spin
+        ? 0.88
+        : step === 5
+          ? 0.56
+          : step === 6
+            ? 0.39
+            : air
+              ? 0.28
+              : step === 3
+                ? -0.12
+                : 0.12
+      if (
+        d > spec.range ||
+        ahead < d * cone - (spin ? 0 : 0.4) ||
+        (air && Math.hypot(d, Math.max(0, drop - 0.75)) > spec.range)
+      )
+        continue
+      if (spin) (swing.struck ??= new Set()).add(e.id)
+      const light = e.kind === 'runner' || e.kind === 'driver'
+      const angle = spin ? towards(p, e) + 0.7 : yaw + [0, -1.35, 1.29, -0.83, 0, 0.12, -0.14, 1.02][step]
+      const force = [0, 0.95, 1.85, 3.4, 2.25, 1.6, 14, 5][step]
+      this.launch(
+        e,
+        p.id,
+        angle,
+        force,
+        step === 5 && light ? 7.4 : step === 6 ? 3.9 : 0,
+        step === 5 && light ? 23 : step === 6 ? 20 : step === 1 ? 7 : 12,
+      )
       this.damage(e, p.id, 'katana', spec.damage, angle, step)
       hits++
     }
-    p.energy = Math.min(100, p.energy + Math.min(10, hits * 3) * (has(p, 'blade') ? 2 : 1))
+    const reward = Math.min(10 - (swing.energy ?? 0), hits * 3)
+    swing.energy = (swing.energy ?? 0) + reward
+    p.energy = Math.min(100, p.energy + reward * (has(p, 'blade') ? 2 : 1))
   }
 
   private firearm(p: Player, gun: Gun, i?: Input) {
@@ -1609,7 +1684,7 @@ export class Simulation {
         this.impulse(e, b)
         continue
       }
-      if (s.practice?.drill === 0) continue
+      if (s.practice?.drill === 0 || s.practice?.drill === 4) continue
       if (e.shocked && s.tick < e.shocked.stunUntil && !e.height) continue
       if (e.kind === 'fireMage') {
         if (castMagic(e, b, s, alive, () => waypoint(e, alive, this.via, this.valley), approach))

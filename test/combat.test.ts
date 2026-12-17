@@ -149,3 +149,55 @@ test('A lethal first contact and a surviving first contact can share one swing',
     [true, false],
   )
 })
+
+test('Six buffered strikes, a single hit per spin target, launch, finisher and wraparound', () => {
+  const { tick, events, sim, p, s } = duel()
+  s.enemies = []
+  const front = sim['spawn'](p.x - 1.6, p.z, 'driver'),
+    rear = sim['spawn'](p.x + 2, p.z, 'driver')
+  front.hp = rear.hp = 999
+  let peak = 0
+  for (let n = 0; n < 93; n++) {
+    const reply = tick({ melee: [0, 7, 18, 33, 49, 61, 79].includes(n) })
+    peak = Math.max(peak, front.height)
+    if (n === 60) assert.ok(front.height > 0)
+    if (n === 73) assert.ok(reply.some((e) => e.type === 'hit' && e.blade?.step === 6))
+  }
+  assert.deepEqual(
+    events.flatMap((e) => (e.type === 'slash' ? [e.step] : [])),
+    [1, 2, 3, 4, 5, 6, 1],
+  )
+  const spin = events.flatMap((e) => (e.type === 'hit' && e.blade?.step === 4 ? [e.enemy] : []))
+  assert.deepEqual(spin.sort(), [front.id, rear.id].sort())
+  assert.ok(peak > 1)
+})
+test('One click during ascent is one air cut. Landing leaves the ground sequence independent', () => {
+  const { tick, events, p } = duel()
+  for (let n = 0; n < 28; n++) tick({ jump: n === 0, melee: n === 2 })
+  assert.ok(p.grounded && p.combo === 0)
+  assert.deepEqual(
+    events.flatMap((e) => (e.type === 'slash' ? [e.step] : [])),
+    [7],
+  )
+  assert.equal(events.filter((e) => e.type === 'hit' && e.blade?.step === 7).length, 2)
+  assert.ok(tick({ melee: true }).some((e) => e.type === 'swing' && e.step === 1))
+})
+
+test('The air cut cannot reach the street at the top of a double jump', () => {
+  const { tick, events, p } = duel()
+  for (let n = 0; n < 23; n++) tick({ jump: n === 0 || n === 11, melee: n === 17 })
+  assert.ok(p.y > 2.65)
+  assert.ok(events.some((e) => e.type === 'slash' && e.step === 7))
+  assert.ok(!events.some((e) => e.type === 'hit' && e.source === 'katana'))
+})
+test('The rising cut lifts light bodies while a heavy stays grounded', () => {
+  const { tick, p, sim, s } = duel()
+  s.enemies = []
+  const driver = sim['spawn'](p.x - 1.6, p.z, 'driver'),
+    heavy = sim['spawn'](p.x - 1.6, p.z + 0.5, 'heavy')
+  heavy.hp = driver.hp = 999
+  for (let n = 0; n < 62; n++) tick({ melee: [0, 7, 18, 33, 49].includes(n) })
+  assert.ok(driver.height > 0.6)
+  assert.equal(heavy.height, 0)
+  assert.ok(heavy.hp < 999)
+})

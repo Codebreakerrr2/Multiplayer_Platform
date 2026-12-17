@@ -7,7 +7,7 @@ import { groundAt } from '../shared/level'
 import { Blood } from './blood'
 import { Trails } from './ribbons'
 import { dodge, footfall } from './footprints'
-import { bladeTrail, strikes } from './bladeTrails'
+import { isSlash, bladeTrail, strikes } from './bladeTrails'
 import type { Slash } from './heroBlade'
 import { createLens, type Rift, type Field } from './lens'
 import { DURATION, MAX_PLAYERS } from '../shared/game'
@@ -46,12 +46,17 @@ const duration = {
   slash1: 0.19,
   slash2: 0.19,
   slash3: 0.27,
+  slash4: 0.43,
+  slash5: 0.29,
+  slash6: 0.34,
+  slash7: 0.28,
+  boost: 0.29,
 }
 type Burst = keyof typeof duration
 type Contact = Point & { y?: number; airCut?: AirCut }
 type Cue =
   | { kind: 'edge'; tip: Vector3; step: number }
-  | { kind: Burst }
+  | { kind: Burst; anchor?: Contact }
   | { kind: 'windup'; action: Power | Slash; follow: Contact }
 type Pulse = Point &
   Cue & {
@@ -470,16 +475,25 @@ export function createEffects(scene: Scene) {
 
   return {
     blood: blood.hit,
+    cancelBlade(anchor: Contact) {
+      for (let i = pulses.length - 1; i >= 0; i--) {
+        const p = pulses[i]
+        if (
+          (p.kind === 'windup' && p.follow === anchor && isSlash(p.action)) ||
+          (p.kind === 'slash4' && p.anchor === anchor)
+        )
+          pulses.splice(i, 1)
+      }
+    },
     edge(tip: Vector3, hit: Point & { y: number; yaw: number }, step: number) {
       enqueue({ kind: 'edge', tip, step }, { ...hit, y: hit.y + 1.09 }, 0, 0, 0.105)
     },
-    burst(kind: Burst, point: Contact, yaw: number, range: number) {
-      enqueue({ kind }, point, yaw, range, duration[kind])
+    burst(kind: Burst, point: Contact, yaw: number, range: number, anchor?: Contact) {
+      enqueue({ kind, anchor }, point, yaw, range, duration[kind])
     },
     windup(action: Power | Slash, point: Contact, yaw: number) {
       if (action === 'core') return
-      const move =
-        action === 'slash1' || action === 'slash2' || action === 'slash3' ? strikes[action] : POWERS[action]
+      const move = isSlash(action) ? strikes[action] : POWERS[action]
       enqueue({ kind: 'windup', action, follow: point }, point, yaw, move.range, move.windup / HZ)
     },
     preview(point: Contact | null) {
@@ -507,6 +521,9 @@ export function createEffects(scene: Scene) {
         }
       })
       live.push(...hands)
+      for (const p of pulses)
+        if (p.kind === 'boost' && p.age < p.duration)
+          heat.push({ ...p, radius: 0.52, compression: 0, wave: Math.max(0.01, p.age / p.duration) })
       for (let i = 0; i < fields.length; i++) fields[i](lines, t, live[i])
       const waves = pulses
         .filter((p) => p.kind === 'collapse' && p.age < p.duration)
@@ -522,7 +539,7 @@ export function createEffects(scene: Scene) {
         // Keep the first flash visible even if the previous frame took longer than the cue.
         const u = Math.min(1, (p.age + Math.min(dt, 0.022)) / p.duration)
         // Preparation moves with the avatar. Released effects keep the impact origin.
-        lines.origin(p.kind === 'windup' ? p.follow : p, p.yaw)
+        lines.origin(p.kind === 'windup' ? p.follow : p.kind === 'slash4' && p.anchor ? p.anchor : p, p.yaw)
         switch (p.kind) {
           case 'edge': {
             // Carry the existing light trail from the posed tip to the first
@@ -540,7 +557,7 @@ export function createEffects(scene: Scene) {
           }
           case 'windup': {
             const action = p.action
-            if (action === 'slash1' || action === 'slash2' || action === 'slash3' || action === 'cut') {
+            if (isSlash(action) || action === 'cut') {
               bladeTrail(lines, action, (u - 1) * p.duration, p.range)
               if (action === 'cut') charge(lines, u, violet)
             } else charge(lines, u, tones[action])
@@ -549,6 +566,10 @@ export function createEffects(scene: Scene) {
           case 'slash1':
           case 'slash2':
           case 'slash3':
+          case 'slash4':
+          case 'slash5':
+          case 'slash6':
+          case 'slash7':
             bladeTrail(lines, p.kind, u * p.duration, p.range)
             break
           case 'push':
@@ -565,6 +586,24 @@ export function createEffects(scene: Scene) {
             break
           case 'dash':
             dodge(lines, u, p.range)
+            break
+          case 'boost':
+            orbit(lines, -0.22 * u, 0.22 + u * 1.11, 0.04, 0, tau, 0.15 * (1 - u), cyan, 1 - u)
+            for (let i = 0; i < 12; i++) {
+              const a = i * 2.4,
+                r = 0.22 + 0.76 * u
+              lines.spark(
+                Math.sin(a) * r,
+                -u * 0.48,
+                Math.cos(a) * r,
+                0.08 * Math.sin(a),
+                -0.33,
+                0.08 * Math.cos(a),
+                0.067,
+                ice,
+                1 - u,
+              )
+            }
             break
           case 'jump':
           case 'land':

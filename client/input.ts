@@ -28,7 +28,7 @@ export class Controls {
   private grenade = false
   private buy?: 'shotgun' | 'rifle' | 'mg'
   private reload = false
-  private jump = false
+  private jumps = 0
   private held = false
   private taps = 0
   private dash = false
@@ -60,7 +60,7 @@ export class Controls {
         if (e.code === 'KeyI') this.command = 'upgrade'
       }
       if (e.code === 'Space') {
-        this.jump = true
+        this.jumps = Math.min(2, this.jumps + 1)
         e.preventDefault()
       }
       if (e.code === 'ControlLeft' || e.code === 'KeyC') {
@@ -132,7 +132,8 @@ export class Controls {
     this.keys.clear()
     this.queued.length = 0
     this.taps = 0
-    this.active = this.fallback = this.jump = this.dash = false
+    this.jumps = 0
+    this.active = this.fallback = this.dash = false
     if (document.pointerLockElement === this.canvas) document.exitPointerLock()
   }
 
@@ -155,7 +156,7 @@ export class Controls {
       sprint,
       power: this.queued[0] ?? (this.keys.has('KeyF') ? 'push' : null),
       dash: this.dash,
-      jump: this.jump,
+      jump: this.jumps > 0,
       grenade: this.grenade,
       buy: this.buy,
       equip: this.equip,
@@ -171,7 +172,8 @@ export class Controls {
       this.equip = undefined
       this.reload = false
       this.queued.shift()
-      this.dash = this.jump = false
+      this.dash = false
+      if (this.jumps) this.jumps--
       if (this.taps) this.taps--
     }
     return input

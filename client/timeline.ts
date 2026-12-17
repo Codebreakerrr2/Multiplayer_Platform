@@ -49,6 +49,8 @@ export class Prediction {
       dashCooldown,
       dashYaw,
       jumpBuffer,
+      jumped: player.jumped,
+      boostTicks: player.boostTicks,
       coyote,
       grounded,
     }

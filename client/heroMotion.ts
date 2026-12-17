@@ -13,6 +13,9 @@ export type HeroMotion = {
   turn: number
   brake: number
   height?: number
+  boostTicks?: number
+  stroke?: string
+  spin?: number
 }
 
 const femur = Math.hypot(0.42, 0.015),
@@ -295,10 +298,37 @@ export class Gait {
     this.wave = clamp(0.5 + (frame[C.LeftFoot + 2] - frame[C.RightFoot + 2]) * 0.48) * 2 * drive - drive
     const wave = this.wave
     const shift = 0.055 * side * activity - 0.045 * turn
-    const hipYaw = frame[C.HipYaw] * (1 - 0.72 * air) + 0.08 * wave + 0.15 * side + 0.14 * turn
+    const second = (input?.boostTicks ?? 0) / 30
+    const coil = ease(second / 0.083) * (1 - ease((second - 0.083) / 0.12)) * air
+    const extend = ease((second - 0.09) / 0.09) * (1 - ease((second - 0.19) / 0.19)) * air
+    const spin = Math.sin(Math.PI * (input?.spin ?? 0))
+    const liftStrike = input?.stroke === 'slash5',
+      slam = input?.stroke === 'slash6',
+      dive = input?.stroke === 'slash7'
+    const torque = liftStrike
+      ? 0.32
+      : slam
+        ? 0.17
+        : dive
+          ? 0.4
+          : input?.stroke === 'slash2'
+            ? -0.19
+            : input?.stroke === 'slash1'
+              ? 0.21
+              : 0.12
+    const hipYaw =
+      (input?.stroke?.startsWith('slash') ? torque : 0) * (windup - impact) +
+      0.18 * coil +
+      frame[C.HipYaw] * (1 - 0.72 * air) +
+      0.08 * wave +
+      0.15 * side +
+      0.14 * turn
     Quaternion.RotationYawPitchRollToRef(hipYaw, 0, frame[C.HipRoll] * 0.72 - 0.075 * turn, this.rotation)
     const compression = land * clamp((0.9 - frame[C.HipY]) * 2.4)
     const dip =
+      (liftStrike ? 0.14 * windup : slam ? 0.15 * impact : 0) +
+      0.07 * coil -
+      0.062 * extend +
       0.045 * launch +
       0.085 * brake +
       0.11 * dash +
@@ -312,6 +342,8 @@ export class Gait {
     this.pelvis.set(frame[C.HipX] + shift, height - dip, frame[C.HipZ] + 0.047 * (launch - brake) * forward)
     this.twist = frame[C.Twist] * mix(0.62, 0.24, ninja) - 0.19 * side + 0.22 * turn
     this.lean =
+      0.31 * coil -
+      0.21 * extend +
       frame[C.Lean] *
         (1 - 0.67 * land) *
         (1 - 0.47 * brake) *
@@ -354,6 +386,10 @@ export class Gait {
       z = mix(z, frame[i + 2] + (k ? -0.14 : 0.23) * (1 - this.fall), tucked)
       y = mix(y, Math.max(0.102, frame[i + 1]), tucked)
       toe = mix(toe, frame[i + 4], tucked)
+      y += coil * (k ? 0.32 : 0.22) + spin * (k ? 0.14 : 0.03) + (dive && k ? 0.21 * windup : 0)
+      z += coil * (k ? 0.21 : -0.16) - extend * 0.14 + (slam ? -0.11 * s * impact : 0)
+      y = mix(y, 0.13, extend * 0.88)
+      toe += 0.45 * extend
       x = mix(x, s * (0.19 + 0.23 * lateral), dash)
       z = mix(z, -s * (0.28 - 0.16 * lateral), dash)
       y += 0.16 * dash * (s * (side || forward) < 0 ? 1 : 0)
@@ -398,6 +434,8 @@ export class Gait {
         clamp(0.7 * brake + 0.47 * Math.abs(turn)),
       )
       layers.arm(k, -s * 0.15, 0.74 * forward - s * 0.91 * side, s * (0.49 + 0.32 * lateral), -0.24, dash)
+      layers.arm(k, s * 0.28, -1.37, s * 0.61, -1.32, coil)
+      layers.arm(k, -s * 0.16, 0.54, s * 0.86, -0.28, extend)
       layers.arm(k, 0, -0.8, 0.45 * s, -0.27, dead)
     }
     this.pelvis.y = Math.min(ceiling, this.pelvis.y)

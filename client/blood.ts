@@ -108,7 +108,7 @@ export class Blood {
         const speed = d.speed * scale * (radial ? 1.33 : 1)
         const vx = Math.sin(angle) * speed,
           vz = Math.cos(angle) * speed
-        const vy = d.rise + (hit.blade?.step === 2 ? 0.88 : 0)
+        const vy = d.rise + (hit.blade?.step === 5 ? 2.3 : hit.blade?.step === 2 ? 0.88 : 0)
         const r = d.width * scale
         // Drag shortens the initial streak into a falling droplet.
         const x = vx * travel,

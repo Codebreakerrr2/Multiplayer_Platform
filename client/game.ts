@@ -46,6 +46,15 @@ import {
   type Snapshot,
 } from '../shared/game'
 
+function bladeSound(step: Strike, where?: Point) {
+  const clip = ([1, 1, 2, 3, 2, 1, 3, 2] as const)[step]
+  sound(`slash${clip}`, where, {
+    rate: [1, 1, 1, 1, 0.76, 1.23, 0.67, 1.15][step],
+    gain: step === 6 ? 1.28 : 1,
+  })
+  if (step === 4 || step === 7) sound('dash', where, { rate: step === 4 ? 0.94 : 1.26, gain: 0.45 })
+  if (step === 6) sound('collapse', where, { rate: 1.38, gain: 0.39 })
+}
 export function avatar(
   scene: Scene,
   partner: boolean,
@@ -59,6 +68,7 @@ export function avatar(
     facing = 0,
     first = true,
     grounded = true,
+    boosted = false,
     prevSpeed = 0,
     brake = 0,
     pivot = 0
@@ -79,6 +89,7 @@ export function avatar(
       model.reset()
       action = null
       first = grounded = true
+      boosted = false
       prevSpeed = brake = pivot = 0
       root.setEnabled(false)
     },
@@ -127,14 +138,31 @@ export function avatar(
           effects.burst('jump', { ...p, y: floor }, yaw, 1)
         }
       }
+      if (!first && p.boostTicks && !boosted && hp) {
+        sound('jump', where, { rate: 1.31, gain: 0.84 })
+        effects.burst('boost', p, yaw, 1)
+      }
+      boosted = !!p.boostTicks
       grounded = p.grounded
       first = false
-      if (action && action !== 'dead' && age > (action === 'core' ? 1.06 : 0.65)) action = null
+      if (
+        action &&
+        action !== 'dead' &&
+        age > (action === 'core' ? 1.06 : action?.startsWith('slash') ? 0.81 : 0.65)
+      )
+        action = null
       // Sprint into the travel direction. Keep strafes and dodges camera-relative
       // but retain the windup's facing through the contact frame.
       const moving = speed > 0.25
       const heading = Math.atan2(p.vx, p.vz)
-      const angle = action && age < 0.32 ? facing : sprint ? heading : moving ? yaw : root.rotation.y
+      const angle =
+        action && age < (action === 'slash4' ? 0.48 : 0.32)
+          ? facing
+          : sprint
+            ? heading
+            : moving
+              ? yaw
+              : root.rotation.y
       const diff = angle - root.rotation.y
       const turn = Math.atan2(Math.sin(diff), Math.cos(diff))
       // A hard change starts at the hips and shoulders. Limit the visual
@@ -150,6 +178,7 @@ export function avatar(
         brake = Math.max(brake, Math.min(1, (prevSpeed - speed) / 2))
       model.update(t, dt, speed, action, age, {
         grounded: p.grounded,
+        boostTicks: p.boostTicks,
         vy: p.vy,
         brake,
         height: Math.max(0, p.y - floor),
@@ -165,7 +194,7 @@ export function avatar(
       }
       brake = Math.max(0, brake - dt * 5.6)
       // Hold the opening pose until the swing arrives, even on a slow link.
-      age = anticipating && action === 'slash1' ? Math.min(0.03, age + dt) : age + dt
+      age = anticipating && (action === 'slash1' || action === 'slash7') ? Math.min(0.03, age + dt) : age + dt
       prevSpeed = speed
     },
   }
@@ -501,16 +530,16 @@ export async function makeGame(send: (input: Input) => void) {
       case 'slash': {
         actor?.contact(e.step, e.yaw)
         const name = `slash${e.step}` as const
-        if (bladeAudio.delete(e.player)) sound(name, where)
-        effects.burst(name, e, e.yaw, e.range)
+        if (bladeAudio.delete(e.player)) bladeSound(e.step, where)
+        effects.burst(name, e, e.yaw, e.range, e.step === 4 ? actor?.root.position : undefined)
         if (e.range < SLASHES[e.step].range - 0.16) {
           const wall = { x: e.x + Math.sin(e.yaw) * e.range, y: e.y + 1, z: e.z + Math.cos(e.yaw) * e.range }
           effects.burst('wall', wall, e.yaw, 1)
           sound('clang', wall)
         }
         if (self) {
-          kick = e.step === 3 ? 0.067 : 0.024
-          boom.impact(e.step === 3 ? 0.022 : 0.008)
+          kick = e.step === 6 ? 0.091 : e.step === 3 ? 0.067 : 0.024
+          boom.impact(e.step === 6 ? 0.044 : e.step === 3 ? 0.022 : 0.008)
         }
         break
       }
@@ -583,6 +612,7 @@ export async function makeGame(send: (input: Input) => void) {
         }
         break
       case 'dash':
+        if (actor) effects.cancelBlade(actor.root.position)
         bladeAudio.delete(e.player)
         if (!self) {
           actor?.play('dash', e.yaw)
@@ -698,7 +728,7 @@ export async function makeGame(send: (input: Input) => void) {
       !prediction.position.dashLeft &&
       performance.now() > anticipation
     ) {
-      local.play('slash1', input.yaw)
+      local.play(prediction.position.grounded ? 'slash1' : 'slash7', input.yaw)
       anticipation = performance.now() + 280
     }
     if (input.dash && prediction.position.dashLeft === DASH_TICKS - 1) {
@@ -765,7 +795,7 @@ export async function makeGame(send: (input: Input) => void) {
     pump()
     for (const [id, clip] of bladeAudio) {
       if (clip.due > now) continue
-      sound(`slash${clip.step}`, clip.where)
+      bladeSound(clip.step, clip.where)
       bladeAudio.delete(id)
     }
     el('resume').hidden = controls.modal || controls.active

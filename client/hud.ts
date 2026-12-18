@@ -234,6 +234,13 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     )
   }
   const extra: string[] = []
+  const activeUntil = (me.guardian?.until ?? 0) - state.tick
+  const wait = (me.guardian?.ready ?? 0) - state.tick
+  const guard = activeUntil > 0 ? 'Aktiv ' + Math.ceil(activeUntil / HZ) + ' s'
+    : !state.practice && !me.rageTicks && wait > 0 ? Math.ceil(wait / HZ) + ' s'
+    : !state.practice && !me.rageTicks && me.energy < 40 ? '40 Energie' : 'Bereit'
+  if (state.practice) display('boost', '[9] Glutwächter · ' + guard + (state.practice.enhanced ? ' · Schwarzsog' : ''))
+  else if (p?.owned.includes('guardian')) extra.push('<div><kbd>9</kbd>Glutwächter<span>' + guard + '</span></div>')
   const empty = [0, 1, 2].filter((i) => !p?.slots[i])
   for (const key of slots) {
     const active = key !== 'dash' && key !== 'push'

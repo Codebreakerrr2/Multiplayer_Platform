@@ -31,6 +31,7 @@ export class Controls {
   private quietUntil = 0
   private keys = new Set<string>()
   private equip?: Weapon
+  private summon = false
   private grenade = false
   private buy?: 'shotgun' | 'rifle' | 'mg'
   private reload = false
@@ -86,6 +87,7 @@ export class Controls {
       if (e.code === 'Digit1') this.equip = 'katana'
       if (e.code === 'Digit2') this.equip = 'pistol'
       if (e.code === 'Digit3') this.equip = 'shotgun'
+      if (e.code === 'Digit9') this.summon = true
       if (e.code === 'KeyX') this.grenade = true
       if (e.code === 'KeyH') this.buy = 'mg'
       if (e.code === 'Digit5') this.equip = 'mg'
@@ -137,6 +139,7 @@ export class Controls {
 
   release() {
     this.command = undefined
+    this.summon = false
     this.grenade = false
     this.buy = undefined
     this.equip = undefined
@@ -171,6 +174,7 @@ export class Controls {
       power: this.queued[0] ?? (!rage && this.keys.has('KeyF') ? 'push' : null),
       dash: this.dash,
       jump: this.jumps > 0,
+      summon: this.summon,
       grenade: this.grenade,
       buy: this.buy,
       equip: this.equip,
@@ -181,6 +185,7 @@ export class Controls {
     if (consume) {
       this.command = undefined
       this.decision = undefined
+      this.summon = false
       this.grenade = false
       this.buy = undefined
       this.equip = undefined

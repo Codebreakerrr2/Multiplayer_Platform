@@ -115,6 +115,7 @@ function valid(i: Input) {
       i.equip === 'rifle') &&
     (i.held === undefined || typeof i.held === 'boolean') &&
     (i.reload === undefined || typeof i.reload === 'boolean') &&
+    (i.summon === undefined || typeof i.summon === 'boolean') &&
     typeof i.melee === 'boolean' &&
     (i.power === null || powers.includes(i.power))
   )
@@ -448,6 +449,7 @@ export class Simulation {
     const s = this.state,
       lab = s.practice!
     delete p.rageTicks
+    delete p.guardian
     delete p.frozenTicks
     delete p.thawTick
     delete p.rageKills
@@ -638,6 +640,7 @@ export class Simulation {
         held: false,
         dash: false,
         jump: false,
+        summon: false,
         grenade: false,
         buy: undefined,
         equip: undefined,
@@ -669,6 +672,12 @@ export class Simulation {
           to: { ...q, y: groundAt(q.x, q.z) + 0.16, passages: p.passages },
         })
         p.grenades--
+      }
+      if (i.summon && !s.run?.bus?.departure && (s.practice || has(p, 'guardian')) &&
+          (p.guardian?.until ?? 0) <= s.tick &&
+          (s.practice || p.rageTicks || (p.energy >= 40 && (p.guardian?.ready ?? 0) <= s.tick))) {
+        if (!s.practice && !p.rageTicks) p.energy -= 40
+        p.guardian = { until: s.tick + 12 * HZ, ready: s.tick + 35 * HZ }
       }
       if (i.shrineCard && !c.swing && !c.cast && !i.revive) buyPower(s, p, i.shrineCard)
       if (i.buy && !c.swing && !c.cast) buy(s, p, i.buy, this.spawn.bind(this))
@@ -738,8 +747,9 @@ export class Simulation {
         p.combo = step
         c.comboUntil = c.recover + 12
       }
+      if (p.guardian && p.guardian.until > s.tick + windup) p.guardian.strike = s.tick + windup
       c.swing = { step, due: s.tick + windup, yaw: p.yaw }
-      this.events.push({ type: 'swing', player: p.id, step, yaw: p.yaw, range, ...at(p) })
+      this.events.push({ type: 'swing', player: p.id, step, yaw: p.yaw, range: p.guardian?.strike === s.tick + windup ? range * 2 : range, ...at(p) })
       return
     }
     if (p.weapon !== 'katana' && !p.dashLeft && s.tick >= c.recover && !c.buffer) {
@@ -817,7 +827,9 @@ export class Simulation {
     const spin = step === 4,
       air = step === AIR_STRIKE
     const heading = spin ? yaw + (phase * 2 * Math.PI) / SPIN_TICKS : yaw
-    const spec = SLASHES[step]
+    const base = SLASHES[step]
+    const empowered = p.guardian && p.guardian.until > this.state.tick
+    const spec = empowered ? { ...base, range: base.range * 2, damage: base.damage * 2 } : base
     this.breakIce(p, heading, spec.range, 'blade')
     if (!phase)
       this.events.push({
@@ -1752,10 +1764,12 @@ export class Simulation {
     const c = this.controls.get(p.id)!
     if (this.state.practice || p.progress?.draft?.rune || !p.hp || c.invulnerable > this.state.tick)
       return false
+    if (p.guardian && p.guardian.until > this.state.tick) return false
     p.hp = Math.max(0, p.hp - amount)
     if (!p.hp) {
       delete p.frozenTicks
       delete p.rageTicks
+      delete p.guardian
       if (this.state.run && !this.state.solo) {
         p.downed = true
         p.vx = p.vz = p.dashLeft = p.jumpBuffer = p.combo = p.reload = 0

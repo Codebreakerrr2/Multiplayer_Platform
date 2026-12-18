@@ -212,6 +212,13 @@ export const cards = {
     requires: [],
     effect: 'Regeneriere 15 statt 10 Energie pro Sekunde.',
   },
+  guardian: {
+    name: 'Glutwächter',
+    icon: 'blade',
+    kind: 'evolution',
+    requires: [],
+    effect: '[9] Beschwöre für 12 s einen Feuergeist. Macht unverwundbar und verdoppelt Reichweite und Schaden des Katanas. 40 Energie.',
+  },
   blade: {
     name: 'Klingenrausch',
     icon: 'blade',

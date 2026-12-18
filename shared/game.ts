@@ -68,6 +68,7 @@ export function canRevive(helper: Player, target: Player) {
 export interface Motion extends Position {
   downed?: boolean
   frozenTicks?: number
+  guardian?: { until: number; ready: number; strike?: number }
   rageTicks?: number
   vx: number
   vz: number
@@ -259,6 +260,7 @@ export interface Input {
   sprint: boolean
   dash: boolean
   jump: boolean
+  summon?: boolean
   grenade?: boolean
   shrineCard?: import('./progression').CardId
   buy?: Offer

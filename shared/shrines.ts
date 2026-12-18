@@ -36,7 +36,7 @@ export const shrines = [
   site('lightning', 132, -70, ...sky),
   site('blood', 158, -102, 'blood', 'veins'),
   site('push', 64, -96, 'force'),
-  site('blade', 89, -113, 'blade'),
+  site('blade', 89, -113, 'blade', 'guardian'),
   site('bolt', -7, -129, 'flow'),
   site('dash', 167, -129, 'haste'),
   site('cut', -260, -44, 'cut', 'rift'),
@@ -47,7 +47,7 @@ export const shrines = [
   site('blood', -417, -78, 'blood', 'veins'),
   site('pull', -269, -130, 'pull', 'reach'),
   site('push', -375, -81, 'force'),
-  site('blade', -304, -85, 'blade'),
+  site('blade', -304, -85, 'blade', 'guardian'),
   site('bolt', -243, -114, 'flow'),
   site('dash', -312, -56, 'haste'),
 ]

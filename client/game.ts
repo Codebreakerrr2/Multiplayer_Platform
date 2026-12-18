@@ -20,6 +20,7 @@ import { crowd } from './crowd'
 import { ElementFX } from './elements'
 import { createEffects } from './effects'
 import { Controls } from './input'
+import { guardians } from './guardian'
 import { storm } from './storm'
 import { weatherMode } from './weatherMode'
 import { Boom } from './camera'
@@ -237,6 +238,7 @@ export async function makeGame(send: (input: Input) => void) {
     (key) => new URLSearchParams(location.search).get(key) === '1',
   )
   if (valley) await (await import('./roadside')).roadside(scene)
+  const spirits = guardians(scene)
   const weather = valley ? storm(scene, software || quality.value === 'low') : undefined
   const environment = buildWorld(scene, valley)
   const effects = createEffects(scene)
@@ -867,6 +869,8 @@ export async function makeGame(send: (input: Input) => void) {
       : me.hp || me.downed
         ? prediction.sample(input, debt)
         : me
+    spirits.begin()
+    spirits.pose(me, hero, controls.yaw, clock)
     local.pose(hero, me, controls.pitch, controls.yaw, t, dt, now < anticipation)
     let eye = hero,
       yaw = controls.yaw,
@@ -876,6 +880,7 @@ export async function makeGame(send: (input: Input) => void) {
       const before = a.players.find((p) => p.id === teammate.id) ?? teammate
       const after = b.players.find((p) => p.id === teammate.id) ?? teammate
       const partner = blendPlayer(before, after, alpha)
+      spirits.pose(teammate, partner, partner.yaw, clock)
       actors.get(teammate.id)!.pose(partner, teammate, partner.pitch, partner.yaw, t, dt)
       if (teammate === watching) {
         eye = partner
@@ -883,6 +888,7 @@ export async function makeGame(send: (input: Input) => void) {
         pitch = partner.pitch
       }
     }
+    spirits.end()
     const sprint = eye.grounded && !eye.dashLeft && Math.hypot(eye.vx, eye.vz) > RUN + 0.7
     const view = boom.pose(eye, yaw, pitch, sprint, dt, t)
     camera.position.set(view.x, view.y, view.z)

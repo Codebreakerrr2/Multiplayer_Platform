@@ -151,6 +151,7 @@ export interface Enemy extends Position {
   blackBurning?: { owner: string; until: number; next: number }
   burning?: { owner: string; until: number; next: number; spread: boolean }
   shocked?: { until: number; stunUntil: number; amplified: boolean }
+  fang?: boolean
   storm?: boolean
   id: number
   kind: import('./crew').CrewRole

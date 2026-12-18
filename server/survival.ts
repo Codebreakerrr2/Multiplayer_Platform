@@ -315,6 +315,7 @@ function deploy(s: Snapshot, spawn: Spawn, roles: CrewRole[], storm = false) {
       d.spawning = (d.spawning ?? 0) + 1
       if (storm) {
         const e = s.enemies.at(-1)!
+        delete e.fang
         e.storm = true
         e.hp = e.maxHp = s.solo ? 390 : 560
         run.tempest!.remaining--

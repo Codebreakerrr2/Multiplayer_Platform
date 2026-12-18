@@ -73,6 +73,7 @@ test('Five cleared waves bring the coach, including a boss, independent of the o
   advance(sim, 16 * HZ + 1)
   assert.equal(s.run!.wave, 6)
   assert.ok(s.enemies.some((e) => e.kind === 'frostMage'))
+  assert.equal(s.enemies.filter((e) => e.fang).length, 1)
   assert.ok(s.players[0].x < -200)
   assert.ok(s.enemies.length)
   for (const wave of [6, 7, 8, 9, 10, 11]) {
@@ -232,6 +233,7 @@ test('Bus waits for everyone including downed players and transports the party t
   advance(sim, 8 * HZ)
   assert.equal(s.run!.wave, 6)
   assert.ok(s.enemies.some((e) => e.kind === 'frostMage'))
+  assert.equal(s.enemies.filter((e) => e.fang).length, 1)
   assert.ok(s.players.every((p) => p.x < -200))
 })
 
@@ -262,6 +264,7 @@ test('West exit opens after five, four players enter through the aisle with move
   advance(sim, 16 * HZ)
   assert.equal(s.run!.wave, 6)
   assert.ok(s.enemies.some((e) => e.kind === 'frostMage'))
+  assert.equal(s.enemies.filter((e) => e.fang).length, 1)
   assert.equal(new Set(s.players.map((p) => p.z)).size, 4)
   assert.ok(s.players.every((p) => walkable(p)))
   assert.ok(s.enemies.every((e) => walkable(e)))

@@ -63,12 +63,13 @@ export function hazards(scene: Scene) {
       const judge = s.enemies.find((e) => e.kind === 'hammerBoss' && !e.storm)
       panel.hidden = !judge
       if (judge) {
+        title.textContent = judge.fang ? 'REISSZAHN  �  FROSTWACHT' : 'EISENRICHTER'
         const e = judge
         const exposed = (e.exposedUntil ?? 0) > tick
         const msg = exposed ? 'VERWUNDBAR' : ''
         if (caption.textContent !== msg) caption.textContent = msg
         bar.style.transform = 'scaleX(' + e.hp / e.maxHp! + ')'
-        bar.style.background = exposed ? '#ffd386' : '#ee633b'
+        bar.style.background = exposed ? '#ffd386' : e.fang ? '#61dbff' : '#ee633b'
       }
       for (const e of s.enemies) {
         if (e.kind !== 'spitter' || !e.aim) continue

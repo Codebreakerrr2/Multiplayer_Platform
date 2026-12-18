@@ -523,7 +523,10 @@ export class Simulation {
       pulled: false,
     }
     if (kind === 'hammerBoss') {
-      e.hp = e.maxHp = this.state.solo ? builds.hammerBoss.hp : 1100
+      if ((this.state.run?.wave ?? 0) >= 6) {
+        e.fang = true
+        e.hp = e.maxHp = 1180 + 520 * Math.max(0, this.state.players.length - 1)
+      } else e.hp = e.maxHp = this.state.solo ? builds.hammerBoss.hp : 1100
       this.events.push({ type: 'attack', enemy: e.id, cue: 'bell', ...at(e) })
     }
     this.state.enemies.push(e)
@@ -1543,6 +1546,69 @@ export class Simulation {
     this.endVerdict(e, b, !landed)
   }
 
+  private hunt(e: Enemy, b: Brain, players: Player[]) {
+    const tick = this.state.tick
+    if (e.charge) {
+      const x = e.x,
+        z = e.z
+      strikeStep(e, 0.51)
+      if (--e.charge === 0 || (x === e.x && z === e.z)) {
+        e.impactTick = tick
+        let hit = false
+        for (const p of players)
+          if (distance(e, p) < 3.15 && clear(e, p) && Math.abs(e.y - p.y) < 1.55)
+            hit = this.meleeHit(e, b, p, 39) || hit
+        this.events.push({ type: 'attack', enemy: e.id, cue: 'quake', ...at(e) })
+        this.endVerdict(e, b, !hit)
+        b.recovery = hit ? 13 : 24
+        if (!hit) e.exposedUntil = tick + 24
+      }
+      return
+    }
+    if (e.attacking) {
+      if (--b.strike > 0) return
+      if (e.verdict === 'rush') {
+        e.charge = Math.max(1, Math.round(distance(e, e.aim!) / 0.51))
+        this.events.push({ type: 'attack', enemy: e.id, cue: 'stampede', ...at(e) })
+      } else {
+        let hit = false
+        for (const p of players)
+          if (
+            distance(e, p) < 3.1 &&
+            clear(e, p) &&
+            Math.abs(e.y - p.y) < 1.7 &&
+            Math.cos(towards(e, p) - e.yaw) > -0.1
+          )
+            hit = this.meleeHit(e, b, p, 28) || hit
+        e.impactTick = tick
+        this.events.push({ type: 'attack', enemy: e.id, cue: 'swoop', ...at(e) })
+        this.endVerdict(e, b, !hit)
+      }
+      return
+    }
+    if (b.recovery) {
+      b.recovery--
+      return
+    }
+    const q = waypoint(e, players, this.via, this.valley)
+    if (!q) return
+    const d = distance(e, q)
+    e.yaw = towards(e, q)
+    const leap = d > 5 && d <= 12 && tick >= (b.sprintReady ?? 0)
+    if ('id' in q && (leap || d <= 2.75)) {
+      e.verdict = leap ? 'rush' : 'sweep'
+      e.aim = { x: q.x, z: q.z, y: groundAt(q.x, q.z) }
+      e.attacking = true
+      e.attackStart = tick
+      e.attackTicks = b.strike = leap ? 13 : 6
+      if (leap) b.sprintReady = tick + 95
+      return
+    }
+    const before = { x: e.x, z: e.z }
+    approach(e, q, e.hp < e.maxHp! * 0.45 ? 9.6 : 7.8)
+    e.travel = (e.travel ?? 0) + distance(before, e)
+  }
+
   private judge(e: Enemy, b: Brain, players: Player[]) {
     const s = this.state
     if (b.nudge) {
@@ -1911,10 +1977,11 @@ export class Simulation {
           this.events.push({ type: 'attack', enemy: e.id, cue: 'conjure', ...at(e) })
         continue
       }
-      if (e.kind === 'hammerBoss') this.judge(e, b, alive)
+      if (e.fang) this.hunt(e, b, alive)
+      else if (e.kind === 'hammerBoss') this.judge(e, b, alive)
       else if (e.kind === 'spitter') this.spitter(e, b, waypoint(e, alive, this.via, this.valley))
       else this.pursue(e, b, alive, this.via)
-      if (!e.storm && !e.falling && !e.height && !e.charge) this.contact(e, b, alive)
+      if (!e.fang && !e.storm && !e.falling && !e.height && !e.charge) this.contact(e, b, alive)
     }
     tickMagic(
       s,

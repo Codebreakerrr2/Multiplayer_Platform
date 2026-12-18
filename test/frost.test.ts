@@ -145,3 +145,25 @@ test('Co-op partner can intercept a bolt aimed at another player exactly once', 
   assert.equal(breaks, 1)
   assert.ok(s.players.every((p) => p.hp === 100 && !p.frozenTicks))
 })
+test('Reisszahn commits to a leap and can miss', () => {
+  for (const dodge of [false, true]) {
+    const sim = new Simulation(true, false, false, true)
+    sim.add('a')
+    sim.ready('a')
+    const s = sim.state,
+      p = s.players[0]
+    s.enemies = []
+    s.run!.wave = 6
+    s.run!.director!.next = 10000
+    Object.assign(p, { x: -257, z: -68 })
+    const e = sim['spawn'](p.x + 10 * Math.sin(-0.61), p.z + 10 * Math.cos(-0.61), 'hammerBoss')
+    assert.ok(e.fang && e.hp > builds.hammerBoss.hp)
+    sim['brains'].get(e.id)!.sprintReady = 0
+    sim.step()
+    assert.equal(e.verdict, 'rush')
+    if (dodge) p.z -= 5
+    for (let i = 0; i < 36; i++) sim.step()
+    assert.equal(p.hp, dodge ? 100 : 61)
+    if (dodge) assert.ok(e.exposedUntil! > s.tick)
+  }
+})

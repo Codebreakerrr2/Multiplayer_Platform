@@ -6,7 +6,11 @@ import { sliceLifetime, type Landing } from './katanaFall'
 import { blend } from './timeline'
 import { visibility } from './camera'
 
-type Actor = ReturnType<typeof createActor>
+import { frostFang } from './frostFang'
+type Actor = Pick<
+  ReturnType<typeof createActor>,
+  'root' | 'update' | 'dispose' | 'react' | 'resistCore' | 'detachHead' | 'split'
+>
 type Body = Actor & {
   head?: ReturnType<Actor['detachHead']>
   pieces?: ReturnType<Actor['split']>
@@ -52,7 +56,11 @@ export function crowd(scene: Scene, land: Landing = () => {}) {
         pose.height = enemy.height + ((after?.height ?? enemy.height) - enemy.height) * alpha
         let actor = bodies.get(enemy.id)
         if (!actor) {
-          actor = { ...createActor(scene, enemy.kind, enemy.id, enemy.storm), age: 0, pose }
+          actor = {
+            ...(enemy.fang ? frostFang(scene) : createActor(scene, enemy.kind, enemy.id, enemy.storm)),
+            age: 0,
+            pose,
+          }
           bodies.set(enemy.id, actor)
           const pending = impacts.get(enemy.id)
           if (pending) {

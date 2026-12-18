@@ -1,7 +1,14 @@
 import type { Scene } from '@babylonjs/core/scene'
 import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
+import { snowCountry } from './snowCountry'
 import { Scenery } from './scenery'
-import { platform as z0, frostX as X, fortBuildings, fortArchitecture } from '../shared/valley'
+import {
+  platform as z0,
+  frostX as X,
+  fortBuildings,
+  fortArchitecture,
+  fortBattlements,
+} from '../shared/valley'
 import { busX } from '../shared/coach'
 import type { Run } from '../shared/survival'
 import { HZ } from '../shared/game'
@@ -75,7 +82,7 @@ function coach() {
 }
 function fortress() {
   const g = new Scenery()
-  g.box(X, -0.23, z0, 70, 0.44, 70, 0x9cadbe)
+  snowCountry(g)
   for (const b of fortBuildings) {
     for (let i = 0; i < 10; i++) {
       const a = (i * Math.PI) / 5
@@ -95,15 +102,15 @@ function fortress() {
     const { x, z, hx, hz, height: h } = b
     const w = hx * 2,
       d = hz * 2
-    if (i >= fortBuildings.length + 4) {
+    if (i >= fortBuildings.length + fortBattlements.length) {
       g.box(x, h / 2, z, w, h, d, iron)
       g.box(x, h, z, w + 0.25, 0.22, d + 0.25, snow)
       for (const y of [0.23, h - 0.38]) g.box(x, y, z, w + 0.11, 0.16, d + 0.11, brass)
       continue
     }
     if (i >= fortBuildings.length && x > X + 30) {
-      for (const s of [-1, 1]) g.box(x, h / 2, z + s * 18, w, h, 28, stone)
-      g.box(x, 7, z, w, 4, 8, stone)
+      for (const s of [-1, 1]) g.box(x, h / 2, z0 + s * 17, w, h, 26, stone)
+      g.box(x, 7, z0, w, 4, 8, stone)
       continue
     }
     const tower = i >= 5 && i < 9
@@ -196,15 +203,6 @@ export function frostPass(scene: Scene, paint: ShaderMaterial) {
       road.taper(x, -4, z0 + s * 15, h + 4, 10, 3, stone, 7)
       road.taper(x, h, z0 + s * 15, h * 0.63, 3.01, 0.04, snow, 7)
     }
-  }
-  for (let j = 0; j < 36; j++) {
-    const x = X + 61 * Math.cos(j * 2.4),
-      z = z0 + 61 * Math.sin(j * 2.4),
-      h = 19 + (j % 7) * 4
-    // Keep the entire footprint of each peak outside the pass, including the shoulders.
-    if (x + 18 > X + 24 && Math.abs(z - z0) < 18 + 5) continue
-    road.taper(x, -6, z, h, 18, 6, stone, 7)
-    road.taper(x, h - 6, z, h * 0.45, 6, 0.02, snow, 7)
   }
   for (const s of [-1, 1]) road.box(-24, 4, z0 + s * 4.52, 1.63, 8, 1.2, iron)
   road.box(-24, 7.6, z0, 1.64, 1.32, 10, stone)

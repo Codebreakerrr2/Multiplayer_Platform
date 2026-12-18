@@ -55,7 +55,7 @@ export function runHud(s: Snapshot, p: Player) {
     bell: 'Eisenrichter   ·   ' + trialSeconds + ' s   ·   +' + trialReward + ' ◆ pro Person',
   }
   if (gate && !run.unlocked?.[gate.id]) prompt = label(gate.id, 'G') + '   ·   Öffnet für alle'
-  else if (nearby(p, 'heart') && run.opened && !w.heart)
+  else if (nearby(p, 'heart') && (run.opened || run.wave > 5) && !w.heart)
     prompt = label('heart', 'G') + '   ·   150 LP & Heilung'
   else if (service) {
     const o = services[service],
@@ -100,7 +100,7 @@ export function runHud(s: Snapshot, p: Player) {
         Math.round(distance(p, { x: -10, z: -60 })) +
         ' m'
     : run.wave > 5
-      ? 'FROSTWACHT   ·   [M] Karte'
+      ? district(p.x, p.z) + '   ·   [M] Karte'
       : [
           district(p.x, p.z) + '   [M] Karte',
           gate && run.unlocked?.[gate.id] && !(p.passages! & gate.bit)

@@ -44,7 +44,8 @@ export class ValleyRoutes {
     for (const p of players)
       for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i]
-        if (clear(p, n, BODY - 0.0001)) this.cost[i] = Math.min(this.cost[i], distance(n, p))
+        if (p.x < -150 === n.x < -150 && clear(p, n, BODY - 0.0001))
+          this.cost[i] = Math.min(this.cost[i], distance(n, p))
       }
     for (;;) {
       let best = Infinity,

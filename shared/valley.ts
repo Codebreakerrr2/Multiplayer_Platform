@@ -313,6 +313,14 @@ export function valleyWalls(mask: number) {
 }
 export function district(x: number, worldZ: number) {
   const z = worldZ - platform
+  if (x < -150) {
+    const u = x - frostX
+    if (u >= -31 && z >= -31) return 'FROSTWACHT'
+    if (u >= -31) return 'EISHAFEN'
+    if (u >= -84) return z > -41 ? 'TANNMARKT' : 'GLUTHÜTTE'
+    if (u >= -100) return z > -41 ? 'KRONENBRÜCKE' : 'KETTENSTEG'
+    return z > -41 ? 'MONDKLOSTER' : 'WINDMÜHLE'
+  }
   if (x > 108) return z < -35 ? 'WINDHOF' : z < -13 && x > 127 ? 'MAISFELD' : 'KRAFTWERK'
   if (x < 48 && z < -54) return x < 19 ? 'DINER' : 'TANKSTELLE'
   if (x < -14 && z < -9) return 'WALDTUNNEL'
@@ -336,16 +344,129 @@ export const fortBuildings: Solid[] = [
   solid([7, 20, -30, -21], 9),
   ...[-16, 16].flatMap((x) => [-15, 15].map((z) => solid([x - 2, x + 2, z - 2, z + 2], 16))),
 ].map((b) => ({ ...b, x: b.x + frostX }))
+export const winterBounds = { west: -178, east: 30, south: -84, north: 26 }
+function winter(r: Rect, h: number) {
+  const b = solid(r, h)
+  b.x += frostX
+  return b
+}
+export const fortBattlements = [
+  winter([-32, -30, -32, -26], 9),
+  winter([-32, -30, -18, 28], 9),
+  winter([30, 32, -32, 28], 9),
+  winter([-32, 32, 26, 28], 9),
+  winter([-32, -6, -32, -30], 9),
+  winter([4, 32, -32, -30], 9),
+]
+export const winterRoads: XY[][] = [
+  [
+    [-8, -17],
+    [-23, -18],
+    [-28, -22],
+    [-47, -22],
+    [-61, -17],
+    [-78, -20],
+    [-108, -20],
+    [-131, -14],
+    [-151, -20],
+    [-163, -30],
+    [-163, -60],
+    [-143, -67],
+    [-113, -67],
+    [-77, -67],
+    [-59, -61],
+    [-38, -65],
+    [-1, -65],
+    [16, -58],
+  ],
+  [
+    [-1, -14],
+    [-1, -65],
+  ],
+  [
+    [-61, -17],
+    [-61, -42],
+    [-59, -61],
+  ],
+  [
+    [-131, -14],
+    [-131, -40],
+    [-143, -67],
+  ],
+  [
+    [-47, -22],
+    [-48, 8],
+    [-75, 8],
+    [-78, -20],
+  ],
+  [
+    [-108, -20],
+    [-109, 8],
+    [-151, 8],
+    [-151, -20],
+  ],
+]
+export const winterPlaces: [string, number, number][] = [
+  ['FROSTWACHT', 0, 20],
+  ['TANNMARKT', -60, 18],
+  ['MONDKLOSTER', -130, 20],
+  ['WINDMÜHLE', -141, -79],
+  ['GLUTHÜTTE', -55, -78],
+  ['EISHAFEN', 1, -79],
+]
+export const winterHouses = [
+  winter([-57, -41, 13, 23], 7),
+  winter([-79, -66, 13, 22], 5),
+  winter([-73, -57, -9, 3], 6),
+  winter([-45, -35, -13, 1], 7),
+  winter([-79, -68, -39, -28], 7),
+  winter([-54, -38, -41, -30], 5),
+  winter([-146, -117, 12, 24], 13),
+  winter([-148, -139, -9, 3], 15),
+  winter([-124, -115, -9, 3], 15),
+  winter([-174, -157, -14, 5], 8),
+  winter([-124, -105, -39, -28], 8),
+  winter([-156, -139, -37, -27], 6),
+  winter([-158, -146, -56, -44], 9),
+  winter([-131, -112, -61, -50], 6),
+  winter([-133, -115, -83, -73], 5),
+  winter([-81, -68, -59, -47], 9),
+  winter([-53, -35, -57, -46], 8),
+  winter([-68, -49, -83, -72], 5),
+  winter([-28, -12, -55, -42], 6),
+  winter([9, 24, -50, -38], 7),
+  winter([10, 26, -79, -66], 6),
+]
+export const winterRocks = [
+  winter([-99, -85, -84, -72], 8),
+  winter([-99, -85, -62, -25], 9),
+  winter([-99, -85, -15, 26], 11),
+  winter([-174, -141, -43, -39], 9),
+  winter([-124, -102, -47, -43], 7),
+  winter([-84, -68, -45, -41], 8),
+  winter([-32, -28, -57, -30], 8),
+  winter([-33, -29, -84, -72], 7),
+  winter([-177, -170, -76, -48], 8),
+]
+export const winterStations = {
+  shotgun: winter([-9, -7, -13, -11], 2.7),
+  ammo: winter([-54, -52, -15, -13], 2),
+  generator: winter([-76, -74, -64, -62], 3),
+  forge: winter([-48, -46, -62, -60], 3),
+  heart: winter([-138, -136, -5, -3], 3),
+}
 export const fortArchitecture = [
   ...fortBuildings,
-  ...[-1, 1].flatMap((s) =>
-    [solid([s * 31 - 1, s * 31 + 1, -32, 32], 9), solid([-32, 32, s * 31 - 1, s * 31 + 1], 9)].map((b) => ({
-      ...b,
-      x: b.x + frostX,
-    })),
-  ),
+  ...fortBattlements,
   ...[-10, -3, 4, 11].map((z) => solid([frostX - 14, frostX - 12, z - 1, z + 1], 6)),
   solid([frostX + 19, frostX + 23, -12, -8], 3),
   solid([frostX + 6, frostX + 10, 6, 9], 2),
 ]
-export const fortWalls = [...fortArchitecture, ...shrineBlocks(true)]
+export const fortWalls = [
+  winter([-18, -14, -81, -75], 2),
+  ...fortArchitecture,
+  ...winterHouses,
+  ...winterRocks,
+  ...Object.values(winterStations),
+  ...shrineBlocks(true),
+]

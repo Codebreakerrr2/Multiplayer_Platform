@@ -16,6 +16,7 @@ import {
 } from '../shared/game'
 import {
   offers,
+  winterStation,
   isService,
   reserves,
   trialSeconds,
@@ -60,8 +61,8 @@ export function buy(
   if (w.marks < item.price || p.y > 1.3) return
   if (isService(id)) {
     // No requests through walls, from another district, or from the back of a building.
-    const d = distance(p, item)
-    const fixture = offers[id]
+    const fixture = p.x < -150 ? winterStation(id)! : offers[id]
+    const d = distance(p, fixture)
     const edge = (u: number, v: number, r: number) => v + Math.max(-r - 0.01, Math.min(r + 0.01, u - v))
     if (
       d < 0.1 ||

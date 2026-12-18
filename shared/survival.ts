@@ -1,4 +1,4 @@
-import { fixtures, passages, doors, platform, type Passage } from './valley'
+import { winterStations, fixtures, passages, doors, platform, type Passage } from './valley'
 import { HZ, type Player, type Point, type Gun } from './game'
 import type { CrewRole } from './crew'
 
@@ -146,8 +146,13 @@ export function available(run: Run, p: Player, id: Offer, tick = 0) {
   if (isDoor(id)) return !run.unlocked?.[id]
   return id === 'heart' ? !p.wallet?.heart : p.wallet?.gun !== id
 }
+export function winterStation(id: Offer) {
+  if (id === 'rifle' || id === 'mg') return winterStations.shotgun
+  return Object.hasOwn(winterStations, id) ? winterStations[id as keyof typeof winterStations] : undefined
+}
 export function nearby(p: Point, id: Offer) {
-  const o = offers[id]
+  const o = p.x < -150 ? winterStation(id) : offers[id]
+  if (!o) return false
   const x = Math.abs(p.x - o.x),
     z = Math.abs(p.z - o.z)
   if ('alongX' in o) return o.alongX ? x <= 4.3 && z < 4 : z <= 4.3 && x < 4

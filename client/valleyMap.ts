@@ -1,5 +1,5 @@
 import { orders, shrines } from '../shared/shrines'
-import { frostX, fortArchitecture } from '../shared/valley'
+import { frostX, fortWalls, winterRoads, winterPlaces, winterStations } from '../shared/valley'
 import { paths } from './icons'
 import { uniforms } from './team'
 import type { Snapshot, Player } from '../shared/game'
@@ -35,16 +35,29 @@ export function valleyMap(s: Snapshot, self: Player) {
   c.fillStyle = '#11151b'
   c.fillRect(0, 0, 1440, 826)
   const fort = s.run!.wave > 5
-  const x = (a: number) => (fort ? 490 + (a - frostX) * 11 : 282 + a * 6),
-    z = (a: number) => (fort ? 410 - a * 11 : 207 - a * 6)
+  canvas.setAttribute(
+    'aria-label',
+    fort ? 'Schneeland – Wege, Kaufstellen und Gruppe' : 'Aschental – Straßen, Gruppenposition und Tore',
+  )
+  const x = (a: number) => (fort ? 907 + (a - frostX) * 4.85 : 282 + a * 6),
+    z = (a: number) => (fort ? 259 - a * 4.85 : 207 - a * 6)
   if (fort) {
     c.fillStyle = '#33475f'
-    c.fillRect(x(frostX - 30), z(30), 660, 660)
+    c.fillRect(x(frostX - 178), z(26), 208 * 4.85, 110 * 4.85)
+    c.lineWidth = 28
+    c.strokeStyle = '#8197ac'
+    c.lineJoin = 'round'
+    for (const path of winterRoads) {
+      c.beginPath()
+      for (const [a, b] of path) c.lineTo(x(frostX + a), z(b))
+      c.stroke()
+    }
+    c.lineWidth = 1
     c.strokeStyle = '#6584a4'
     c.fillStyle = '#121d2c'
-    for (const b of fortArchitecture) {
-      c.fillRect(x(b.x - b.hx), z(b.z - platform + b.hz), b.hx * 22, b.hz * 22)
-      c.strokeRect(x(b.x - b.hx), z(b.z - platform + b.hz), b.hx * 22, b.hz * 22)
+    for (const b of fortWalls) {
+      c.fillRect(x(b.x - b.hx), z(b.z - platform + b.hz), b.hx * 9.7, b.hz * 9.7)
+      c.strokeRect(x(b.x - b.hx), z(b.z - platform + b.hz), b.hx * 9.7, b.hz * 9.7)
     }
   } else {
     c.save()
@@ -145,6 +158,19 @@ export function valleyMap(s: Snapshot, self: Player) {
     c.stroke(new Path2D(paths[order]))
     c.restore()
   }
+  if (fort) {
+    for (const [name, a, b] of winterPlaces) label(name, x(frostX + a), z(b), 17)
+    for (const [i, o] of Object.values(winterStations).entries())
+      label(
+        ['Waffen', 'Munition', 'Generator', 'Schmiede', 'Titanherz'][i],
+        x(o.x) + (i === 4 ? -23 : 0),
+        z(o.z - platform) + 9,
+        15,
+        '#96ffd7',
+      )
+    label('Kronenbrücke', x(frostX - 92), z(-20), 14)
+    label('Kettensteg', x(frostX - 92), z(-67), 14)
+  }
   const sites = shrines.filter((a) => a.fort === fort)
   for (const [i, site] of sites.entries()) {
     const u = x(site.x),
@@ -152,9 +178,9 @@ export function valleyMap(s: Snapshot, self: Player) {
     seal(u, v, site.order)
     if (fort) {
       const y = 114 + i * 56
-      seal(942, y, site.order)
+      seal(1102, y, site.order)
       c.textAlign = 'left'
-      label(orders[site.order][0], 978, y + 7, 22, orders[site.order][1])
+      label(orders[site.order][0], 1134, y + 7, 22, orders[site.order][1])
       c.textAlign = 'center'
     } else label(orders[site.order][0], u, v + 32, 15, orders[site.order][1])
   }
@@ -177,7 +203,7 @@ export function valleyMap(s: Snapshot, self: Player) {
     c.restore()
     if (p !== self) label('S' + (p.seat + 1), x(p.x), z(p.z - platform) - 29, 18, uniforms[p.seat].accent)
   }
-  label(fort ? 'FROSTWACHT' : 'ASCHENTAL', 155, 50, 29)
+  label(fort ? 'SCHNEELAND' : 'ASCHENTAL', 155, 50, 29)
   label('M   SCHLIESSEN', 1254, 49, 21)
   label('▲   Du', 137, 792, 23, '#71faff')
   if (fort) {

@@ -1,8 +1,14 @@
-import type { Progress, ProgressAction } from '../shared/progression'
+import { directKeys, unlocked, type Active, type Progress, type ProgressAction } from '../shared/progression'
 import type { Input, Power, Weapon } from '../shared/game'
 import { MIN_PITCH, MAX_PITCH } from '../shared/camera'
 import { mouseScale } from './sound'
 
+const shortcuts = new Map(
+  (Object.keys(directKeys) as Active[]).map((power) => {
+    const key = directKeys[power]
+    return [(Number(key) ? 'Digit' : 'Key') + key, power] as const
+  }),
+)
 export class Controls {
   yaw = 0
   pitch = 0.23
@@ -61,6 +67,10 @@ export class Controls {
         if (e.code === 'KeyT') this.command = 'next'
         if (e.code === 'KeyN') this.command = 'reset'
         if (e.code === 'KeyI') this.command = 'upgrade'
+      }
+      if (!this.practice && this.layout) {
+        const power = shortcuts.get(e.code)
+        if (power && unlocked(this.layout, power)) this.queued.push(power)
       }
       if (e.code === 'Space') {
         this.jumps = Math.min(2, this.jumps + 1)

@@ -1,5 +1,13 @@
 import { uniforms } from './team'
-import { vortexReady, bindings, thresholds, type Active, preferred } from '../shared/progression'
+import {
+  directKeys,
+  unlocked,
+  vortexReady,
+  bindings,
+  thresholds,
+  type Active,
+  preferred,
+} from '../shared/progression'
 import { runHud } from './runHud'
 import {
   canRevive,
@@ -33,6 +41,9 @@ const keys = {
 }
 type Ability = Power | 'dash'
 const slots = Object.keys(keys) as Ability[]
+const quick = document.createElement('div')
+quick.id = 'quickPowers'
+el('powerXp').append(quick)
 el('skills').innerHTML =
   `<div id="skill-blade" class="skill"><div class="glyph">${icon('blade')}</div>
   <div><b id="weapon">Katana</b><small id="combo">Bereit</small></div>
@@ -222,6 +233,7 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
           : '[K] Kräfte belegen',
     )
   }
+  const extra: string[] = []
   const empty = [0, 1, 2].filter((i) => !p?.slots[i])
   for (const key of slots) {
     const active = key !== 'dash' && key !== 'push'
@@ -235,8 +247,26 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
         key === 'black' ||
         key === 'fire' ||
         key === 'lightning' ||
+        (!!p && unlocked(p, key)) ||
         (locked && !empty.length))
-    if (box.hidden) continue
+    if (box.hidden) {
+      if (p && active && !state.practice && unlocked(p, key)) {
+        const cooldown = me.rageTicks
+          ? key === 'core'
+            ? (state.cores.find((c) => c.owner === me.id)?.life ?? 0)
+            : 0
+          : me.cooldowns[key]
+        const missing = me.rageTicks ? 0 : POWERS[key].cost - me.energy
+        const status =
+          cooldown > 0
+            ? Math.ceil(cooldown / HZ) + ' s'
+            : missing > 0
+              ? '−' + Math.ceil(missing) + ' Energie'
+              : 'Bereit'
+        extra.push(`<div><kbd>${directKeys[key]}</kbd>${POWERS[key].label}<span>${status}</span></div>`)
+      }
+      continue
+    }
     const position = active ? (p ? (locked ? empty.shift()! : slot) : preferred[key as Active]) : 0
     const ticks =
       key === 'dash'
@@ -285,6 +315,11 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
           ? 'Fehlen ' + (cost - me.energy)
           : 'Bereit',
     )
+  }
+  const html = extra.join('')
+  if (quick.dataset.content !== html) {
+    quick.dataset.content = html
+    quick.innerHTML = html
   }
 }
 

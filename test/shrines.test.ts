@@ -5,7 +5,7 @@ import { buyPower } from '../server/progression'
 import { collectLoot } from '../server/loot'
 import { allOpen, frostX, platform } from '../shared/valley'
 import { BODY, clear, walkable } from '../shared/game'
-import { cards, type CardId } from '../shared/progression'
+import { cards, equipped, powerKey, type CardId } from '../shared/progression'
 import { shrines, price, nearbyShrine } from '../shared/shrines'
 
 function setup() {
@@ -102,6 +102,18 @@ test('Purchase input charges once, never other players, requires funds, prerequi
   assert.equal(buyPower(s, p, 'cut'), true)
   assert.deepEqual(p.progress!.slots, previous)
   assert.ok(p.progress!.owned.includes('cut'))
+  assert.equal(powerKey(p.progress!, 'fire'), 'E')
+  assert.equal(powerKey(p.progress!, 'cut'), '6')
+  assert.ok(equipped(p, 'cut'))
+  assert.ok(!equipped(s.players[1], 'cut'))
+  for (const power of ['cut', 'fire'] as const) {
+    sim.input('a', {
+      round: s.round, seq: p.ack + 1, forward: 0, right: 0, yaw: 0, pitch: 0,
+      jump: false, sprint: false, dash: false, power, melee: false,
+    })
+    assert.ok(sim.step().some((e) => e.type === 'windup' && e.power === power))
+    for (let i = 0; i < 50; i++) sim.step()
+  }
 })
 test('No level draft in live runs, rune pickups still open a draft and suspend shopping', () => {
   const { s, p, sim } = setup()

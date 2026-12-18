@@ -1,6 +1,7 @@
 import { HZ, type Player, type Snapshot } from '../shared/game'
 import {
   bindings,
+  directKeys,
   cards,
   choiceSeconds,
   defaultSlot,
@@ -194,7 +195,7 @@ export class ProgressMenu {
           .filter((c) => c.kind === 'unlock' && !p.slots.includes(c.power))
           .map((c) =>
             c.kind === 'unlock'
-              ? `<button data-reserve="${c.power}" aria-pressed="${this.source === c.power}">Reserve · ${c.name}</button>`
+              ? `<button data-reserve="${c.power}" aria-pressed="${this.source === c.power}">[${directKeys[c.power]}] · ${c.name}</button>`
               : '',
           )
           .join('')}</div><div class="powerFoot"><span>F · Almighty Push &nbsp; / &nbsp; ${

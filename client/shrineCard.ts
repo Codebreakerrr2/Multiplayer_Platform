@@ -1,5 +1,13 @@
 import type { Player, Snapshot } from '../shared/game'
-import { cards, eligible, defaultSlot, bindings, type CardId } from '../shared/progression'
+import {
+  cards,
+  eligible,
+  defaultSlot,
+  bindings,
+  directKeys,
+  powerKey,
+  type CardId,
+} from '../shared/progression'
 import { price, orders, nearbyShrine, firstCard, type Shrine } from '../shared/shrines'
 import { art } from './progressMenu'
 import './shrine.css'
@@ -46,7 +54,8 @@ export function shrineCard(s: Snapshot, p: Player, hud: HTMLElement) {
     current = site
     until = 0
   } else if (build.owned.length > owned && build.owned.includes(selected)) {
-    purchase = cards[selected].name
+    const bought = cards[selected]
+    purchase = bought.name + (bought.kind === 'unlock' ? ' · ' + powerKey(build, bought.power) : '')
     until = s.tick + 52
     selected = firstCard(site, build)
   }
@@ -60,7 +69,9 @@ export function shrineCard(s: Snapshot, p: Player, hud: HTMLElement) {
     ready = eligible(build, id)
   const [name, color] = orders[site.order]
   const last = s.tick < until ? purchase : ''
-  const next = [name, id, owned, balance, last, p.grounded, p.frozenTicks ? 1 : 0].join('/')
+  const next = [name, id, owned, build.slots.join(), balance, last, p.grounded, p.frozenTicks ? 1 : 0].join(
+    '/',
+  )
   if (key === next) return
   key = next
   const missing = (data.requires as readonly CardId[])
@@ -68,7 +79,9 @@ export function shrineCard(s: Snapshot, p: Player, hud: HTMLElement) {
     .map((req) => cards[req].name)
   const slot = data.kind === 'unlock' ? defaultSlot(build, data.power) : -1
   const hint = paid
-    ? 'Bereits freigeschaltet'
+    ? data.kind === 'unlock'
+      ? 'Taste ' + powerKey(build, data.power)
+      : 'Bereits freigeschaltet'
     : !ready
       ? 'Benötigt ' + missing.join(' + ')
       : balance < cost
@@ -79,7 +92,7 @@ export function shrineCard(s: Snapshot, p: Player, hud: HTMLElement) {
   const detail =
     data.kind === 'unlock'
       ? slot < 0
-        ? 'Reserve · Mit K ausrüsten'
+        ? 'Direkt auf ' + directKeys[data.power]
         : 'Aktiv auf ' + bindings[slot]
       : data.kind === 'passive'
         ? 'Passiv'
@@ -94,5 +107,5 @@ export function shrineCard(s: Snapshot, p: Player, hud: HTMLElement) {
  <strong>${data.name}</strong><p>${data.effect}</p>
  <footer><b>${paid ? '✓' : cost + ' ◆'}</b><span>${hint}</span></footer>
  ${site.stock.length > 1 ? '<div><kbd>V</kbd> Nächste Karte</div>' : ''}
- ${last ? '<em>✓ ' + last + ' freigeschaltet</em>' : ''}`
+ ${last ? '<em>✓ ' + last + '</em>' : ''}`
 }

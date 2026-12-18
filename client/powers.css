@@ -276,3 +276,8 @@
 .reserve { display:flex; gap:1em; justify-content:center }
 .reserve button { padding:8px 14px; background:#282842; border:1px solid #9396cf; border-radius:4px }
 .reserve [aria-pressed=true] { color:#80efef; border-color:currentColor }
+
+#quickPowers:not(:empty) { margin-top:7px; padding-top:5px; border-top:1px solid #aac9db55 }
+#quickPowers div { display:flex; align-items:center; gap:7px; padding:3px 0; color:#fff6e8 }
+#quickPowers kbd { color:#b9ffef; padding:1px 5px; background:#204246; border:1px solid #76cfc7; border-radius:3px }
+#quickPowers span { margin-left:auto; font-size:.83em; color:#afdadb }

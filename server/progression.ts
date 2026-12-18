@@ -100,7 +100,7 @@ function pick(p: Progress, id: CardId, slot?: number) {
     const dest = slot === undefined ? defaultSlot(p, card.power) : slot
     if (!validSlot(dest)) {
       if (slot !== undefined) return
-      // A fourth unlock without an explicit destination goes to the reserve.
+      // Additional powers keep their direct key without replacing a combo slot.
       p.owned.push(id)
       delete p.draft
       return

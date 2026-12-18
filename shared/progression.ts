@@ -11,6 +11,29 @@ export const preferred: Record<Active, number> = {
   fire: 2,
   black: 1,
 }
+// Stable shortcuts stay available when K moves a power off the three combo slots.
+export const directKeys: Record<Active, string> = {
+  fire: 'L',
+  cut: '6',
+  blood: 'O',
+  black: 'U',
+  lightning: 'J',
+  core: '7',
+  pull: '8',
+}
+export function powerKey(p: Progress, power: Active) {
+  const i = p.slots.indexOf(power)
+  return i < 0 ? directKeys[power] : bindings[i]
+}
+export function unlocked(p: Progress, power: Active) {
+  return (
+    (power !== 'black' || p.owned.includes('fire')) &&
+    p.owned.some((id) => {
+      const c = cards[id]
+      return c.kind === 'unlock' && c.power === power
+    })
+  )
+}
 const soloLevels = [0, 100, 245, 430, 675]
 const duoLevels = [0, 100, 215, 375, 575]
 export const thresholds = (solo: boolean) => (solo ? soloLevels : duoLevels)
@@ -215,8 +238,7 @@ export type Progress = {
   draft?: Draft
 }
 export type ProgressAction =
-  | { kind: 'pick'; level: number; card: CardId; slot?: number }
-  | { kind: 'bind'; power: Active; slot: number }
+  { kind: 'pick'; level: number; card: CardId; slot?: number } | { kind: 'bind'; power: Active; slot: number }
 export function freshProgress(): Progress {
   return { xp: 0, level: 1, owned: [], slots: [null, null, null] }
 }
@@ -236,14 +258,7 @@ export function equipped(p: Player, power: Power) {
       power !== 'lightning' &&
       power !== 'fire' &&
       power !== 'black') ||
-    !!(
-      (power !== 'black' || has(p, 'fire')) &&
-      p.progress?.slots.includes(power) &&
-      p.progress.owned.some((id) => {
-        const c = cards[id]
-        return c.kind === 'unlock' && c.power === power
-      })
-    )
+    !!(p.progress && unlocked(p.progress, power))
   )
 }
 export function eligible(p: Progress, id: CardId) {

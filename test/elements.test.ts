@@ -124,8 +124,8 @@ test('Inferno and Tempest require their component powers and an evolution card',
   }
 })
 
-test('Black fire requires fire, a valid slot, energy and an unobstructed target', () => {
-  for (const failure of ['locked', 'energy', 'range', 'behind', 'wall', 'slot']) {
+test('Black fire requires fire, ownership, energy and an unobstructed target', () => {
+  for (const failure of ['locked', 'energy', 'range', 'behind', 'wall', 'noFire']) {
     const { sim, p, s } = arena()
     const pr = p.progress!
     assert.ok(!eligible(pr, 'black'))
@@ -142,7 +142,8 @@ test('Black fire requires fire, a valid slot, energy and an unobstructed target'
         e.x = 86
       }
     }
-    const events = cast(sim, 'black', [], failure !== 'slot')
+    if (failure === 'noFire') pr.owned = ['black']
+    const events = cast(sim, 'black')
     assert.equal(
       events.some((e) => e.type === 'windup'),
       false,
@@ -150,6 +151,11 @@ test('Black fire requires fire, a valid slot, energy and an unobstructed target'
     )
     assert.equal(p.cooldowns.black, 0)
   }
+})
+test('Owned black fire can be cast directly outside the three main slots', () => {
+  const { sim } = arena()
+  const events = cast(sim, 'black', ['fire', 'black'], false)
+  assert.ok(events.some((e) => e.type === 'cast' && e.power === 'black'))
 })
 test('Black fire locks one moving body and deals its first tick after ignition', () => {
   const { sim, s, p } = arena()

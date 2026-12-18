@@ -1,3 +1,4 @@
+import { WinterFire } from './winterFire'
 import type { Scene } from '@babylonjs/core/scene'
 import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
 import { snowCountry } from './snowCountry'
@@ -80,9 +81,9 @@ function coach() {
   g.box(-4.97, 2, 0, 0.08, 1.63, 0.085, iron)
   return g
 }
-function fortress() {
+function fortress(fire: WinterFire) {
   const g = new Scenery()
-  snowCountry(g)
+  snowCountry(g, fire)
   for (const b of fortBuildings) {
     for (let i = 0; i < 10; i++) {
       const a = (i * Math.PI) / 5
@@ -166,7 +167,8 @@ function fortress() {
       g.beam(at(a, 2.94), at(b, 2.94), 0.87, j % 2 ? stone : 0x75849a)
     }
     g.box(X - 16.5, 5.98, z + 3.5, 8, 0.49, 7, snow)
-    g.box(X - 19.8, 2.55, z + 3.5, 0.6, 2, 0.48, amber)
+    g.box(X - 19.51, 2.09, z + 3.5, 1.1, 0.2, 0.3, iron)
+    fire.bowl(g, X - 19.1, 2.49, z + 3.5, 0.4)
   }
   for (let j = -11; j <= 12; j++) g.box(X - 12.5, 6.8, z0 + j, 0.084, 1.36, 0.083, iron)
   g.box(X - 12.5, 7.44, z0, 0.17, 0.13, 24, iron)
@@ -175,7 +177,8 @@ function fortress() {
     g.box(X + s * 2, 2.62, z0 + 19.36, 4, 5.24, 0.46, 0x35252a)
     g.beam([X + s * 4, 5, z0 + 19], [X, 8.2, z0 + 19], 0.65, iron)
     g.box(X + s * 4, 2.56, z0 + 19, 0.71, 5.12, 0.73, iron)
-    g.box(X + s * 5, 3.81, z0 + 19, 0.46, 1.2, 0.46, amber)
+    g.box(X + s * 5, 2.58, z0 + 19.5, 0.28, 0.22, 1.3, iron)
+    fire.bowl(g, X + s * 5, 3.04, z0 + 18.96, 0.55)
   }
   for (let j = 0; j < 24; j++) {
     const at = (i: number, r: number): P => [
@@ -219,7 +222,7 @@ export function frostPass(scene: Scene, paint: ShaderMaterial) {
   door.box(5, 1.41, 0, 0.09, 2.8, 1.53, iron)
   door.box(4.93, 1.88, 0, 0.06, 1.16, 1.3, 0x354960)
   const rear = door.finish(scene, paint, 'Hecktür')
-  let fort: ReturnType<Scenery['finish']> | undefined
+  let flames: ShaderMaterial | undefined
   return (run: Run | undefined, tick: number) => {
     const ride = run?.bus
     shutter.position.y = ride ? Math.min(8, Math.max(0, ((tick - ride.arrival) * 8) / HZ)) : 0
@@ -228,6 +231,11 @@ export function frostPass(scene: Scene, paint: ShaderMaterial) {
     if (ride?.departure) rear.position.set(busX(ride, tick), 0, z0)
     bus.setEnabled(!!ride)
     if (ride) bus.position.set(busX(ride, tick), 0, z0)
-    if ((ride || (run?.wave ?? 0) > 5) && !fort) fort = fortress().finish(scene, paint, 'Frostwacht')
+    if ((ride || (run?.wave ?? 0) > 5) && !flames) {
+      const fire = new WinterFire()
+      fortress(fire).finish(scene, paint, 'Frostwacht')
+      flames = fire.finish(scene)
+    }
+    flames?.setFloat('t', tick / HZ)
   }
 }

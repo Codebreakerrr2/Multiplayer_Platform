@@ -1,3 +1,4 @@
+import type { WinterFire } from './winterFire'
 import { winterClutter } from './winterClutter'
 import {
   frostX as X,
@@ -68,7 +69,7 @@ function snowCover(g: Scenery) {
     )
   g.snowPatch(left, bottom, width, depth, packed, shade)
 }
-export function snowCountry(g: Scenery) {
+export function snowCountry(g: Scenery, fire: WinterFire) {
   snowCover(g)
   function pine(x: number, z: number, h: number) {
     g.taper(x, 0, z, h * 0.78, 0.29, 0.12, oak, 6)
@@ -79,7 +80,7 @@ export function snowCountry(g: Scenery) {
       g.taper(x, y + h * 0.06, z, h * 0.41, r * 0.9, 0.02, white, 7)
     }
   }
-  winterClutter(g, pine)
+  winterClutter(g, fire, pine)
   // Forested shoulders frame the valley, leaving the bus corridor clear.
   for (let i = 0; i < 108; i++) {
     const side = i % 2 ? 1 : -1
@@ -116,7 +117,7 @@ export function snowCountry(g: Scenery) {
       for (let k = -8; k <= 8; k += 4) {
         const x = X - 92 + k
         g.box(x, 1, v, 0.36, 2, 0.36, iron)
-        g.box(x, 2, v, 0.42, 0.49, 0.42, gold)
+        fire.bowl(g, x, 2.21, v, 0.375, 0.073)
         if (k < 8)
           for (let j = 0; j < 6; j++) {
             const f = (t: number): V => [x + t * 4, 1.5 - 0.55 * Math.sin(t * Math.PI), v]
@@ -165,7 +166,7 @@ export function snowCountry(g: Scenery) {
           iron,
         )
       g.box(x, 1.67, v, 2.1, 3.34, 0.27, iron)
-      g.box(x, 3.45, v, 0.99, 0.22, 0.46, gold)
+      g.box(x, 3.45, v, 2.34, 0.22, 0.46, iron)
       for (const t of [-1, 1]) {
         g.box(x + t * (a - 0.16), h / 2, v, 0.35, h, 0.4, iron)
         g.beam([x + t * 1.25, 3.7, v], [x + t * (a - 0.24), h - 0.15, v], 0.22, iron)
@@ -224,9 +225,11 @@ export function snowCountry(g: Scenery) {
   // A warm lantern and a timber arch mark each exit from the keep.
   for (const side of [-1, 1]) {
     g.box(X - 31, 3, Z - 22 + side * 4.1, 2.4, 6, 0.45, iron)
-    g.box(X - 32.3, 3, Z - 22 + side * 4.1, 0.38, 1.52, 0.38, gold)
+    g.box(X - 32.44, 2.28, Z - 22 + side * 4.1, 1, 0.21, 0.23, iron)
+    fire.bowl(g, X - 32.86, 2.78, Z - 22 + side * 4.1, 0.52)
     g.box(X - 1 + side * 5, 3, Z - 31, 0.42, 6, 2.35, iron)
-    g.box(X - 1 + side * 5, 3, Z - 32.3, 0.42, 1.52, 0.42, gold)
+    g.box(X - 1 + side * 5, 2.28, Z - 32.44, 0.23, 0.21, 1, iron)
+    fire.bowl(g, X - 1 + side * 5, 2.78, Z - 32.86, 0.52)
   }
   g.box(X - 31, 7, Z - 22, 2, 2, 8, slate)
   g.box(X - 1, 7, Z - 31, 10, 2, 2, slate)

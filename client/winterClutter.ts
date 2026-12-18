@@ -1,3 +1,4 @@
+import type { WinterFire } from './winterFire'
 import { winterProps, winterHouses } from '../shared/valley'
 import type { Scenery } from './scenery'
 type V = [number, number, number]
@@ -5,9 +6,8 @@ const snow = 0xdce9ee,
   oak = 0x875239,
   wood = 0xb17a4a,
   iron = 0x222539,
-  stone = 0x526275,
-  fire = 0xffaa44
-export function winterClutter(g: Scenery, pine: (x: number, z: number, h: number) => void) {
+  stone = 0x526275
+export function winterClutter(g: Scenery, fire: WinterFire, pine: (x: number, z: number, h: number) => void) {
   function crate(x: number, y: number, z: number) {
     g.box(x, y + 0.46, z, 0.96, 0.92, 0.95, oak)
     for (const s of [-1, 1]) {
@@ -26,9 +26,7 @@ export function winterClutter(g: Scenery, pine: (x: number, z: number, h: number
     g.taper(x, y + 1.18, z, 0.09, 0.41, 0.35, snow, 10)
   }
   function lantern(x: number, y: number, z: number) {
-    g.box(x, y, z, 0.31, 0.44, 0.31, fire)
-    for (const s of [-1, 1]) g.box(x, y + s * 0.25, z, 0.4, 0.07, 0.4, iron)
-    g.taper(x, y + 0.29, z, 0.2, 0.29, 0.05, iron, 4)
+    fire.bowl(g, x, y, z, 0.246)
   }
   for (const [i, b] of winterProps.entries()) {
     const { x, z, kind } = b
@@ -120,10 +118,11 @@ export function winterClutter(g: Scenery, pine: (x: number, z: number, h: number
           const a = j * 2.4,
             u = x + Math.sin(a) * 0.46,
             v = z + Math.cos(a) * 0.46
-          g.taper(u, 1.33, v, 0.46 + 0.45 * Math.sin(j * 5 + i), 0.24, 0.01, 0xff8822, 5)
+
           g.beam([u, 1.16, v], [x + Math.sin(a) * 0.8, 1.56, z + Math.cos(a) * 0.8], 0.07, iron)
         }
-        g.taper(x, 1.32, z, 1.03, 0.38, 0.01, 0xffcf61, 6)
+        g.taper(x, 1.33, z, 0.04, 0.76, 0.74, 0xff8327, 9)
+        fire.add(x, 1.36, z, 0.74)
         break
       case 'timber':
         for (let j = 0; j < 3; j++)
@@ -167,6 +166,7 @@ export function winterClutter(g: Scenery, pine: (x: number, z: number, h: number
         [x, y - 2.1, v],
         [x - 0.34, y - 1.28, v],
       ])
-      lantern(b.x + 1.48, 2.64, z)
+      g.box(b.x + 1.48, 2.4, z, 0.15, 0.15, 0.82, iron)
+      lantern(b.x + 1.48, 2.64, z + s * 0.31)
     }
 }

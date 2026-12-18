@@ -108,13 +108,12 @@ meter::-moz-meter-bar { background:var(--bar,#fff6e3) }
 #judge span {float:right;color:#ffb472;letter-spacing:.06em}
 #judge div {height:5px;margin-top:4px;transform-origin:left;transition:transform .12s}
 @media(max-width:850px){#judge{font-size:11px;width:43vw;top:70px}}
-#balance,#route,#offer {position:absolute;background:linear-gradient(110deg,#161419f5,#201d21df);box-shadow:0 3px 14px #0005;text-shadow:0 1px 3px #000}
-#balance {top:var(--edge);right:calc(var(--edge) + 99px);color:#ffd892;font:italic 900 clamp(14px,1.55vw,19px)/1.2 var(--heavy);padding:13px 15px;border-bottom:2px solid #d59b57}
+#route,#offer {position:absolute;background:linear-gradient(110deg,#161419f5,#201d21df);box-shadow:0 3px 14px #0005;text-shadow:0 1px 3px #000}
 #route {right:var(--edge);top:calc(var(--edge) + 64px);padding:8px 13px 10px 24px;white-space:pre;text-align:right;font-size:clamp(13px,1.25vw,17px);line-height:1.55;background:linear-gradient(90deg,transparent,#191619dc 26%);box-shadow:none;border-right:2px solid #e3b576}
 #route::first-line {font-size:.87em;color:#ffd69d;letter-spacing:.14em}
 #offer {bottom:calc(var(--edge) + 112px);left:50%;transform:translateX(-50%);white-space:pre;padding:12px 20px;font-size:clamp(14px,1.6vw,22px);border:1px solid #d5975666;border-bottom:3px solid #f3ba71;color:#ffdfad}
 #offer:empty{display:none}
-@media(max-width:740px){#balance{top:calc(var(--edge) + 50px);right:var(--edge);padding:5px}#route{top:calc(var(--edge) + 86px)}#offer{bottom:92px;padding:7px}}
+@media(max-width:740px){#route{top:calc(var(--edge) + 86px)}#offer{bottom:92px;padding:7px}}
 
 #runHud:not([hidden]) ~ #streak {top:calc(var(--edge) + 163px)}
 #valleyMap{position:fixed;inset:0;margin:auto;width:min(92vw,145vh);height:auto;max-height:90vh;box-shadow:0 12px 80px #000b;border:1px solid #ba956d;z-index:12}

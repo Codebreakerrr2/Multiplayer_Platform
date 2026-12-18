@@ -1,3 +1,4 @@
+import { pilot, armoryIcon } from './combatIcons'
 import { uniforms } from './team'
 import {
   directKeys,
@@ -13,6 +14,7 @@ import {
   canRevive,
   reviveTicks,
   rageRules,
+  guns,
   vortex,
   drills,
   HZ,
@@ -23,6 +25,7 @@ import {
 } from '../shared/game'
 import { icon } from './icons'
 import './hud.css'
+import './combatHud.css'
 
 export function el<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T
@@ -44,18 +47,20 @@ const slots = Object.keys(keys) as Ability[]
 const quick = document.createElement('div')
 quick.id = 'quickPowers'
 el('powerXp').append(quick)
-el('skills').innerHTML =
-  `<div id="skill-blade" class="skill"><div class="glyph">${icon('blade')}</div>
-  <div><b id="weapon">Katana</b><small id="combo">Bereit</small></div>
-  <kbd>LMT</kbd></div>` +
-  slots
-    .map(
-      (k) =>
-        `<div id="skill-${k}" class="skill"><div class="glyph">${icon(k)}</div>
+function seatColors(node: HTMLElement, seat: number) {
+  node.style.setProperty('--scarf', '#' + uniforms[seat].scarf.toString(16).padStart(6, '0'))
+  node.style.setProperty('--hair', seat % 2 ? '#a6958a' : '#171724')
+  node.style.setProperty('--sheen', seat % 2 ? '#f0d9bb' : '#354461')
+}
+el('portrait').innerHTML = pilot
+el('skills').innerHTML = slots
+  .map(
+    (k) =>
+      `<div id="skill-${k}" class="skill"><div class="glyph">${icon(k)}</div>
   <div><b>${k === 'dash' ? 'Dash' : POWERS[k].label}</b><small id="cooldown-${k}"></small></div>
   <kbd>${keys[k]}</kbd></div>`,
-    )
-    .join('')
+  )
+  .join('')
 
 function display(id: string, text: string) {
   const node = el(id)
@@ -65,7 +70,9 @@ function display(id: string, text: string) {
 const teammateRows = uniforms.map(({ accent }, seat) => {
   const row = document.createElement('div')
   row.style.setProperty('--bar', accent)
+  seatColors(row, seat)
   row.innerHTML =
+    pilot +
     '<b>S' +
     (seat + 1) +
     '</b><meter aria-label="Lebenspunkte Spieler ' +
@@ -120,7 +127,8 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
   const active = me.rageTicks ?? 0,
     kills = me.rageKills ?? 0
   const ready = !!state.run && !active && kills === rageRules.kills
-  const available = ready && me.hp > 0 && !me.downed && !me.frozenTicks && !me.progress?.draft && !state.run?.bus?.departure
+  const available =
+    ready && me.hp > 0 && !me.downed && !me.frozenTicks && !me.progress?.draft && !state.run?.bus?.departure
   if (!ready) rageNoticeUntil = undefined
   if (available) rageNoticeUntil ??= state.tick + 2 * HZ
   el('ragePrompt').hidden = !available || state.tick >= (rageNoticeUntil ?? 0)
@@ -132,7 +140,9 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     'rageLabel',
     active
       ? Math.ceil(active / HZ) + ' s   ·   +25 % Tempo   +30 % Waffen   ·   Kräfte frei'
-      : ready ? 'Bereit   ·   [Z] Aktivieren' : kills + ' / ' + rageRules.kills + ' Kills',
+      : ready
+        ? 'Bereit   ·   [Z] Aktivieren'
+        : kills + ' / ' + rageRules.kills + ' Kills',
   )
   if (!state.run) {
     const secs = Math.ceil(state.left / HZ)
@@ -145,50 +155,92 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     gun = w !== 'katana' ? me.ammo[w] : null
   display(
     'weapon',
-    (w === 'katana'
-      ? active ? 'Feuerfäuste' : 'Katana'
+    w === 'katana'
+      ? active
+        ? 'Feuerfäuste'
+        : 'Katana'
       : w === 'pistol'
         ? 'Pistole'
         : w === 'mg'
           ? 'MG'
           : w === 'rifle'
             ? 'Gewehr'
-            : 'Schrotflinte') + (w !== 'katana' && me.wallet?.runes?.[w] ? '  Rune +60 %' : ''),
+            : 'Schrotflinte',
   )
   display(
     'combo',
     gun
       ? me.reload
-        ? 'Laden ...'
-        : gun.loaded + ' / ' + gun.reserve
-      : active ? 'LMT halten' : !me.grounded
-        ? 'Luftschnitt'
-        : me.combo
-          ? me.combo + ' / 6'
-          : 'Bereit',
+        ? 'Nachladen …'
+        : !gun.loaded && !gun.reserve
+          ? 'Keine Munition'
+          : !gun.reserve
+            ? 'Keine Reserve'
+            : w !== 'katana' && gun.loaded === guns[w].capacity
+              ? 'Magazin voll'
+              : '[R] Nachladen'
+      : active
+        ? 'LMT halten'
+        : !me.grounded
+          ? 'Luftschnitt'
+          : me.combo
+            ? me.combo + ' / 6'
+            : 'Bereit',
   )
-  display(
-    'loadout',
-    (me.wallet ? '[X] Granate × ' + me.grenades + '    ' : '') +
-      (gun
-        ? me.reload
-          ? 'NACHLADEN  ' + gun.loaded
-          : gun.loaded + ' / ' + gun.reserve + (gun.reserve ? '   [R]' : '')
-        : active ? 'LMT halten   ·   Feuerdruckwelle' : me.wallet
-          ? '1  Katana    2  ' +
-            { mg: 'Maschinengewehr', pistol: 'Pistole', shotgun: 'Schrotflinte', rifle: 'Sturmgewehr' }[
-              me.wallet.gun
-            ]
-          : '1  Katana    2  Pistole    3  Schrotflinte    4  Gewehr   5  MG'),
-  )
+  el('ammoRune').hidden = w === 'katana' || !me.wallet?.runes?.[w]
+  const art = w === 'katana' && active ? 'fist' : w
+  const armory = el('armory')
+  if (armory.dataset.art !== art) {
+    armory.dataset.art = art
+    el('weaponArt').innerHTML = armoryIcon(art)
+  }
+  const spec = w === 'katana' ? null : guns[w]
+  const low = !!gun && !!spec && gun.loaded <= Math.max(1, Math.floor(spec.capacity * 0.2))
+  armory.classList.toggle('low', low && !me.reload)
+  armory.classList.toggle('loading', !!me.reload)
+  el('rounds').hidden = !gun
+  const track = el('magTrack')
+  const count = spec ? spec.capacity : active ? 1 : 6
+  const fill =
+    gun && spec
+      ? me.reload
+        ? 1 - me.reload / spec.reload
+        : gun.loaded / spec.capacity
+      : active
+        ? active / rageRules.duration
+        : me.combo / 6
+  track.style.setProperty('--cells', String(count))
+  track.style.setProperty('--fill', String(Math.max(0, Math.min(1, fill))))
+  if (gun) {
+    display('mag', String(gun.loaded))
+    display('reserve', '/ ' + gun.reserve)
+  }
+  const swap = gun
+    ? '[1] Katana'
+    : active
+      ? 'Feuerdruckwelle'
+      : me.wallet
+        ? '[2] ' + { mg: 'MG', pistol: 'Pistole', shotgun: 'Schrotflinte', rifle: 'Gewehr' }[me.wallet.gun]
+        : '[2–5] Waffen'
+  display('loadout', swap + (me.wallet ? '    [X] Granate × ' + me.grenades : ''))
   el('hud').dataset.weapon = w
 
   el('skill-blade').classList.toggle('chain', me.combo > 0)
   display('hp', String(me.hp))
   display('ep', String(me.energy))
-  el<HTMLMeterElement>('health').max = me.wallet?.heart ? 150 : 100
+  const cap = me.wallet?.heart ? 150 : 100
+  const vitals = el('vitals')
+  if (vitals.dataset.seat !== String(me.seat)) {
+    vitals.dataset.seat = String(me.seat)
+    seatColors(vitals, me.seat)
+  }
+  vitals.classList.toggle('critical', me.hp <= cap / 3)
+  vitals.classList.toggle('rageReady', available)
+  vitals.classList.toggle('enraged', !!active)
+  vitals.style.setProperty('--life', String((79 * me.hp) / cap))
+  display('maxHp', '/ ' + cap)
+  el<HTMLMeterElement>('health').max = cap
   el<HTMLMeterElement>('health').value = me.hp
-  el<HTMLMeterElement>('health').style.setProperty('--bar', me.hp <= 33 ? '#ff7042' : '#fff6e3')
   el<HTMLMeterElement>('energy').value = me.energy
   el('ally').hidden = state.solo
   if (!me.hp && !me.downed) display('watch', 'Du siehst Spieler ' + (watching.seat + 1) + ' zu')
@@ -199,6 +251,7 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
       if (row.hidden || !p) return
       meter.max = p.wallet?.heart ? 150 : 100
       meter.value = p.hp
+      row.style.setProperty('--life', String((79 * p.hp) / meter.max))
       row.classList.toggle('out', !p.hp)
       const text = p.hp ? String(p.hp) : p.downed ? '✚' : 'Aus'
       if (value.textContent !== text) value.textContent = text
@@ -216,12 +269,8 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
       display('clock', 'Testmodus')
       display('wave', drills[state.practice.drill] + ' · ' + state.enemies.length)
     }
-    display(
-      'loadout',
-      !state.practice.waves && state.practice.drill === 5
-        ? 'Eis abwehren   ·   Katana / Stoß / Raumriss'
-        : 'Unverwundbar    ·    Unbegrenzte Energie',
-    )
+    if (!state.practice.waves && state.practice.drill === 5)
+      display('loadout', 'Eis abwehren · Katana / Stoß / Raumriss')
   }
   if (p) {
     const levels = thresholds(state.solo),
@@ -243,11 +292,18 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
   const extra: string[] = []
   const activeUntil = (me.guardian?.until ?? 0) - state.tick
   const wait = (me.guardian?.ready ?? 0) - state.tick
-  const guard = activeUntil > 0 ? 'Aktiv ' + Math.ceil(activeUntil / HZ) + ' s'
-    : !state.practice && !me.rageTicks && wait > 0 ? Math.ceil(wait / HZ) + ' s'
-    : !state.practice && !me.rageTicks && me.energy < 40 ? '40 Energie' : 'Bereit'
-  if (state.practice) display('boost', '[9] Glutwächter · ' + guard + (state.practice.enhanced ? ' · Schwarzsog' : ''))
-  else if (p?.owned.includes('guardian')) extra.push('<div><kbd>9</kbd>Glutwächter<span>' + guard + '</span></div>')
+  const guard =
+    activeUntil > 0
+      ? 'Aktiv ' + Math.ceil(activeUntil / HZ) + ' s'
+      : !state.practice && !me.rageTicks && wait > 0
+        ? Math.ceil(wait / HZ) + ' s'
+        : !state.practice && !me.rageTicks && me.energy < 40
+          ? '40 Energie'
+          : 'Bereit'
+  if (state.practice)
+    display('boost', '[9] Glutwächter · ' + guard + (state.practice.enhanced ? ' · Schwarzsog' : ''))
+  else if (p?.owned.includes('guardian'))
+    extra.push('<div><kbd>9</kbd>Glutwächter<span>' + guard + '</span></div>')
   const empty = [0, 1, 2].filter((i) => !p?.slots[i])
   for (const key of slots) {
     const active = key !== 'dash' && key !== 'push'

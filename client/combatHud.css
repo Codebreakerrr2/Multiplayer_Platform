@@ -1,0 +1,435 @@
+/* Each corner is scaled as a unit so the portrait and rails meet at every size. */
+#hud {
+  --unit: clamp(0.65, calc(100vw / 1340px), 1.25);
+  --jade: #65f89e;
+  --gold: #ffe296;
+}
+#hud #vitals,
+#hud #armory,
+#hud #ally,
+#hud #skills {
+  zoom: var(--unit);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  filter: drop-shadow(0 3px 3px #010613aa);
+  font-variant-numeric: tabular-nums;
+}
+#hud #vitals,
+#armory {
+  position: absolute;
+  top: auto;
+  bottom: 22px;
+  width: 326px;
+  height: 128px;
+}
+#hud #vitals {
+  right: 24px;
+  left: auto;
+  --hpColor: var(--jade);
+}
+#hud #vitals.critical {
+  --hpColor: #ff5945;
+}
+#vitals .pilot,
+#ally .pilot {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+#portrait {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 128px;
+  height: 128px;
+  z-index: 2;
+}
+.lifeArc {
+  stroke: var(--hpColor, var(--bar));
+  stroke-dasharray: var(--life, 79) 100;
+  transition: stroke-dasharray 0.22s ease-out;
+}
+.critical #portrait {
+  filter: drop-shadow(0 0 7px #ff371f);
+}
+.rageReady #portrait,
+.enraged #portrait {
+  --aura: #32bcff;
+  filter: drop-shadow(0 0 4px #cefaff) drop-shadow(0 0 9px var(--aura));
+}
+.enraged #portrait {
+  --aura: #7763ff;
+  filter: brightness(1.2) drop-shadow(0 0 6px #68efff) drop-shadow(0 0 13px var(--aura));
+}
+:is(.rageReady, .enraged) #portrait .iris {
+  fill: #fff;
+  stroke: #8fffff;
+  filter: drop-shadow(0 0 3px cyan);
+}
+:is(.rageReady, .enraged) #portrait::before {
+  content: '';
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  box-shadow: 0 0 15px 4px var(--aura);
+  animation: portraitPulse 1.65s ease-in-out infinite alternate;
+}
+.enraged #portrait::before {
+  animation-duration: 0.62s;
+}
+@keyframes portraitPulse {
+  from { opacity: 0.25; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1.09); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.rageReady, .enraged) #portrait::before { animation: none; }
+}
+.lifeGauge,
+.energyGauge {
+  position: absolute;
+  right: 100px;
+  height: 23px;
+  background: #070c18;
+  transform: skewX(-24deg);
+  padding: 4px;
+  box-shadow: 0 0 0 1px #cab482;
+}
+.lifeGauge {
+  bottom: 45px;
+  width: 204px;
+}
+.energyGauge {
+  bottom: 19px;
+  width: 224px;
+  height: 19px;
+  right: 98px;
+}
+#hud #vitals meter {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background: #283041;
+}
+#health {
+  --bar: linear-gradient(#c6ffad 0 15%, var(--hpColor) 18%, #19be92 90%);
+}
+.critical #health {
+  --bar: linear-gradient(#ffd7b1, var(--hpColor) 38%, #b12232);
+}
+#energy {
+  --bar: linear-gradient(#a6faff 0 15%, #43c6ff 20%, #2b65ee);
+}
+#vitals meter::-webkit-meter-optimum-value {
+  transition: width 0.18s ease-out;
+}
+.lifeReadout,
+.energyReadout {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 3;
+  font: italic 900 29px/1 var(--heavy);
+  color: white;
+  filter: drop-shadow(0 2px 2px #060811);
+  text-shadow:
+    1px 1px 2px #040711,
+    -1px -1px 2px #040711;
+}
+.lifeReadout {
+  bottom: 69px;
+  right: 127px;
+}
+.lifeReadout small {
+  font-size: 17px;
+  color: #e4e6e9;
+  align-self: end;
+  margin-bottom: 2px;
+}
+#vitals .lifeReadout svg {
+  color: var(--hpColor);
+  width: 20px;
+}
+.energyReadout {
+  font-size: 19px;
+  bottom: 16px;
+  left: 8px;
+  gap: 3px;
+}
+#vitals .energyReadout svg {
+  fill: #e2ffff;
+  color: #a6f3ff;
+  width: 14px;
+}
+#vitals .energyReadout b,
+#vitals .lifeReadout b {
+  min-width: 0;
+}
+#hud #ally,
+#hud:has(#powerXp:not([hidden])) #ally {
+  top: auto;
+  left: auto;
+  right: 36px;
+  bottom: 160px;
+  gap: 5px;
+}
+#hud #ally div {
+  position: relative;
+  width: 151px;
+  height: 55px;
+  display: grid;
+  grid-template-columns: 34px 42px;
+  gap: 0;
+  align-content: center;
+  padding-left: 9px;
+  background: linear-gradient(100deg, transparent, #080f1dee 12%, #080f1dee 76%, transparent 77%);
+  background-size: 100% 70%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+#hud #ally .pilot {
+  width: 56px;
+  left: auto;
+  right: 0;
+}
+#ally meter {
+  grid-column: 1/3;
+  grid-row: 2;
+  height: 5px;
+}
+#ally span {
+  color: white;
+}
+#hud #powerXp,
+#hud #lab {
+  top: var(--edge);
+}
+#armory {
+  left: 27px;
+  --ammo: var(--gold);
+  color: white;
+}
+#armory.low {
+  --ammo: #ff7955;
+}
+#armory.loading {
+  --ammo: #7cebff;
+}
+#armory[data-art='fist'] {
+  --ammo: #ff9657;
+}
+#armory #loadout {
+  left: 6px;
+  right: auto;
+  bottom: 88px;
+  font: 700 15px var(--condensed);
+  color: #fff3d4;
+  letter-spacing: 0.03em;
+}
+#armory #skill-blade {
+  position: absolute;
+  bottom: 25px;
+  left: 0;
+  width: 316px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px 0 9px;
+  gap: 9px;
+  background: linear-gradient(110deg, #090f19fa 60%, #212432ed);
+  clip-path: polygon(5% 0, 100% 0, 93% 100%, 0 100%, 0 28%);
+  border-top: 2px solid #e6c58e;
+}
+#weaponArt {
+  width: 93px;
+  flex-shrink: 0;
+  color: var(--ammo);
+  transform: rotate(-8deg);
+}
+#weaponArt svg {
+  width: 100%;
+  display: block;
+}
+.weaponInfo {
+  min-width: 0;
+  flex: 1;
+}
+#weapon {
+  display: block;
+  font: italic 900 18px/1 var(--heavy);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+#combo {
+  display: block;
+  color: var(--ammo);
+  font: 600 15px var(--condensed);
+}
+#rounds {
+  margin-right: 10px;
+  white-space: nowrap;
+  font: italic 900 20px var(--heavy);
+  color: #b4bdce;
+}
+#mag {
+  font-size: 40px;
+  color: var(--ammo);
+  margin-right: 4px;
+}
+#magTrack {
+  position: absolute;
+  left: 0;
+  bottom: 9px;
+  width: 293px;
+  height: 20px;
+  transform: skewX(-21deg);
+  background: #080e19;
+  padding: 4px;
+  box-shadow: 0 0 0 1px #d2b37f;
+}
+#magTrack i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(to right, var(--ammo) calc(var(--fill) * 100%), #454652 0);
+  mask: repeating-linear-gradient(
+    to right,
+    #000 0 calc(100% / var(--cells) - 1.5px),
+    transparent 0 calc(100% / var(--cells))
+  );
+}
+#armory.loading #magTrack i {
+  mask: none;
+  transition: background 0.1s;
+}
+#hud #skills {
+  bottom: 23px;
+  gap: 6px;
+  align-items: end;
+}
+#hud #skills .skill {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  width: 105px;
+  height: 83px;
+  padding: 4px 1px;
+  background: linear-gradient(#070d1999, #080f1df5);
+  border: 0;
+  border-bottom: 3px solid var(--tone);
+  clip-path: polygon(9% 0, 100% 0, 100% 86%, 91% 100%, 0 100%, 0 14%);
+  text-align: center;
+}
+#skills .skill .glyph {
+  display: grid;
+  width: 29px;
+  height: 31px;
+}
+#skills .skill .glyph svg {
+  width: 25px;
+  height: 25px;
+}
+#skills .skill b {
+  font: 700 14px/1 var(--condensed);
+  letter-spacing: 0;
+}
+#skills .skill small {
+  font-size: 13px;
+  line-height: 1.15;
+}
+#skills .skill kbd {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 12px;
+  padding: 1px 4px;
+  min-width: 0;
+}
+#hud.spectate #armory {
+  display: none;
+}
+#hud:has(#judge:not([hidden])) #rage {
+  top: calc(var(--edge) + 115px);
+}
+@media (max-width: 900px) {
+  #hud {
+    --unit: 0.65;
+  }
+  #hud #skills {
+    bottom: 155px;
+  }
+}
+@media (max-width: 515px) {
+  #hud {
+    --unit: 0.49;
+  }
+  #hud #skills {
+    bottom: 160px;
+  }
+}
+@media (max-height: 545px) {
+  #hud #lab {
+    display: none;
+  }
+}
+#ammoRune {
+  position: absolute;
+  right: 13px;
+  bottom: 87px;
+  padding: 1px 6px;
+  background: #10293af2;
+  border-top: 1px solid #85ebff;
+  color: #abf4ff;
+  font: italic 900 14px var(--heavy);
+}
+#armory[data-art='shotgun'] #weapon {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+#armory[data-art='shotgun'] #weaponArt {
+  width: 81px;
+}
+#armory:not([data-art='katana'], [data-art='fist']) #combo {
+  font-size: 13px;
+}
+#skills .skill kbd {
+  font-size: 11px;
+  padding: 1px 3px;
+}
+#skills .skill .glyph {
+  transform: translateX(-4px);
+}
+
+#balance {
+  position: absolute;
+  zoom: var(--unit);
+  left: 28px;
+  bottom: 136px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffe492;
+  font: italic 900 36px/1 var(--heavy);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 2px #100c0b, 0 0 5px #000;
+  filter: drop-shadow(0 2px 2px #08080b);
+  background: linear-gradient(95deg, transparent, #110d10ad 18%, #110d1070 72%, transparent);
+  padding-right: 28px;
+}
+#balance svg {
+  width: 43px;
+  height: 43px;
+  filter: drop-shadow(0 0 4px #ffae3266);
+}
+#balance span {
+  font: 700 15px var(--condensed);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #fff1d2;
+}

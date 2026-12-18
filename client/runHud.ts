@@ -25,16 +25,17 @@ export function runHud(s: Snapshot, p: Player) {
   if (!run || !w || !p.hp) return closeMap()
   valleyMap(s, p)
   shrineCard(s, p, hud)
-  const balance = document.getElementById('balance')!,
+  const balance = document.getElementById('markCount')!,
     route = document.getElementById('route')!,
     offer = document.getElementById('offer')!
-  const money = w.marks.toLocaleString('de-DE') + '  FLUTMARKEN'
+  const money = w.marks.toLocaleString('de-DE')
   if (balance.textContent !== money) {
+    const spent = w.marks < Number(balance.textContent?.replaceAll('.', ''))
     balance.textContent = money
     balance.animate(
       [
-        { color: '#fff', transform: 'translateY(-3px)' },
-        { color: '#ffd892', transform: 'translateY(0)' },
+        { color: spent ? '#ff926b' : '#fff', transform: 'scale(1.16)' },
+        { color: '#ffe492', transform: 'scale(1)' },
       ],
       430,
     )

@@ -12,17 +12,35 @@
   <div id="hud" hidden>
     <div id="hurt"></div>
     <div id="vitals">
-      <div class="emblem"><img src="/client/mark.svg" alt=""></div>
-      <div>
-        <div class="health"><span data-icon="plus"></span><meter id="health" max="100"></meter><b id="hp"></b></div>
-        <div class="energy"><span data-icon="bolt"></span><meter id="energy" max="100"></meter><b id="ep"></b></div>
+      <div id="portrait"></div>
+      <div class="lifeReadout"><span data-icon="plus"></span><b id="hp"></b><small id="maxHp"></small></div>
+      <div class="lifeGauge"><meter id="health" aria-label="Gesundheit" max="100"></meter></div>
+      <div class="energyGauge"><meter id="energy" aria-label="Energie" max="100"></meter></div>
+      <div class="energyReadout"><span data-icon="bolt"></span><b id="ep"></b></div>
+    </div>
+    <div id="armory">
+      <div id="loadout"></div><span id="ammoRune" hidden>Rune +60 %</span>
+      <div id="skill-blade">
+        <div id="weaponArt"></div>
+        <div class="weaponInfo"><b id="weapon"></b><small id="combo"></small></div>
+        <div id="rounds"><b id="mag"></b><span id="reserve"></span></div>
       </div>
+      <div id="magTrack"><i></i></div>
     </div>
     <div class="objective"><b id="clock">01:00</b><span id="wave">Flut 01</span></div>
-    <div id="runHud" hidden><div id="balance"></div><div id="route"></div><div id="offer"></div></div><div class="score"><span data-icon="skull"></span><b id="kills">0</b></div>
+    <div id="runHud" hidden><div id="balance">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <path fill="#9c4c16" stroke="#1b110e" stroke-width="3" d="M24 2 40 9 46 25 39 40 23 46 8 39 2 23 9 8Z"/>
+        <path fill="#ffd95e" stroke="#fff1ae" stroke-width="2" d="M24 4 39 10 43 23 37 36 23 42 10 36 5 22 11 10Z"/>
+        <circle cx="24" cy="23" r="15" fill="#9d511c" stroke="#e18627" stroke-width="2"/>
+        <path fill="#ffe080" d="m24 9 10 14-10 14-10-14Z"/>
+        <path fill="#fffbe0" d="m24 9 1 14H14Z"/><path fill="#ed9623" d="M34 23h-9l-1 14Z"/>
+      </svg>
+      <b id="markCount">0</b><span>Flutmarken</span>
+    </div><div id="route"></div><div id="offer"></div></div><div class="score"><span data-icon="skull"></span><b id="kills">0</b></div>
     <div id="ally" hidden aria-label="Team"></div>
     <div id="partnerTags"></div>
-    <div id="aim"></div><div id="confirm"></div><div id="loadout"></div><div id="hit"></div>
+    <div id="aim"></div><div id="confirm"></div><div id="hit"></div>
     <div id="notice"></div>
     <div id="ragePrompt" hidden role="status" aria-live="polite">
       <strong>RAGE IST BEREIT</strong>

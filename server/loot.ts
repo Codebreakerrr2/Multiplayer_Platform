@@ -21,7 +21,7 @@ export const dropRules = {
   lifetime: 18 * HZ,
 }
 export function rollLoot(wave: number, roll: number) {
-  const chance = dropRules.chance[wave - 1]
+  const chance = dropRules.chance[Math.min(5, wave) - 1]
   if (roll >= chance) return
   let n = (roll / chance) * Object.values(dropRules.weights).reduce((a, b) => a + b, 0)
   for (const kind of Object.keys(dropRules.weights) as LootKind[]) {
@@ -32,7 +32,7 @@ export function rollLoot(wave: number, roll: number) {
 export function dropLoot(s: Snapshot, e: Enemy, roll = randomInt(1000000) / 1000000) {
   const r = s.run!
   const items = (r.loot ??= [])
-  if (items.length >= dropRules.visible || (r.drops ?? 0) >= dropRules.limit[r.wave - 1]) return
+  if (items.length >= dropRules.visible || (r.drops ?? 0) >= dropRules.limit[Math.min(5, r.wave) - 1]) return
   const kind = rollLoot(r.wave, roll)
   if (!kind) return
   for (let i = 0; i < 17; i++) {

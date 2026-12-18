@@ -1,3 +1,4 @@
+import { onBoard } from '../shared/coach'
 import { valleyMap, closeMap } from './valleyMap'
 import { district, doors } from '../shared/valley'
 import { distance, HZ, type Player, type Snapshot } from '../shared/game'
@@ -12,7 +13,6 @@ import {
   offers,
   nearby,
   available,
-  waves,
   type Offer,
 } from '../shared/survival'
 
@@ -22,7 +22,8 @@ export function runHud(s: Snapshot, p: Player) {
     w = p.wallet
   hud.hidden = !run || !w || !p.hp
   if (!run || !w || !p.hp) return closeMap()
-  valleyMap(s, p)
+  if (run.wave > 5) closeMap()
+  else valleyMap(s, p)
   const balance = document.getElementById('balance')!,
     route = document.getElementById('route')!,
     offer = document.getElementById('offer')!
@@ -67,7 +68,7 @@ export function runHud(s: Snapshot, p: Player) {
         (w.marks < o.price ? 'Es fehlen ' + (o.price - w.marks) + ' ◆' : details[service])
   } else if (nearby(p, 'shotgun'))
     prompt = label('shotgun', 'G') + '     /     ' + label('rifle', 'B') + '   /   ' + label('mg', 'H')
-  if (offer.textContent !== prompt) offer.textContent = prompt
+
   const bearing = (id: Offer) => {
     const o = offers[id],
       a = Math.atan2(o.x - p.x, o.z - p.z) - p.yaw
@@ -86,33 +87,59 @@ export function runHud(s: Snapshot, p: Player) {
   const local = (Object.keys(services) as (keyof typeof services)[])
     .filter((id) => distance(p, services[id]) < 37 && !(id === 'generator' && run.powered))
     .sort((a, b) => distance(p, services[a]) - distance(p, services[b]))[0]
-  const info = [
-    district(p.x, p.z) + '   [M] Karte',
-    gate && run.unlocked?.[gate.id] && !(p.passages! & gate.bit)
-      ? 'Tor öffnet ...'
-      : nearest
-        ? bearing(nearest.id) + '  ·  ' + nearest.price.toLocaleString('de-DE') + ' ◆'
-        : 'Alle Tore offen',
-    local
-      ? bearing(local)
-      : !w.heart && distance(p, offers.heart) < 30
-        ? bearing('heart') + '  ·  1.200 ◆'
-        : w.gun === 'pistol'
-          ? bearing('shotgun').replace('Schrotflinte', 'Waffenstand') +
-            '  ·  ab ' +
-            offers.shotgun.price.toLocaleString('de-DE') +
-            ' ◆'
-          : '',
-  ]
-    .filter(Boolean)
-    .join('\n')
+  const ride = run.bus
+  const info = ride
+    ? ride.departure
+      ? 'FROSTPASS   ·   Fahrt zur Frostwacht'
+      : 'BUSDEPOT   ·   Westtor  ' +
+        ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][
+          (Math.round(((Math.atan2(-10 - p.x, -60 - p.z) - p.yaw) * 4) / Math.PI) + 8) % 8
+        ] +
+        '  ' +
+        Math.round(distance(p, { x: -10, z: -60 })) +
+        ' m'
+    : run.wave > 5
+      ? 'FROSTWACHT   ·   Burghof'
+      : [
+          district(p.x, p.z) + '   [M] Karte',
+          gate && run.unlocked?.[gate.id] && !(p.passages! & gate.bit)
+            ? 'Tor öffnet ...'
+            : nearest
+              ? bearing(nearest.id) + '  ·  ' + nearest.price.toLocaleString('de-DE') + ' ◆'
+              : 'Alle Tore offen',
+          local
+            ? bearing(local)
+            : !w.heart && distance(p, offers.heart) < 30
+              ? bearing('heart') + '  ·  1.200 ◆'
+              : w.gun === 'pistol'
+                ? bearing('shotgun').replace('Schrotflinte', 'Waffenstand') +
+                  '  ·  ab ' +
+                  offers.shotgun.price.toLocaleString('de-DE') +
+                  ' ◆'
+                : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
   if (route.textContent !== info) route.textContent = info
   const clock = document.getElementById('clock')!,
     wave = document.getElementById('wave')!
   const text =
     run.nextWave && run.trial?.status !== 'active'
       ? 'Pause  ' + Math.max(0, Math.ceil((run.nextWave - s.tick) / HZ)) + ' s'
-      : 'Welle ' + run.wave + ' / ' + waves.length
+      : 'Welle ' + run.wave
+  if (ride)
+    prompt = ride.departure
+      ? 'Nächster Halt   ·   Frostwacht'
+      : s.tick - ride.arrival < 5 * HZ
+        ? 'Westtor offen   ·   Bus fährt vor'
+        : s.players.some((p) => !p.hp)
+          ? 'Erst alle wiederbeleben'
+          : 'Hinten einsteigen   ·   ' +
+            s.players.filter(onBoard).length +
+            ' / ' +
+            s.players.length +
+            ' an Bord'
+  if (offer.textContent !== prompt) offer.textContent = prompt
   const sub =
     run.trial?.status === 'active'
       ? 'Windhof   /   Prüfung'

@@ -1,10 +1,10 @@
 import { BODY, clear, distance, walkable, type Player, type Point, type Enemy } from '../shared/game'
-import { doors, staticWalls } from '../shared/valley'
+import { doors, staticWalls, fortWalls } from '../shared/valley'
 
 // Static visibility is shared. Each edge stores the doors it crosses, while
 // distances and the door mask belong to a room and can never leak between games.
 const nodes: Point[] = []
-for (const box of [...staticWalls, ...doors]) {
+for (const box of [...staticWalls, ...doors, ...fortWalls]) {
   for (const i of [-1, 1])
     for (const j of [-1, 1]) {
       const p = { x: box.x + i * (box.hx + BODY + 0.045), z: box.z + j * (box.hz + BODY + 0.045) }
@@ -16,7 +16,7 @@ for (let i = 0; i < nodes.length; i++)
   for (let j = 0; j < i; j++) {
     const a = nodes[i],
       b = nodes[j]
-    if (!clear(a, b, BODY - 0.0001)) continue
+    if (a.x < -150 !== b.x < -150 || !clear(a, b, BODY - 0.0001)) continue
     let bits = 0
     for (const d of doors) {
       const u = d.alongX ? 'x' : 'z',

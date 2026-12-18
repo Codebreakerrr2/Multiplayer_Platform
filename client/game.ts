@@ -1,3 +1,4 @@
+import { busX } from '../shared/coach'
 import { uniforms } from './team'
 import { vortexReady } from '../shared/progression'
 import { vortex } from '../shared/game'
@@ -336,6 +337,12 @@ export async function makeGame(send: (input: Input) => void) {
     state = s
     me = state.players.find((p) => p.id === id)!
     if (previous?.run && s.run) {
+      if (previous.run.bus && s.run.wave === 6) {
+        controls.yaw = -0.61
+        controls.pitch = 0.06
+        boom = new Boom()
+        timeline = new Timeline()
+      }
       if (s.practice && s.practice.reset !== previous.practice?.reset) {
         timeline = new Timeline()
         elements.reset()
@@ -708,6 +715,7 @@ export async function makeGame(send: (input: Input) => void) {
   }
 
   function advance() {
+    if (state.run?.bus?.departure) return
     const input = controls.read(state.round, ++seq, true, !!me.rageTicks)
     if (me.downed) {
       send({
@@ -835,7 +843,13 @@ export async function makeGame(send: (input: Input) => void) {
     el('resume').hidden = controls.modal || controls.active
     const { a, b, alpha } = timeline.sample(dt)
     const input = controls.read(state.round, seq + 1, false)
-    const hero = me.hp || me.downed ? prediction.sample(input, debt) : me
+    const clock = a.tick + (b.tick - a.tick) * alpha
+    const ride = a.run?.bus
+    const hero = ride?.departure
+      ? { ...me, x: busX(ride, clock) + 3 - 1.5 * a.players.findIndex((p) => p.id === me.id), y: 0, z: -60 }
+      : me.hp || me.downed
+        ? prediction.sample(input, debt)
+        : me
     local.pose(hero, me, controls.pitch, controls.yaw, t, dt, now < anticipation)
     let eye = hero,
       yaw = controls.yaw,
@@ -855,7 +869,12 @@ export async function makeGame(send: (input: Input) => void) {
     const sprint = eye.grounded && !eye.dashLeft && Math.hypot(eye.vx, eye.vz) > RUN + 0.7
     const view = boom.pose(eye, yaw, pitch, sprint, dt, t)
     camera.position.set(view.x, view.y, view.z)
-    const gap = distance(eye, view)
+    const inside =
+      ride &&
+      (ride.departure ||
+        (clock - ride.arrival >= 5 * HZ && eye.x < -11 && eye.x > -21 && Math.abs(eye.z + 60) < 0.8))
+    if (inside) camera.position.set(eye.x, 2.1, eye.z)
+    const gap = inside ? 0 : distance(eye, view)
     for (const [id, actor] of actors) actor.cameraDistance(id === watching.id ? gap : Infinity)
     const cores = a.cores
       .filter((c) => !collapsed.has(c.owner))
@@ -894,7 +913,7 @@ export async function makeGame(send: (input: Input) => void) {
           compression: 0,
         })
     }
-    camera.rotation.set(view.pitch - recoil, yaw, view.roll)
+    camera.rotation.set(inside ? pitch : view.pitch - recoil, yaw, view.roll)
     recoil *= Math.exp(-16 * dt)
     kick *= Math.exp(-8 * dt)
     camera.fov = view.fov + kick
@@ -934,7 +953,7 @@ export async function makeGame(send: (input: Input) => void) {
       if (hit.blade && hit.blade.step !== 'cut') effects.edge(tip, hit, hit.blade.step)
     }
     contacts.clear()
-    const clock = a.tick + (b.tick - a.tick) * alpha
+
     groundFX.update(a, clock, me)
     elements.update(
       t,

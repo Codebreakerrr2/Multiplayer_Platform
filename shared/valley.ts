@@ -184,7 +184,8 @@ export const ridges: Rect[] = [
   [155, 180, 4, 22],
   [170, 180, -22, 4],
   [167, 180, -33, -22],
-  [-34, -24, -9, 22],
+  [-34, -24, -9, -4],
+  [-34, -24, 4, 22],
   [-24, 9, 10, 22],
   [9, 20, 14, 22],
 ]
@@ -302,6 +303,8 @@ export function valleyWalls(mask: number) {
   let list = layouts.get(mask)
   if (!list) {
     list = [...staticWalls, ...doors.filter((d) => !(mask & d.bit))]
+    if (mask & coachBit) list.push(...coachWalls)
+    else list.push(solid([-34, -24, -4, 4], 7))
     layouts.set(mask, list)
   }
   return list
@@ -315,3 +318,31 @@ export function district(x: number, worldZ: number) {
   if (x < 69 && Math.abs(z) < 4.1) return 'HOLZBRÜCKE'
   return x < 67 ? 'UFERSTRASSE' : 'ASCHENSTADT'
 }
+
+export const frostX = -260
+export const stopX = -16
+export const coachBit = 128
+export const coachWalls = [
+  solid([-21.1, -20.8, -1.8, 1.8], 3),
+  ...[-1, 1].map((side) => solid([-21, -11, side * 1.25 - 0.52, side * 1.25 + 0.52], 3)),
+]
+export const fortBuildings: Solid[] = [
+  solid([-10, 10, 20, 30], 14),
+  solid([-30, -20, -16, 16], 10),
+  solid([20, 30, 9, 24], 12),
+  solid([-21, -9, -30, -20], 12),
+  solid([7, 20, -30, -21], 9),
+  ...[-16, 16].flatMap((x) => [-15, 15].map((z) => solid([x - 2, x + 2, z - 2, z + 2], 16))),
+].map((b) => ({ ...b, x: b.x + frostX }))
+export const fortWalls = [
+  ...fortBuildings,
+  ...[-1, 1].flatMap((s) =>
+    [solid([s * 31 - 1, s * 31 + 1, -32, 32], 9), solid([-32, 32, s * 31 - 1, s * 31 + 1], 9)].map((b) => ({
+      ...b,
+      x: b.x + frostX,
+    })),
+  ),
+  ...[-10, -3, 4, 11].map((z) => solid([frostX - 14, frostX - 12, z - 1, z + 1], 6)),
+  solid([frostX + 19, frostX + 23, -12, -8], 3),
+  solid([frostX + 6, frostX + 10, 6, 9], 2),
+]

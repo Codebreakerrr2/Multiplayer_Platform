@@ -1,7 +1,8 @@
 import { freshProgress } from '../shared/progression'
 import { xpFor, waveXP, expireProgress } from './progression'
 import { heal } from './loot'
-import { district, roads, passages, doors, platform } from '../shared/valley'
+import { onBoard, busX } from '../shared/coach'
+import { coachBit, frostX, district, roads, passages, doors, platform } from '../shared/valley'
 import {
   HZ,
   atRest,
@@ -143,14 +144,14 @@ export function payKill(
   const d = s.run?.director
   if (d && !special) d.defeated++
   const wave = s.run!.wave
-  const base = e.kind === 'hammerBoss' || special || !d || d.defeated <= waves[wave - 1].length
+  const base = e.kind === 'hammerBoss' || special || !d || d.defeated <= waves[Math.min(5, wave) - 1].length
   if (e.storm) s.run!.bountyUntil = s.tick + HZ * 3
   const value = e.storm
     ? 240
     : base
       ? rewards[e.kind]
-      : Math.ceil(rewards[e.kind] * [0.24, 0.19, 0.12, 0.087, 0.052][wave - 1])
-  const xp = e.storm ? 8 : base ? xpFor[e.kind] : [0.5, 0.8, 0.82, 0.52, 0.065][wave - 1]
+      : Math.ceil(rewards[e.kind] * [0.24, 0.19, 0.12, 0.087, 0.052][Math.min(5, wave) - 1])
+  const xp = e.storm ? 8 : base ? xpFor[e.kind] : [0.5, 0.8, 0.82, 0.52, 0.065][Math.min(5, wave) - 1]
   for (const p of s.players) {
     if (p.id === owner || helpers.has(p.id) || p.id === captor) {
       const points = xp * (p.id === owner ? 1 : 0.75)
@@ -252,11 +253,11 @@ function startRise(born: Enemy, tick: number) {
 }
 function launch(s: Snapshot, spawn: Spawn) {
   const run = s.run!
-  const roles = [...waves[run.wave - 1]]
+  const roles = [...waves[Math.min(5, run.wave) - 1]]
   if (!s.solo) roles.push('driver', 'driver', run.wave > 1 ? 'runner' : 'driver')
   run.drops = 0
   run.tempest = undefined
-  const budget = budgets[run.wave - 1]
+  const budget = budgets[Math.min(5, run.wave) - 1] + Math.max(0, run.wave - 5) * 20
   run.director = {
     budget,
     spawned: 0,
@@ -265,7 +266,7 @@ function launch(s: Snapshot, spawn: Spawn) {
     defeated: 0,
     alive: 0,
     queued: budget,
-    cap: [20, 21, 22, 23, 24][run.wave - 1],
+    cap: [20, 21, 22, 23, 24][Math.min(5, run.wave) - 1],
     next: s.tick + 60,
     start: s.tick,
     interval: 60,
@@ -338,6 +339,31 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
     p.gateLocked = !(mask & passages.gate.bit)
   }
   for (const e of s.enemies) e.passages = mask
+  if (run.bus) {
+    const bus = run.bus
+    if (s.tick - bus.arrival < 5 * HZ) return
+    if (!bus.departure) {
+      for (const p of s.players) {
+        if (s.tick - bus.arrival === 5 * HZ && p.x >= -21.6 && p.x <= -10.5 && Math.abs(p.z - platform) < 2.3)
+          Object.assign(p, atRest(-9, platform))
+        p.passages = mask | coachBit
+      }
+      if (!s.players.every(onBoard)) return
+      s.cores = []
+      s.grenades = []
+      s.spells = []
+      bus.departure = s.tick
+    }
+    const x = busX(bus, s.tick)
+    for (const [i, p] of s.players.entries()) Object.assign(p, atRest(x + 3 - i * 1.5, platform))
+    if (s.tick - bus.departure >= 16 * HZ) {
+      for (const [i, p] of s.players.entries()) Object.assign(p, atRest(frostX + 14, platform - 3 + i * 2))
+      delete run.bus
+      run.wave = 6
+      launch(s, spawn)
+    }
+    return
+  }
   const counts = run.director!
   counts.spawning = s.enemies.filter((e) => e.rise && e.id !== run.trial?.boss).length
   counts.active = s.enemies.length - counts.spawning - (run.trial?.status === 'active' ? 1 : 0)
@@ -384,15 +410,15 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
   const reserve =
     front?.remaining ||
     (run.wave >= 4 &&
-    (!group || (run.wave === 5 && group < 5 && d.spawned >= group * Math.floor(d.budget / 5) - 3))
+    (!group || (run.wave >= 5 && group < 5 && d.spawned >= group * Math.floor(d.budget / 5) - 3))
       ? 3
       : 0)
   if (d.queued > reserve && s.tick >= d.next && d.alive < d.cap - reserve) {
-    const deck = waves[run.wave - 1].filter((k) => k !== 'hammerBoss' && k !== 'fireMage')
-    const every = run.wave === 5 ? 26 : 54
+    const deck = waves[Math.min(5, run.wave) - 1].filter((k) => k !== 'hammerBoss' && k !== 'fireMage')
+    const every = run.wave >= 5 ? 26 : 54
     let mages = s.enemies.filter((e) => e.kind === 'fireMage' && e.hp).length
     const count = Math.min(d.queued - reserve, d.cap - d.alive - reserve, d.alive < d.cap * 0.55 ? 3 : 1)
-    d.interval = Math.round([32, 26, 21, 17, 14][run.wave - 1] * (0.8 + d.alive / d.cap))
+    d.interval = Math.round([32, 26, 21, 17, 14][Math.min(5, run.wave) - 1] * (0.8 + d.alive / d.cap))
     d.next = s.tick + d.interval
     deploy(
       s,
@@ -413,11 +439,14 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
   s.spells = []
   s.cores = []
   for (const p of s.players) {
-    if (run.wave < waves.length) p.grenades = 2
+    p.grenades = 2
     waveXP(p, run.wave, s.tick, s.solo)
     credit(p, 350 + 50 * run.wave)
     heal(p, s.tick)
   }
-  if (run.wave === waves.length) s.phase = 'won'
-  else run.nextWave = s.tick + 10 * HZ
+  if (run.wave === 5) {
+    run.bus = { arrival: s.tick }
+    run.loot = []
+    run.tempest = undefined
+  } else run.nextWave = s.tick + 10 * HZ
 }

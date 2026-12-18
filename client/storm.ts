@@ -32,8 +32,13 @@ export function storm(scene: Scene, low: boolean) {
     }
     const t = tick / HZ,
       elapsed = (tick - d.start) / HZ
-    const wet =
-      [0, 0, 0.32, 0.65, 1][run.wave - 1] + [0, 0.32, 0.33, 0.35, 0][run.wave - 1] * smooth(elapsed / 8)
+    const snow = eye.x < -90
+    const wet = run.bus?.departure
+      ? 0
+      : snow
+        ? 0.8
+        : [0, 0, 0.32, 0.65, 1][Math.min(5, run.wave) - 1] +
+          [0, 0.32, 0.33, 0.35, 0][Math.min(5, run.wave) - 1] * smooth(elapsed / 8)
     const front = run.tempest
     const periodic = d.start + Math.floor(elapsed / 14) * 14 * HZ
     const at = front && tick - front.at < 4 * HZ ? front.at : periodic
@@ -54,12 +59,13 @@ export function storm(scene: Scene, low: boolean) {
           b.setAll(0)
           continue
         }
-        const h = (i * 0.75487766 + t * (1.56 + (i % 7) * 0.09)) % 1
+        const h = (i * 0.75487766 + t * (snow ? 0.14 + (i % 7) * 0.021 : 1.56 + (i % 7) * 0.09)) % 1
         const x = eye.x + ((i * 13.171 + wind * 10 * h - (eye.x % 24) + 48) % 24) - 12
         const z = eye.z + ((i * 7.713 - (eye.z % 24) + 48) % 24) - 12
         const y = groundAt(x, z) + 10 * (1 - h)
         a.set(x, y, z)
-        if (i % 6 === 0) {
+        if (snow) b.set(x + 0.026, y + 0.042, z + 0.02)
+        else if (i % 6 === 0) {
           const sx = x - wind * 10 * h
           a.set(sx, groundAt(sx, z) + 0.025, z)
           b.set(sx + 0.11, a.y + 0.13 * (1 - h), z + 0.035)
@@ -86,7 +92,7 @@ export function storm(scene: Scene, low: boolean) {
     }
     const thunder = run.wave >= 3 && at > d.start && age > 0.49 && age < 1.4 && heard !== at
     if (thunder) heard = at
-    weatherAudio(wet, thunder)
+    weatherAudio(snow ? 0 : wet, thunder)
     return [wet, flash]
   }
 }

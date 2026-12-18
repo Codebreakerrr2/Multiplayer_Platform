@@ -91,6 +91,7 @@ void main() {
   sky+=dusk*vec3(1.,.51,.19)*(.35*exp(-disk*7.)+(1.-smoothstep(.056,.059,disk))*(1.-ash*.6));
   sky=mix(sky,sky*vec3(.71,.74,.98)+vec3(.054,.095,.17)*(1.-smoothstep(.0,.63,h)),smoothstep(89.,120.,eye.x));
   sky=mix(sky,vec3(.039,.068,.117)+vec3(.14,.155,.19)*cloud,weather.x*.83);
+  sky=mix(sky,vec3(.025,.055,.12)+vec3(.17,.24,.31)*(1.-smoothstep(0.,.54,h))*(.63+.42*cloud),smoothstep(75.,190.,-eye.x));
   gl_FragColor=vec4(sky+weather.y*vec3(.36,.44,.54),1.);
 }`
 
@@ -285,6 +286,15 @@ void main() {
   mist=mix(mist,vec3(.58,.235,.127),east*.69);
   mist=mix(mist,vec3(.235,.267,.364),night);
   haze+=east*(.26+.1*height)*smoothstep(12.,64.,dist);
+  float frost=smoothstep(80.,190.,-cameraPosition.x);
+  mist=mix(mist,vec3(.16,.245,.35),frost);
+  if(pos.x < -225. && pos.y<.0 && abs(n.y)>.9){
+    float drift=noise2(pos.xz*.19)+.32*noise2(pos.xz*.86)+.085*wear;
+    float tracks=abs(abs(pos.z+60.)-1.36);
+    float pack=smoothstep(.35,.76,drift)-.33*(1.-smoothstep(.06,.28,tracks))*smoothstep(-271.,-233.,pos.x);
+    c=mix(vec3(.12,.17,.23),vec3(.47,.56,.63),pack)*(.84+.19*wear+.08*dust);
+  }
+  if(tint.a<.5)c=mix(c,c*vec3(.63,.91,1.22)+tint.rgb*vec3(.12,.18,.27),frost);
   c=mix(c,mist,min(.98,haze));
   c+=.045*highLight*glow*smoothstep(22.,35.,dist)*max(0.,n.y);
   c+=highLight*glow*smoothstep(16.,62.,dist)*.053;

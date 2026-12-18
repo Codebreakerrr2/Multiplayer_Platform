@@ -72,10 +72,10 @@ export function runeDraft(p: Progress, tick: number, id: number) {
 export function waveXP(player: Player, wave: number, tick: number, solo: boolean) {
   const levels = thresholds(solo)
   const p = player.progress!
-  p.xp += completion[wave - 1]
+  p.xp += completion[Math.min(5, wave) - 1]
   // Even an uncredited support player gets the first decision.
   if (wave === 1) p.xp = Math.max(levels[1], p.xp)
-  if (!player.hp || wave === completion.length || p.level >= levels.length || p.xp < levels[p.level]) return
+  if (!player.hp || p.level >= levels.length || p.xp < levels[p.level]) return
   p.level++
   if (p.draft) {
     p.pendingLevel = p.level

@@ -1,5 +1,5 @@
 import type { Progress, ProgressAction } from './progression'
-import { inValley, valleyWalls, allOpen, bounds, platform } from './valley'
+import { frostX, fortWalls, inValley, valleyWalls, allOpen, bounds, platform } from './valley'
 import { gateX, type Wallet, type Run, type Offer } from './survival'
 // Fixed server steps. Distances are in metres, all timers are in ticks.
 export const MAX_PLAYERS = 4
@@ -314,15 +314,18 @@ export type GameEvent = Position &
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 
 export function obstacles(p: Point) {
+  if (p.x < -150) return fortWalls
   return inValley(p.z) ? valleyWalls(p.passages ?? allOpen) : BLOCKS
 }
 export function walkable(p: Point, padding = BODY) {
   if (inValley(p.z))
     return (
-      p.x >= bounds.west + padding &&
+      (p.x < -150
+        ? Math.abs(p.x - frostX) <= 30 - padding && Math.abs(p.z - platform) <= 30 - padding
+        : p.x >= bounds.west + padding) &&
       p.x <= bounds.east - padding &&
       p.z >= platform + bounds.south + padding &&
-      p.z <= platform + bounds.north - padding &&
+      (p.x < -150 || p.z <= platform + bounds.north - padding) &&
       !obstacles(p).some((b) => Math.abs(p.x - b.x) < b.hx + padding && Math.abs(p.z - b.z) < b.hz + padding)
     )
   return (

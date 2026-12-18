@@ -1773,6 +1773,15 @@ export class Simulation {
     s.tick++
     this.events = []
     if (s.phase !== 'playing') return this.events
+    if (s.run?.bus?.departure) {
+      for (const p of s.players) {
+        const q = this.controls.get(p.id)!.queue
+        p.ack = q.at(-1)?.seq ?? p.ack
+        q.length = 0
+      }
+      updateRun(s, this.spawn.bind(this))
+      return this.events
+    }
     for (const e of s.enemies) {
       const r = e.rise
       if (!r) continue

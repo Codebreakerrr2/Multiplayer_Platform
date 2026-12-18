@@ -4,6 +4,7 @@ import { Simulation } from '../server/simulation'
 import { payKill } from '../server/survival'
 import { HZ, MATCH, type Input } from '../shared/game'
 import { offers, openingTicks, waves } from '../shared/survival'
+import { walkable } from '../shared/game'
 import { armLength } from '../shared/camera'
 
 function start(solo = true) {
@@ -35,7 +36,7 @@ function advance(sim: Simulation, n: number) {
   for (let i = 0; i < n; i++) sim.step()
 }
 
-test('Five cleared waves decide the run, including a boss, independent of the old clock', () => {
+test('Five cleared waves bring the coach, including a boss, independent of the old clock', () => {
   const sim = start(),
     s = sim.state
   s.tick += MATCH
@@ -65,7 +66,27 @@ test('Five cleared waves decide the run, including a boss, independent of the ol
       sim.step()
     }
   }
-  assert.equal(s.phase, 'won')
+  assert.equal(s.phase, 'playing')
+  assert.ok(s.run!.bus)
+  advance(sim, 5 * HZ)
+  Object.assign(s.players[0], { x: -14, z: -60 })
+  advance(sim, 16 * HZ + 1)
+  assert.equal(s.run!.wave, 6)
+  assert.ok(s.players[0].x < -200)
+  assert.ok(s.enemies.length)
+  for (const wave of [6, 7, 8, 9, 10, 11]) {
+    assert.equal(s.run!.wave, wave)
+    const d = s.run!.director!
+    Object.assign(d, { queued: 0, spawned: d.budget, defeated: d.budget })
+    s.enemies = []
+    sim.step()
+    advance(sim, 10 * HZ)
+    assert.ok(Number.isFinite(s.players[0].progress!.xp))
+    assert.ok(s.enemies.length)
+  }
+  s.players[0].hp = 0
+  sim.step()
+  assert.equal(s.phase, 'lost')
   const player = s.players[0]
   player.wallet!.heart = true
   s.run!.opened = 42
@@ -187,4 +208,59 @@ test('An enemy pursues a player into the market after unlocking', () => {
   s.run!.unlocked = { gate: 1 }
   advance(sim, 135)
   assert.ok(s.enemies[0].x > 48)
+})
+
+test('Bus waits for everyone including downed players and transports the party together', () => {
+  const sim = start(false),
+    s = sim.state
+  s.enemies = []
+  s.run!.wave = 5
+  s.run!.bus = { arrival: s.tick }
+  advance(sim, 5 * HZ)
+  const [a, b] = s.players
+  Object.assign(a, { x: -14, z: -60 })
+  advance(sim, 10 * HZ)
+  assert.equal(s.run!.bus.departure, undefined)
+  Object.assign(b, { x: -16, z: -60, hp: 0, downed: true })
+  sim.step()
+  assert.equal(s.run!.bus.departure, undefined)
+  Object.assign(b, { hp: 50, downed: false })
+  sim.step()
+  assert.ok(s.run!.bus.departure)
+  advance(sim, 8 * HZ)
+  assert.ok(s.players.every((p) => p.x < -90 && p.x > -160))
+  advance(sim, 8 * HZ)
+  assert.equal(s.run!.wave, 6)
+  assert.ok(s.players.every((p) => p.x < -200))
+})
+
+test('West exit opens after five, four players enter through the aisle with movement inputs', () => {
+  const sim = new Simulation(false, false, false, true),
+    s = sim.state
+  for (const id of ['a', 'b', 'c', 'd']) sim.add(id)
+  for (const p of s.players) sim.ready(p.id)
+  assert.equal(walkable({ x: -27, z: -60, passages: 127 }), false)
+  s.enemies = []
+  s.run!.wave = 5
+  const d = s.run!.director!
+  Object.assign(d, { queued: 0, defeated: d.budget, spawned: d.budget })
+  for (const p of s.players) Object.assign(p, { x: -6, z: -60 })
+  sim.step()
+  advance(sim, 5 * HZ)
+  assert.ok(walkable({ x: -27, z: -60, passages: s.players[0].passages }))
+  assert.ok(!walkable({ x: -15, z: -61.5, passages: s.players[0].passages }))
+  advance(sim, 15 * HZ)
+  for (let i = 0; i < 4; i++) {
+    assert.equal(s.run!.bus!.departure, undefined)
+    for (let k = 0; k < 65 && !s.run!.bus!.departure; k++) {
+      send(sim, { yaw: -Math.PI / 2, forward: 1 }, i)
+      sim.step()
+    }
+  }
+  assert.ok(s.run!.bus!.departure)
+  advance(sim, 16 * HZ)
+  assert.equal(s.run!.wave, 6)
+  assert.equal(new Set(s.players.map((p) => p.z)).size, 4)
+  assert.ok(s.players.every((p) => walkable(p)))
+  assert.ok(s.enemies.every((e) => walkable(e)))
 })

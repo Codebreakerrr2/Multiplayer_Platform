@@ -114,7 +114,7 @@ function lobby(s: Snapshot) {
     el('result').textContent =
       'Welle ' +
       s.run.wave +
-      ' / 5   ·   ' +
+      '   ·   ' +
       s.kills +
       ' besiegt   ·   ' +
       Math.floor((s.tick - s.run.started) / HZ) +

@@ -1,3 +1,4 @@
+import { frostPass } from './frostPass'
 import { machineYard } from './machineYard'
 import { buildFrontage } from './frontage'
 import type { Scene } from '@babylonjs/core/scene'
@@ -323,10 +324,12 @@ export function buildValley(scene: Scene, paint: ShaderMaterial) {
     const [u, v] = servicePoles[i - 1]
     for (const s of [-1, 1]) wire(poles, [u, 7, v + s], [x, 7, z + s], 1.28)
   })
+  const transit = frostPass(scene, paint)
   landscape(make)
   const barriersUpdate = barriers(scene, paint, make, halos)
   const machines = imported ? machineYard(scene, paint, halos) : undefined
   const gateMotion = (run: Run | undefined, tick: number) => {
+    transit(run, tick)
     barriersUpdate(run, tick)
     machines?.(run, tick)
   }
@@ -368,7 +371,8 @@ function landscape(make: (map?: Transform) => Batch) {
     [-34, 22, 180, 22],
     [180, 22, 180, -88],
     [180, -88, -34, -88],
-    [-34, -88, -34, 22],
+    [-34, -88, -34, -4],
+    [-34, 4, -34, 22],
   ])
     rail(shore, x, z, u, v, true)
   for (const rect of ridges) {
@@ -513,6 +517,7 @@ function landscape(make: (map?: Transform) => Batch) {
     for (let i = 0; i < 48; i++) {
       const x = side < 2 ? -43 + rnd() * 239 : side === 2 ? -38 - rnd() * 14 : 184 + rnd() * 14
       const z = side < 2 ? (side === 0 ? 26 + rnd() * 18 : -92 - rnd() * 18) : -94 + rnd() * 124
+      if (side === 2 && Math.abs(z) < 18) continue
       g.taper(x, -8, z, 10 + rnd() * 13, 10 + rnd() * 9, 1 + rnd() * 4, side < 2 ? 0x39383f : 0x34323a, 7)
     }
   }

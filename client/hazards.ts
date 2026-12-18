@@ -63,7 +63,7 @@ export function hazards(scene: Scene) {
       const judge = s.enemies.find((e) => e.kind === 'hammerBoss' && !e.storm)
       panel.hidden = !judge
       if (judge) {
-        title.textContent = judge.fang ? 'REISSZAHN  �  FROSTWACHT' : 'EISENRICHTER'
+        title.textContent = judge.fang ? 'REISSZAHN  ·  FROSTWACHT' : 'EISENRICHTER'
         const e = judge
         const exposed = (e.exposedUntil ?? 0) > tick
         const msg = exposed ? 'VERWUNDBAR' : ''

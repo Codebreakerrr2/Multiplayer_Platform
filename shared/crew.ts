@@ -4,6 +4,7 @@ export type FutureRole = 'elite' | 'armored'
 export const catchStride = 0.96
 export const CREW_SCALE = 1.14
 const size = (x: number, y: number, z: number) => [x * CREW_SCALE, y * CREW_SCALE, z * CREW_SCALE] as const
+export const fangShape = { width: 0.84, height: 1.16 }
 export const stormScale = [2.62, 2.38, 2.48] as const
 export const verdicts = {
   slam: { windup: 18, reach: 4.7, radius: 3.25, damage: 32 },

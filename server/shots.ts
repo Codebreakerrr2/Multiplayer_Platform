@@ -1,7 +1,7 @@
 import { inValley, lintels } from '../shared/valley'
 import { obstacles, groundAt, guns, type Enemy, type Player, type Position, type Gun } from '../shared/game'
 
-import { builds, CREW_SCALE, stormScale } from '../shared/crew'
+import { builds, fangShape, CREW_SCALE, stormScale } from '../shared/crew'
 import { EYE_HEIGHT } from '../shared/camera'
 
 // Intersection distance along a unit ray. Parallel rays outside a slab miss.
@@ -43,9 +43,20 @@ export function sightRay(o: Position & { passages?: number }, d: Position, enemi
     if (!e.hp || e.rise?.hidden) continue
     const scale = e.storm ? stormScale[1] : builds[e.kind].scale[1],
       base = e.y + e.height - (e.rise?.depth ?? 0) * scale
-    const body = box(o, d, e.x, base + 0.706 * scale, e.z, 0.315 * scale, 0.706 * scale, 0.29 * scale)
+    const body = e.fang
+      ? box(
+          o,
+          d,
+          e.x,
+          base + 1.22 * fangShape.height,
+          e.z,
+          0.76 * fangShape.width,
+          1.22 * fangShape.height,
+          0.62,
+        )
+      : box(o, d, e.x, base + 0.706 * scale, e.z, 0.315 * scale, 0.706 * scale, 0.29 * scale)
     const x = e.x - o.x,
-      y = base + 1.614 * scale - o.y,
+      y = base + (e.fang ? 2.64 * fangShape.height : 1.614 * scale) - o.y,
       z = e.z - o.z
     const along = x * d.x + y * d.y + z * d.z
     const disc =
@@ -120,7 +131,9 @@ export function trace(p: Player, gun: Gun, enemies: Enemy[]) {
       target.kind === 'hammerBoss' &&
       !target.storm &&
       !head &&
-      Math.abs(contact.y - target.y - 1.196 * builds.hammerBoss.scale[1]) < 0.32 &&
+      Math.abs(
+        contact.y - target.y - (target.fang ? 2.07 * fangShape.height : 1.196 * builds.hammerBoss.scale[1]),
+      ) < 0.32 &&
       Math.abs(
         (contact.x - target.x) * Math.cos(target.yaw) - (contact.z - target.z) * Math.sin(target.yaw),
       ) < 0.32 &&

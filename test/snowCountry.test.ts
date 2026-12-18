@@ -1,8 +1,9 @@
+import { sightRay } from '../server/shots'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Simulation } from '../server/simulation'
 import { buy } from '../server/survival'
-import { winterStations, frostX, platform } from '../shared/valley'
+import { winterProps, fortWalls, winterStations, frostX, platform } from '../shared/valley'
 import { clear, walkable, BODY, distance } from '../shared/game'
 import { reserves } from '../shared/survival'
 
@@ -65,4 +66,25 @@ test('A runner can pursue from Tannmarkt through the bridge into the abbey', () 
   const e = sim['spawn'](frostX - 61, platform - 19, 'runner')
   for (let i = 0; i < 590 && distance(e, p) > 3; i++) sim.step()
   assert.ok(distance(e, p) < 3, JSON.stringify(e))
+})
+test('Winter props are solid and leave other fixtures clear', () => {
+  for (const a of winterProps) {
+    assert.ok(!walkable(a))
+    for (const b of fortWalls) {
+      if (a === b) continue
+      assert.ok(
+        Math.abs(a.x - b.x) >= a.hx + b.hx || Math.abs(a.z - b.z) >= a.hz + b.hz,
+        JSON.stringify([a, b]),
+      )
+    }
+  }
+})
+test('Fang has a smaller torso and head shots track his own rig', () => {
+  const { sim } = snow()
+  const e = sim['spawn'](frostX, platform, 'hammerBoss')
+  const aim = (offset: number, y: number) =>
+    sightRay({ x: frostX + offset, y, z: platform - 5 }, { x: 0, y: 0, z: 1 }, [e], 12)
+  assert.equal(aim(0, 3.06)?.head, true)
+  assert.equal(aim(0.6, 2)?.head, false)
+  assert.equal(aim(0.68, 2), undefined)
 })

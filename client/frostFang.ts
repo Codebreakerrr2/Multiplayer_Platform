@@ -1,3 +1,4 @@
+import { fangShape } from '../shared/crew'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
@@ -15,6 +16,7 @@ const snow = 0xeafaff,
   horn = 0x273446
 export function frostFang(scene: Scene) {
   const root = new TransformNode('Reisszahn', scene)
+  root.scaling.set(fangShape.width, fangShape.height, 1)
   const mat = new StandardMaterial('winter coat', scene)
   mat.backFaceCulling = false
   mat.specularColor.setAll(0.09)
@@ -232,7 +234,7 @@ export function frostFang(scene: Scene) {
       hit *= Math.exp(-dt * 9)
       body.position.y =
         1.48 +
-        e.height -
+        e.height / fangShape.height -
         3.8 * rise -
         0.48 * crouch +
         1.25 * leap -

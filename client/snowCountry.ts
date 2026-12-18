@@ -1,3 +1,4 @@
+import { winterClutter } from './winterClutter'
 import {
   frostX as X,
   platform as Z,
@@ -25,6 +26,7 @@ export function snowCountry(g: Scenery) {
       g.taper(x, y + h * 0.06, z, h * 0.41, r * 0.9, 0.02, white, 7)
     }
   }
+  winterClutter(g, pine)
   // Forested shoulders frame the valley, leaving the bus corridor clear.
   for (let i = 0; i < 108; i++) {
     const side = i % 2 ? 1 : -1

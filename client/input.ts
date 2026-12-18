@@ -32,6 +32,8 @@ export class Controls {
   private keys = new Set<string>()
   private equip?: Weapon
   private summon = false
+  private activateRage = false
+  deferRage?: () => void
   private grenade = false
   private buy?: 'shotgun' | 'rifle' | 'mg'
   private reload = false
@@ -58,6 +60,9 @@ export class Controls {
     window.addEventListener('keydown', (e) => {
       if (this.modal || !this.active || e.repeat) return
       if (e.code === 'Escape') return this.release()
+      // Z occupies different physical keys on German and US keyboards.
+      if (e.key.toLowerCase() === 'z') this.activateRage = true
+      if (e.code === 'KeyP') this.deferRage?.()
       if (this.practice) {
         if (e.code === 'KeyO') this.queued.push('blood')
         if (e.code === 'KeyJ') this.queued.push('lightning')
@@ -139,6 +144,7 @@ export class Controls {
 
   release() {
     this.command = undefined
+    this.activateRage = false
     this.summon = false
     this.grenade = false
     this.buy = undefined
@@ -175,6 +181,7 @@ export class Controls {
       dash: this.dash,
       jump: this.jumps > 0,
       summon: this.summon,
+      activateRage: this.activateRage || undefined,
       grenade: this.grenade,
       buy: this.buy,
       equip: this.equip,
@@ -185,6 +192,7 @@ export class Controls {
     if (consume) {
       this.command = undefined
       this.decision = undefined
+      this.activateRage = false
       this.summon = false
       this.grenade = false
       this.buy = undefined

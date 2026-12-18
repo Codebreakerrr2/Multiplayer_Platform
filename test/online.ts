@@ -585,20 +585,22 @@ async function checkSurvivalDuo() {
   assert.ok(clear.players.every((p) => p.wallet!.marks > 400))
   const payer = clear.players[0].wallet!.marks >= clear.players[1].wallet!.marks ? 0 : 1
   assert.ok(clear.players[payer].wallet!.marks >= 950)
+  // Powers are bought at shrines. Only an actual rune pickup can offer a draft.
+  assert.equal(clear.players.reduce((n, p) => n + (p.rageKills ?? 0), 0), clear.kills)
   for (const [i, p] of clear.players.entries()) {
-    const draft = p.progress!.draft!
-    assert.equal(draft.choices.length, 3)
-    const card = i === 0 ? 'pull' : draft.choices.find((id) => id !== 'pull')!
-    send(i, { progress: { kind: 'pick', card, level: draft.level } })
+    const draft = p.progress!.draft
+    if (draft) assert.ok(draft.rune)
+    send(i, { activateRage: true })
   }
-  await until('Zwei unabhängige Kraftwahlen', () =>
-    latest().players.every(
-      (p, i) =>
-        !p.progress?.draft && p.progress!.owned.length === clear.players[i].progress!.owned.length + 1,
-    ),
+  const requested = [...sequences]
+  await until('Runen gewählt, keine Gratis-Karten oder vorzeitige Rage', () =>
+    latest().players.every((p, i) => p.ack >= requested[i] && !p.progress?.draft),
   )
-  assert.equal(latest().players[0].progress!.owned.at(-1), 'pull')
-  assert.notEqual(latest().players[1].progress!.owned[0], 'pull')
+  for (const [i, p] of latest().players.entries()) {
+    assert.ok(!p.rageTicks)
+    assert.equal(p.rageKills, clear.players[i].rageKills)
+    assert.equal(p.progress!.owned.length, clear.players[i].progress!.owned.length + Number(!!clear.players[i].progress?.draft))
+  }
   const limit = Date.now() + 6400
   while (latest().players.some((p) => p.x < 54) && Date.now() < limit) {
     const s = latest()

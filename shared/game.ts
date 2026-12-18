@@ -262,6 +262,7 @@ export interface Input {
   dash: boolean
   jump: boolean
   summon?: boolean
+  activateRage?: boolean
   grenade?: boolean
   shrineCard?: import('./progression').CardId
   buy?: Offer

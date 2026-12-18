@@ -117,6 +117,7 @@ function valid(i: Input) {
     (i.held === undefined || typeof i.held === 'boolean') &&
     (i.reload === undefined || typeof i.reload === 'boolean') &&
     (i.summon === undefined || typeof i.summon === 'boolean') &&
+    (i.activateRage === undefined || typeof i.activateRage === 'boolean') &&
     typeof i.melee === 'boolean' &&
     (i.power === null || powers.includes(i.power))
   )
@@ -642,12 +643,19 @@ export class Simulation {
         dash: false,
         jump: false,
         summon: false,
+        activateRage: false,
         grenade: false,
         buy: undefined,
         equip: undefined,
         reload: false,
         sprint: false,
       }
+    }
+    if (i?.activateRage && s.run && !s.run.bus?.departure && !p.rageTicks && p.rageKills === rageRules.kills) {
+      delete p.rageKills
+      // move() consumes the current tick below. Leave eight full seconds on the clock.
+      p.rageTicks = rageRules.duration + 1
+      p.combo = c.comboUntil = 0
     }
     for (const key of powers)
       if (p.rageTicks) p.cooldowns[key] = 0
@@ -1022,11 +1030,8 @@ export class Simulation {
     if (!e.hp) {
       this.state.kills++
       if (this.state.run && attacker?.hp) {
-        const kills = (attacker.rageKills ?? 0) + 1
-        if (kills >= rageRules.kills) {
-          delete attacker.rageKills
-          attacker.rageTicks = rageRules.duration
-        } else attacker.rageKills = kills
+        // Bank one full charge until its owner explicitly activates it.
+        attacker.rageKills = Math.min(rageRules.kills, (attacker.rageKills ?? 0) + 1)
       }
     }
     this.events.push({

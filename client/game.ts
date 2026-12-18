@@ -26,7 +26,7 @@ import { storm } from './storm'
 import { weatherMode } from './weatherMode'
 import { Boom } from './camera'
 import { Prediction, Timeline, blendPlayer } from './timeline'
-import { el, feedback, updateHud } from './hud'
+import { deferRage, el, feedback, updateHud } from './hud'
 import { sound, ambience, listener, footstep } from './sound'
 import {
   HZ,
@@ -280,6 +280,7 @@ export async function makeGame(send: (input: Input) => void) {
   const danger = hazards(scene)
   const enemies = crowd(scene, (p) => sound('bodyDrop', p))
   const controls = new Controls(canvas)
+  controls.deferRage = deferRage
   const progressMenu = new ProgressMenu(controls)
   const notice = el('notice'),
     arrow = el('incoming')
@@ -778,6 +779,7 @@ export async function makeGame(send: (input: Input) => void) {
         equip: undefined,
         reload: false,
         revive: false,
+        activateRage: false,
       })
       prediction.push(input)
       return

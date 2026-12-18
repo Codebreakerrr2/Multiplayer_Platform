@@ -37,7 +37,7 @@ test('Rage aura follows only the enraged avatar and clears on expiry or reuse', 
   assert.equal(scene.meshes.length, initial)
 })
 
-test('Rage sinks, opens both arms, then chains four distinct strikes with both feet planted', (t) => {
+test('Rage steps into four punches, keeps a planted support foot and returns to guard', (t) => {
   const engine = new NullEngine()
   const scene = new Scene(engine)
   t.after(() => engine.dispose())
@@ -63,7 +63,7 @@ test('Rage sinks, opens both arms, then chains four distinct strikes with both f
       forward: 0,
       right: 0,
       boxing: true,
-        rageAge: i / HZ,
+      rageAge: i / HZ,
     })
     hero.arm(p, 0, 1 / HZ, null)
     skeleton.computeAbsoluteMatrices(true)
@@ -78,9 +78,19 @@ test('Rage sinks, opens both arms, then chains four distinct strikes with both f
   })
   assert.ok(frames[9].hip.y < frames[0].hip.y - 0.17)
   assert.ok(frames[16].right.x - frames[16].left.x > 1.1)
-  for (const frame of frames) {
-    for (let k = 0; k < 2; k++) assert.ok(frame.feet[k].subtract(frames[0].feet[k]).length() < 0.008)
+  for (let strike = 0; strike < 4; strike++) {
+    const start = 35 + fireFist.recovery * strike
+    const lead = strike % 2,
+      support = 1 - lead
+    const origin = frames[start].feet[lead]
+    assert.ok(frames[start + 2].feet[lead].y > origin.y + 0.09)
+    assert.ok(frames[start + 3].feet[lead].z > origin.z + 0.1)
+    assert.ok(frames[start + 7].feet[lead].y > origin.y + 0.08)
+    assert.ok(frames[start + fireFist.recovery].feet[lead].subtract(origin).length() < 0.008)
+    for (const frame of frames.slice(start, start + fireFist.recovery))
+      assert.ok(frame.feet[support].subtract(frames[0].feet[support]).length() < 0.008)
   }
+  assert.ok(frames[56].feet[0].x < frames[53].feet[0].x - 0.16)
   assert.ok(frames[37].left.z > 0.7 && frames[46].right.z > 0.75)
   assert.ok(frames[56].left.x - frames[54].left.x > 0.95)
   assert.ok(frames[65].right.y - frames[63].right.y > 0.85)

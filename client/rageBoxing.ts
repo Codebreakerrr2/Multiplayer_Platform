@@ -78,6 +78,12 @@ export class RageBoxing {
   x = 0
   z = 0
   dip = 0
+  // Ankle targets relative to the guard stance. The opposite foot carries
+  // the weight while this foot steps in, catches the strike and pushes back.
+  stepForward = 0
+  stepOut = 0
+  stepUp = 0
+  stepToe = 0
 
   get striking() {
     return this.age < fireFist.recovery / HZ
@@ -128,6 +134,17 @@ export class RageBoxing {
     this.z = f[2]
     this.dip = f[3]
     this.drive = ease(this.age / contact) * (1 - ease((this.age - contact - 0.04) / 0.16))
+    const advance = ease(this.age / (contact + 0.035))
+    const recover = ease((this.age - 0.155) / (fireFist.recovery / HZ - 0.155))
+    const stride = advance - recover
+    const lift = Math.sin(Math.PI * advance)
+    const retreat = Math.sin(Math.PI * recover)
+    const hook = this.index === 2
+    const uppercut = this.index === 3
+    this.stepForward = stride * (hook ? 0.13 : uppercut ? 0.32 : this.side < 0 ? 0.25 : 0.27)
+    this.stepOut = stride * (hook ? 0.21 : this.side < 0 ? 0.071 : 0.11)
+    this.stepUp = lift * (uppercut ? 0.19 : 0.139) + retreat * 0.112
+    this.stepToe = 0.32 * retreat - 0.21 * lift
   }
 
   pose(b: Bone[], pitch: number, dt: number, time: number) {

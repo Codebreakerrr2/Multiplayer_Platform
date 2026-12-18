@@ -130,10 +130,37 @@ meter::-moz-meter-bar { background:var(--bar,#fff6e3) }
 #lab small {display:block;max-width:175px;color:#ccbcdc;line-height:1.15;padding:5px 0 10px}
 @media(max-height:570px){#lab{line-height:1.25;padding:6px 12px;font-size:13px}#lab small{max-width:160px}}
 #notice.collected { top:calc(var(--edge) + 71px);right:auto;left:50%;transform:translateX(-50%);border-right:0;border-bottom:2px solid #78ebd5;color:#cefff6 }
-#rage{position:absolute;bottom:calc(var(--edge) + 77px);left:50%;transform:translateX(-50%) skewX(-8deg);background:linear-gradient(95deg,#351b1cef,#141419de);color:#ffe7c6;padding:5px 15px 7px;white-space:pre;font:600 clamp(12px,1vw,16px)/1.1 var(--condensed);border-left:3px solid #fe8044}
+#rage{position:absolute;top:calc(var(--edge) + 74px);left:50%;transform:translateX(-50%) skewX(-8deg);background:linear-gradient(95deg,#351b1cef,#141419de);color:#ffe7c6;padding:5px 15px 7px;white-space:pre;font:600 clamp(12px,1vw,16px)/1.1 var(--condensed);border-left:3px solid #fe8044}
 #rage b{font:italic 900 1.1em var(--heavy);letter-spacing:.1em;color:#ff9958;margin-right:12px}
 #rage i{position:absolute;bottom:0;left:0;width:100%;height:3px;background:#ffb061;transform-origin:left;transform:scaleX(var(--remaining));transition:transform .1s linear}
 #rage.active{background:linear-gradient(110deg,#214daa,#331865ef);color:white;border-color:#96ffff;box-shadow:0 0 24px #398bff99}
 #rage.active b{color:#dcffff;text-shadow:0 0 8px #3acfff}
 #rage.active i{background:#a2faff;box-shadow:0 0 9px #31bbff}
-@media(max-height:650px){#rage{bottom:calc(var(--edge) + 63px)}}
+#ragePrompt:not([hidden]) + #rage {visibility:hidden}
+#rage.ready {background:linear-gradient(110deg,#11346a,#162449ee);color:#fff;border-color:#95faff;box-shadow:0 0 18px #3a91ff80}
+#rage.ready b {color:#8ef7ff}
+#rage.ready i {background:#9df7ff}
+#ragePrompt {
+  position:absolute; top:clamp(74px,17vh,220px); left:50%; transform:translateX(-50%);
+  width:min(660px,96vw); text-align:center; color:#f8feff; isolation:isolate;
+  font:700 clamp(15px,2.1vh,22px)/1.1 var(--condensed);
+  animation:rageArrival .32s cubic-bezier(.15,.83,.26,1.22) both;
+}
+#ragePrompt::before {
+  content:""; position:absolute; inset:-12px 0 -18px; z-index:-1;
+  background:linear-gradient(100deg,transparent 4%,#0b2145de 26%,#091733f5 51%,#111f40de 75%,transparent 96%);
+  clip-path:polygon(5% 11%,81% 0,97% 9%,92% 61%,100% 83%,16% 100%,0 87%,9% 62%);
+}
+#ragePrompt strong {display:block;font:italic 900 clamp(30px,min(7.7vw,7.6vh),72px)/1 var(--heavy);letter-spacing:-.025em;text-shadow:0 3px #145aae,0 0 20px #389dff}
+.rageMark,.rageChoices {display:flex;align-items:center;justify-content:center;gap:14px}
+.rageMark {letter-spacing:.24em;color:#a0f6ff;font-size:.81em;margin-bottom:4px}
+.rageMark::before,.rageMark::after {content:"";width:20%;height:2px;background:linear-gradient(90deg,transparent,#79efff);box-shadow:0 3px 12px #58caff}
+.rageMark::after {transform:scaleX(-1)}
+.rageChoices {margin-top:10px}
+.rageChoices b,.rageChoices span {display:flex;align-items:center;gap:9px;padding:5px 15px;transform:skewX(-7deg);background:#101a32;border:1px solid #879dbc}
+.rageChoices b {background:#9cf4ff;color:#081d37;border-color:#e3ffff;box-shadow:0 0 16px #2c96fca6}
+.rageChoices kbd {font:900 1em var(--heavy);color:inherit;background:transparent;border:1px solid currentColor;padding:2px 6px;min-width:1.55em}
+#hud:has(#rage:not([hidden])) #watch {top:calc(var(--edge) + 110px)}
+#hud:has(#ragePrompt:not([hidden])) #watch {top:auto;bottom:32%}
+@keyframes rageArrival {from {opacity:0;transform:translateX(-50%) scale(.75)} to {opacity:1;transform:translateX(-50%) scale(1)}}
+@media (prefers-reduced-motion:reduce) {#ragePrompt {animation:none}}

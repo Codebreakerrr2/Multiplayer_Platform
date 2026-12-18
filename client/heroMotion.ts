@@ -1,5 +1,6 @@
 import type { Bone } from '@babylonjs/core/Bones/bone'
 import { compression as rageCompression } from './rageEntry'
+import type { RageBoxing } from './rageBoxing'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { JUMP, RUN, SPRINT, groundAt } from '../shared/game'
@@ -19,7 +20,7 @@ export type HeroMotion = {
   spin?: number
   rageAge?: number
   boxing?: boolean
-  fist?: { yaw: number; x: number; z: number; dip: number }
+  fist?: RageBoxing
 }
 
 const femur = Math.hypot(0.42, 0.015),
@@ -40,6 +41,7 @@ class Leg {
   private offset: Vector3
   private residual = Vector3.Zero()
   private release = 1
+  private stepping = false
   private x = 0
   private y = 0
   private z = 0
@@ -70,12 +72,20 @@ class Leg {
     grounded: boolean,
     touchdown: boolean,
     dt: number,
+    boxingStep: boolean,
   ) {
     const angle = root.rotation.y
     const co = Math.cos(angle),
       si = Math.sin(angle)
     const p = root.position
-    const wasPlanted = this.planted
+    // A deliberately lifted boot must be free of the old idle anchor, even
+    // when a slow frame skips directly to the new contact or back to guard.
+    const wasPlanted = this.planted && !boxingStep && !this.stepping
+    if (boxingStep || this.stepping) {
+      this.release = 1
+      this.planted = false
+    }
+    this.stepping = boxingStep
     if (touchdown && contact) {
       // Catch the body where the boots actually arrive. A mid-air stop
       // can leave the next run key far from the final airborne pose.
@@ -193,6 +203,7 @@ export class Gait {
   private sustained = 0
   private airborne = 0
   private landing = 1
+  private guardTime = 0
   private previous = Vector3.Zero()
   private first = true
   private legs = [new Leg(9, -1), new Leg(12, 1)]
@@ -324,6 +335,12 @@ export class Gait {
     const fist = input?.fist
     const entry = input?.rageAge ?? Infinity
     const guard = input?.boxing ? ease((entry - .74) / .34) : 0
+    // Bounce on alternate feet between combinations. Start at double support
+    // so the last recovery step can settle before the next weight transfer.
+    const shuffle = guard > 0 && !fist && grounded && !moving && !dead && !dash && !touchdown
+    this.guardTime = shuffle ? this.guardTime + dt : 0
+    const bounce = (this.guardTime / .68) % 1
+    const transfer = guard * Math.sin(bounce * Math.PI * 2)
     const weight = grounded ? 1 - .55 * drive : 0
     const hipYaw =
       (fist?.yaw ?? 0) +
@@ -336,7 +353,7 @@ export class Gait {
     Quaternion.RotationYawPitchRollToRef(hipYaw, 0, frame[C.HipRoll] * 0.72 - 0.075 * turn, this.rotation)
     const compression = land * clamp((0.9 - frame[C.HipY]) * 2.4)
     const dip =
-      (fist ? fist.dip : .21 * rageCompression(entry) + guard * (.057 + .017 * Math.cos(this.clock * 8))) * weight +
+      (fist ? fist.dip : .21 * rageCompression(entry) + guard * (.066 - .033 * transfer * transfer)) * weight +
       (liftStrike ? 0.14 * windup : slam ? 0.15 * impact : 0) +
       0.07 * coil -
       0.062 * extend +
@@ -354,6 +371,9 @@ export class Gait {
     if (fist) {
       this.pelvis.x += fist.x * weight
       this.pelvis.z += fist.z * weight
+    } else if (shuffle) {
+      this.pelvis.x += .048 * transfer
+      this.pelvis.z -= .04 * transfer
     }
     this.twist = frame[C.Twist] * mix(0.62, 0.24, ninja) - 0.19 * side + 0.22 * turn
     this.lean =
@@ -379,7 +399,7 @@ export class Gait {
       const cycle = (phase + 0.5 * k) % 1
       const i = k ? C.RightFoot : C.LeftFoot
       const leg = this.legs[k]
-      const contact =
+      let contact =
         grounded && !dead && dash < 0.04 && ((!moving && activity < 0.35) || cycle < support || touchdown)
       const recovery = clamp((cycle - support) / (1 - support))
       const weight = ease(recovery * 5) * ease((1 - recovery) * 5)
@@ -409,6 +429,21 @@ export class Gait {
       z = mix(z, -s * (0.28 - 0.16 * lateral), dash)
       y += 0.16 * dash * (s * (side || forward) < 0 ? 1 : 0)
       z = mix(z, -0.26 + s * 0.082, dead)
+      // Running, jumping and dodging retain their normal gait and hitbox.
+      const step = grounded && !moving && !dead && !dash && !touchdown && fist?.side === s
+      const skip = shuffle ? Math.max(0, -s * transfer) ** 2 : 0
+      if (step && fist) {
+        x += s * fist.stepOut
+        z += fist.stepForward
+        y += fist.stepUp
+        toe += fist.stepToe
+        contact = fist.stepUp < .003
+      } else if (skip > .001) {
+        y += .068 * skip
+        z -= s * .06 * skip
+        toe += .21 * skip
+        contact = false
+      }
       const yaw = 0.1 * s + 0.28 * side + 0.12 * turn + 0.24 * Math.min(0.5, Math.max(-0.5, frame[i + 3]))
       const cap = leg.target(
         root,
@@ -423,6 +458,7 @@ export class Gait {
         grounded,
         touchdown,
         dt,
+        step || skip > .001,
       )
       ceiling = Math.min(cap, ceiling)
       if (

@@ -1,3 +1,4 @@
+import { conifer } from './conifer'
 import type { WinterFire } from './winterFire'
 import { winterClutter } from './winterClutter'
 import {
@@ -71,16 +72,7 @@ function snowCover(g: Scenery) {
 }
 export function snowCountry(g: Scenery, fire: WinterFire) {
   snowCover(g)
-  function pine(x: number, z: number, h: number) {
-    g.taper(x, 0, z, h * 0.78, 0.29, 0.12, oak, 6)
-    for (let i = 0; i < 3; i++) {
-      const y = h * (0.12 + i * 0.21),
-        r = h * (0.24 - i * 0.04)
-      g.taper(x, y, z, h * 0.46, r, 0, 0x243b46, 7)
-      g.taper(x, y + h * 0.06, z, h * 0.41, r * 0.9, 0.02, white, 7)
-    }
-  }
-  winterClutter(g, fire, pine)
+  winterClutter(g, fire, (x, z, h) => conifer(g, x, z, h * 1.18, true, true))
   // Forested shoulders frame the valley, leaving the bus corridor clear.
   for (let i = 0; i < 108; i++) {
     const side = i % 2 ? 1 : -1
@@ -90,8 +82,19 @@ export function snowCountry(g: Scenery, fire: WinterFire) {
     const h = 14 + 9 * Math.sin(i * 37) + (i % 8)
     g.taper(x, -4, z, h + 4, 15, 5, slate, 7)
     g.taper(x, h, z, h * 0.64, 5, 0.15, white, 7)
-    for (let j = 0; j < 3; j++)
-      pine(i < 72 ? x + j * 2 : x - side * 12, i < 72 ? z - side * 12 : z + j * 2, 5 + ((i + j) % 7))
+    for (let j = 0; j < 3; j++) {
+      const seed = i * 3 + j
+      const along = j * 2 + Math.sin(seed * 17.82) * 1.3,
+        inset = 12 + Math.cos(seed * 9.39) * 2.1
+      conifer(
+        g,
+        i < 72 ? x + along : x - side * inset,
+        i < 72 ? z - side * inset : z + along,
+        7 + 3.1 * Math.sin(seed * 8.74) + j,
+        true,
+        false,
+      )
+    }
   }
   for (const [i, b] of winterRocks.entries()) {
     const { x, z, hx, hz, height: h } = b
@@ -104,7 +107,7 @@ export function snowCountry(g: Scenery, fire: WinterFire) {
         a = h * (0.72 + 0.35 * Math.sin(j * 3.8 + i))
       g.taper(u, 0, v, a, Math.min(hz, 3.8), 2, 0x586982, 7, Math.min(hx, 4) / Math.min(hz, 3.8))
       g.taper(u, a, v, 1.6, 2.1, 0.55, white, 7)
-      if (j % 2 === 0) pine(u, v, a + 6)
+      if (j % 2 === 0) conifer(g, u, v, a + 7, true, false)
     }
   }
   // Two distinct crossings over the blue ice seam.

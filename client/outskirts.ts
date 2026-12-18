@@ -1,3 +1,4 @@
+import { conifer } from './conifer'
 import { crossing, farm } from '../shared/level'
 import type { Scenery } from './scenery'
 import type { Halos } from './halos'
@@ -525,22 +526,7 @@ export function barn(sector: Batch, h: Halos) {
   }
 }
 export function pine(g: Scenery, x: number, z: number, h: number, n: number) {
-  g.taper(x, -0.3, z, h * 0.81, h * 0.022, 0.06, 0x31282a, 6)
-  for (let j = 0; j < 7; j++) {
-    const y = h * (0.14 + 0.111 * j),
-      r = h * (0.2 - 0.022 * j)
-    const at = (k: number): P => [
-      x + Math.cos((k * tau) / 10 + j) * r * (0.8 + 0.38 * rand(n + k + j)),
-      y + rand(k + n) * h * 0.098,
-      z + Math.sin((k * tau) / 10 + j) * r,
-    ]
-    for (let i = 0; i < 10; i++)
-      g.face([0x1c2929, 0x18262b, 0x263531, 0x233030][(i + j + n) % 4], [
-        [x, y + h * (0.34 - j * 0.015), z],
-        at(i),
-        at((i + 1) % 10),
-      ])
-  }
+  conifer(g, x, z, h, false, false, n)
 }
 export function outskirts(sector: Batch, h: Halos) {
   const route = sector(70, 0)

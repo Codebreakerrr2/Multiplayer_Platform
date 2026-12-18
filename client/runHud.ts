@@ -1,8 +1,7 @@
 import { shrineCard } from './shrineCard'
 import { onBoard } from '../shared/coach'
 import { valleyMap, closeMap } from './valleyMap'
-import { district, doors } from '../shared/valley'
-import { distance, HZ, type Player, type Snapshot } from '../shared/game'
+import { HZ, type Player, type Snapshot } from '../shared/game'
 import {
   services,
   atService,
@@ -26,7 +25,6 @@ export function runHud(s: Snapshot, p: Player) {
   valleyMap(s, p)
   shrineCard(s, p, hud)
   const balance = document.getElementById('markCount')!,
-    route = document.getElementById('route')!,
     offer = document.getElementById('offer')!
   const money = w.marks.toLocaleString('de-DE')
   if (balance.textContent !== money) {
@@ -71,58 +69,7 @@ export function runHud(s: Snapshot, p: Player) {
   } else if (nearby(p, 'shotgun'))
     prompt = label('shotgun', 'G') + '     /     ' + label('rifle', 'B') + '   /   ' + label('mg', 'H')
 
-  const bearing = (id: Offer) => {
-    const o = offers[id],
-      a = Math.atan2(o.x - p.x, o.z - p.z) - p.yaw
-    return (
-      ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round((a * 4) / Math.PI) % 8) + 8) % 8] +
-      '  ' +
-      o.name +
-      '  ' +
-      Math.round(distance(o, p)) +
-      ' m'
-    )
-  }
-  const nearest = doors
-    .filter((g) => !run.unlocked?.[g.id])
-    .sort((a, b) => distance(a, p) - distance(b, p))[0]
-  const local = (Object.keys(services) as (keyof typeof services)[])
-    .filter((id) => distance(p, services[id]) < 37 && !(id === 'generator' && run.powered))
-    .sort((a, b) => distance(p, services[a]) - distance(p, services[b]))[0]
   const ride = run.bus
-  const info = ride
-    ? ride.departure
-      ? 'FROSTPASS   ·   Fahrt zur Frostwacht'
-      : 'BUSDEPOT   ·   Westtor  ' +
-        ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][
-          (Math.round(((Math.atan2(-10 - p.x, -60 - p.z) - p.yaw) * 4) / Math.PI) + 8) % 8
-        ] +
-        '  ' +
-        Math.round(distance(p, { x: -10, z: -60 })) +
-        ' m'
-    : run.wave > 5
-      ? district(p.x, p.z) + '   ·   [M] Karte'
-      : [
-          district(p.x, p.z) + '   [M] Karte',
-          gate && run.unlocked?.[gate.id] && !(p.passages! & gate.bit)
-            ? 'Tor öffnet ...'
-            : nearest
-              ? bearing(nearest.id) + '  ·  ' + nearest.price.toLocaleString('de-DE') + ' ◆'
-              : 'Alle Tore offen',
-          local
-            ? bearing(local)
-            : !w.heart && distance(p, offers.heart) < 30
-              ? bearing('heart') + '  ·  1.200 ◆'
-              : w.gun === 'pistol'
-                ? bearing('shotgun').replace('Schrotflinte', 'Waffenstand') +
-                  '  ·  ab ' +
-                  offers.shotgun.price.toLocaleString('de-DE') +
-                  ' ◆'
-                : '',
-        ]
-          .filter(Boolean)
-          .join('\n')
-  if (route.textContent !== info) route.textContent = info
   const clock = document.getElementById('clock')!,
     wave = document.getElementById('wave')!
   const text =

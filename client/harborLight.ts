@@ -337,11 +337,14 @@ void main(){
  float grain=noise2(p*7.);
  float rock=noise2(p*21.)*.18+noise2(p*3.7)*.4+noise2(p*.83)*.42;
  float puddle=noise2(p*.75)+.26*grain;
- float glint=smoothstep(.71,.79,puddle)*noise2(p*vec2(7.,2.)+t*.08);
+ float glint=weather.x*smoothstep(.71,.79,puddle)*noise2(p*vec2(7.,2.)+t*.08);
  vec2 uv=(p+vec2(34.,88.))/vec2(214.,110.);
  vec3 stone=texture2D(paving,uv).rgb;
  float lake=step(stone.r*2.15,stone.b);
- stone*=mix(vec3(.86,.78,.76),vec3(.62,.67,.85),rural)*(.35+rock*.98+.21*hash(floor(p*121.)));
+ // Keep the dry aggregate matte. Rain darkening and moving highlights share the storm uniform.
+ float grit=hash(floor(p*121.));
+ float asphalt=mix(.63+rock*.59+.12*grit,.35+rock*.98+.21*grit,weather.x);
+ stone*=mix(vec3(.86,.78,.76),vec3(.62,.67,.85),rural)*asphalt;
  stone+=vec3(.12,.104,.081)*glint+vec3(.025,.025,.04)*grain;
  stone+=vec3(.024,.29,.45)*exp(-abs(p.x-45.)*.36-abs(p.y)*.25)*(.4+glint+grain);
  stone+=vec3(.065,.19,.23)*lake*noise2(p*vec2(1.3,7.)+t*.27);

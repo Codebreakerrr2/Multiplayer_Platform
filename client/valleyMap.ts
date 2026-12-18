@@ -207,7 +207,7 @@ export function valleyMap(s: Snapshot, self: Player) {
   label('M   SCHLIESSEN', 1254, 49, 21)
   label('▲   Du', 137, 792, 23, '#71faff')
   if (fort) {
-    label('G   Kaufen      ·      V   Karte wechseln      ·      K   Kräfte belegen', 790, 792)
+    label('G   Kaufen      ·      V   Karte wechseln      ·      K   Kräfte auf Tasten legen', 790, 792)
     return
   }
   label('Torpreis in Flutmarken', 438, 792, 22, '#ffb875')

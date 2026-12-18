@@ -1,33 +1,58 @@
 #powerXp {
   position: absolute;
   left: var(--edge);
-  top: calc(var(--edge) + 71px);
-  width: clamp(182px, 18vw, 290px);
-  padding: 7px 12px 8px;
-  background: linear-gradient(100deg, #11141cf5, #17161dcc 85%, transparent);
-  font: 600 clamp(13px, 1.08vw, 17px) var(--condensed);
-  color: #e6d3ff;
+  zoom: var(--unit);
+  width: 311px;
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  align-items: center;
+  font: 600 16px var(--condensed);
+  color: #f3edff;
+  filter: drop-shadow(0 3px 3px #030411bc);
 }
-#powerXp > div:first-child,
+.powerBadge {
+  position: relative;
+  z-index: 1;
+  height: 80px;
+}
+.powerBadge .xpArc {
+  stroke-dasharray: calc(var(--xp) * 100) 100;
+  transition: stroke-dasharray .2s;
+}
+.powerBadge kbd {
+  position: absolute;
+  bottom: -3px;
+  right: 0;
+  font: 900 20px/1 var(--heavy);
+  color: #140f24;
+  background: #e7cdff;
+  border: 2px solid #211632;
+  border-radius: 6px;
+  padding: 3px 8px;
+  box-shadow: 0 2px #8e63c4;
+}
+.powerInfo {
+  margin-left: -19px;
+  padding: 5px 21px 5px 25px;
+  background: linear-gradient(100deg,#0b0e1cef 60%,#1d1730b3 89%,transparent);
+}
+.powerInfo strong {
+  font: italic 900 19px/1.1 var(--heavy);
+}
+.xpValues,
 .powerFoot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-#powerXp b {
-  text-transform: uppercase;
-  letter-spacing: 0.065em;
-}
-#powerXp span {
+.xpValues {
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
-  color: #f6eadf;
+  color: #e6d3ff;
 }
-#powerXp small {
-  color: #d8d1cc;
-  font-size: 0.92em;
-  letter-spacing: 0.025em;
-}
+.xpTrack i { transform: scaleX(var(--xp)); }
+#quickPowers { grid-column: 1 / -1; }
 .xpTrack,
 .pickClock {
   height: 4px;

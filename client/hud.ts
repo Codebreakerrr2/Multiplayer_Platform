@@ -122,6 +122,15 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     )
 
   runHud(state, me)
+  const run = state.run
+  const waves = !!run && (!state.practice || state.practice.waves)
+  const start = run?.director?.start
+  const intro = waves && state.phase === 'playing' && start != null && state.tick >= start &&
+    state.tick - start < 2 * HZ && !run.nextWave && !run.bus
+  el('waveIntro').hidden = !intro
+  if (intro) display('waveTitle', 'ROUND ' + run.wave)
+  el('clock').hidden = waves && !run.nextWave
+  el('wave').parentElement!.hidden = intro
   const meter = el('rage')
   meter.hidden = !me.hp || !state.run
   const active = me.rageTicks ?? 0,
@@ -130,8 +139,8 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
   const available =
     ready && me.hp > 0 && !me.downed && !me.frozenTicks && !me.progress?.draft && !state.run?.bus?.departure
   if (!ready) rageNoticeUntil = undefined
-  if (available) rageNoticeUntil ??= state.tick + 2 * HZ
-  el('ragePrompt').hidden = !available || state.tick >= (rageNoticeUntil ?? 0)
+  if (available && !intro) rageNoticeUntil ??= state.tick + 2 * HZ
+  el('ragePrompt').hidden = intro || !available || state.tick >= (rageNoticeUntil ?? 0)
   meter.classList.toggle('ready', available)
   const fraction = active ? active / rageRules.duration : kills / rageRules.kills
   meter.style.setProperty('--rageFill', String(100 * fraction))
@@ -240,15 +249,15 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
       start = levels[p.level - 1]
     display('level', 'Kraftlevel ' + p.level)
     display('xp', next ? p.xp + ' / ' + next + ' XP' : p.xp + ' XP')
-    el('powerXp').querySelector('i')!.style.transform =
-      'scaleX(' + (next ? Math.min(1, (p.xp - start) / (next - start)) : 1) + ')'
+    const fill = next ? Math.min(1, (p.xp - start) / (next - start)) : 1
+    el('powerXp').style.setProperty('--xp', String(fill))
     display(
       'buildHint',
       evolved
         ? 'Schwarzflammen-Sog aktiv'
         : next && p.xp >= next
           ? 'Aufstieg nach der Welle'
-          : '[K] Kräfte belegen',
+          : '',
     )
   }
   const extra: string[] = []

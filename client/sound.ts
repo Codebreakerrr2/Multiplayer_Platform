@@ -188,8 +188,8 @@ function disconnect(track: Track) {
 }
 
 // Sample the surface at foot contact. Only remote players need spatial audio.
-export function footstep({ x, z }: Point, sprint: boolean, where?: Point) {
-  if (wet(x, z)) return sound('splash', where)
+export function footstep({ x, z }: Point, sprint: boolean, where?: Point, water = wet(x, z)) {
+  if (water) return sound('splash', where)
   if (groundAt(x, z) > 0) return sound(sprint ? 'steelSprint' : 'steelStep', where)
   sound(sprint ? 'sprint' : 'step', where)
 }

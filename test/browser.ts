@@ -268,9 +268,10 @@ try {
 
   await Promise.all([start(a), start(b)])
   for (const page of [a, b]) {
-    assert.match(await page.innerText('#clock'), /Welle 1 \/ 5/i)
-    assert.match(await page.innerText('#balance'), /^0 FLUTMARKEN/)
-    assert.match(await page.innerText('#route'), /950/)
+    assert.equal(await page.textContent('#waveTitle'), 'ROUND 1')
+    assert.equal(await page.textContent('#markCount'), '0')
+    assert.equal(await page.locator('#route').count(), 0)
+    assert.equal(await page.innerText('.powerBadge kbd'), 'K')
   }
   await a.keyboard.press('m')
   await a.waitForSelector('#valleyMap', { state: 'visible', timeout: 3000 })

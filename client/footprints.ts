@@ -1,4 +1,3 @@
-import { wet } from '../shared/level'
 import type { Point } from '../shared/game'
 import type { Trails } from './ribbons'
 
@@ -15,9 +14,9 @@ export function footfall(
   at: Point,
   u: number,
   strength: number,
+  water = kind === 'splash',
 ) {
   const step = kind === 'step' || kind === 'splash'
-  const water = step ? kind === 'splash' : wet(at.x, at.z)
   const size = step ? 0.62 * Math.max(0.45, Math.min(strength, 1.12)) : kind === 'land' ? 1.28 : 0.95
   const spread = 1 - (1 - u) ** 2
   const fade = 1 - u

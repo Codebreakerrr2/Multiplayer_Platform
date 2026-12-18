@@ -57,7 +57,7 @@ type Burst = keyof typeof duration
 type Contact = Point & { y?: number; airCut?: AirCut }
 type Cue =
   | { kind: 'edge'; tip: Vector3; step: number }
-  | { kind: Burst; anchor?: Contact }
+  | { kind: Burst; anchor?: Contact; water?: boolean }
   | { kind: 'windup'; action: Power | Slash; follow: Contact }
 type Pulse = Point &
   Cue & {
@@ -489,7 +489,10 @@ export function createEffects(scene: Scene) {
     edge(tip: Vector3, hit: Point & { y: number; yaw: number }, step: number) {
       enqueue({ kind: 'edge', tip, step }, { ...hit, y: hit.y + 1.09 }, 0, 0, 0.105)
     },
-    burst(kind: Burst, point: Contact, yaw: number, range: number, anchor?: Contact) {
+    groundContact(kind: 'land' | 'jump', point: Contact, yaw: number, water: boolean) {
+      enqueue({ kind, water }, point, yaw, 1, duration[kind])
+    },
+    burst(kind: Exclude<Burst, 'land' | 'jump'>, point: Contact, yaw: number, range: number, anchor?: Contact) {
       enqueue({ kind, anchor }, point, yaw, range, duration[kind])
     },
     windup(action: Power | Slash, point: Contact, yaw: number) {
@@ -601,7 +604,7 @@ export function createEffects(scene: Scene) {
           case 'land':
           case 'step':
           case 'splash':
-            footfall(lines, p.kind, p, u, p.range)
+            footfall(lines, p.kind, p, u, p.range, p.water)
             break
           default:
             impact(lines, u, 0, p.kind)

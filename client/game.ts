@@ -129,7 +129,7 @@ export function avatar(
         age = Math.min(age, 0.03)
       } else this.play(move, yaw)
     },
-    pose(p: Motion, player: Player, pitch: number, yaw: number, t: number, dt: number, anticipating = false) {
+    pose(p: Motion, player: Player, pitch: number, yaw: number, t: number, dt: number, anticipating = false, rain?: boolean) {
       const hp = player.hp || player.downed
       if (player.downed) action = null
       if (hp && action === 'dead') this.reset(partner)
@@ -147,16 +147,16 @@ export function avatar(
         sound('push', where, { rate: .82, gain: .61 })
       }
       previousRage = entry
-      const water = wet(p.x, p.z)
+      const water = rain ?? wet(p.x, p.z)
       const floor = groundAt(p.x, p.z)
       if (!first && hp) {
         if (p.grounded && !grounded) {
           sound('land', where)
           if (water) sound('splash', where)
-          effects.burst('land', p, yaw, 1)
+          effects.groundContact('land', p, yaw, water)
         } else if (!p.grounded && grounded && p.vy > 0) {
           sound('jump', where)
-          effects.burst('jump', { ...p, y: floor }, yaw, 1)
+          effects.groundContact('jump', { ...p, y: floor }, yaw, water)
         }
       }
       if (!first && p.boostTicks && !boosted && hp) {
@@ -215,8 +215,9 @@ export function avatar(
       model.arm(player, pitch, dt, action)
       const foot = model.step
       if (foot && hp) {
-        footstep(foot, sprint, partner ? foot : undefined)
-        effects.burst(wet(foot.x, foot.z) ? 'splash' : 'step', foot, heading, sprint ? 1 : 0.5)
+        const splash = rain ?? wet(foot.x, foot.z)
+        footstep(foot, sprint, partner ? foot : undefined, splash)
+        effects.burst(splash ? 'splash' : 'step', foot, heading, sprint ? 1 : 0.5)
       }
       brake = Math.max(0, brake - dt * 5.6)
       // Hold the opening pose until the swing arrives, even on a slow link.
@@ -903,9 +904,11 @@ export async function makeGame(send: (input: Input) => void) {
       : me.hp || me.downed
         ? prediction.sample(input, debt)
         : me
+    // Only the original harbour uses the flooded walkway bounds.
+    const rain = valley ? weatherMode(a.run?.wave, !!ride?.departure, hero.x) === 'storm' : undefined
     spirits.begin()
     spirits.pose(me, hero, controls.yaw, clock)
-    local.pose(hero, me, controls.pitch, controls.yaw, t, dt, now < anticipation)
+    local.pose(hero, me, controls.pitch, controls.yaw, t, dt, now < anticipation, rain)
     let eye = hero,
       yaw = controls.yaw,
       pitch = controls.pitch
@@ -915,7 +918,7 @@ export async function makeGame(send: (input: Input) => void) {
       const after = b.players.find((p) => p.id === teammate.id) ?? teammate
       const partner = blendPlayer(before, after, alpha)
       spirits.pose(teammate, partner, partner.yaw, clock)
-      actors.get(teammate.id)!.pose(partner, teammate, partner.pitch, partner.yaw, t, dt)
+      actors.get(teammate.id)!.pose(partner, teammate, partner.pitch, partner.yaw, t, dt, false, rain)
       if (teammate === watching) {
         eye = partner
         yaw = partner.yaw
@@ -997,7 +1000,7 @@ export async function makeGame(send: (input: Input) => void) {
       const foot = Math.floor(2 * (judgeGait.phase + travel / judgeGait.stride))
       if (foot !== judgeGait.foot && travel > judgeGait.travel) {
         const running = travel - judgeGait.travel > dt * 3.4
-        footstep(giant, running, giant)
+        footstep(giant, running, giant, rain)
         sound('land', giant, { rate: running ? 0.9 : 0.78, gain: running ? 0.84 : 0.63 })
       }
       judgeGait.foot = foot

@@ -12,7 +12,16 @@
   <div id="hud" hidden>
     <div id="hurt"></div>
     <div id="vitals">
-      <div id="portrait"></div>
+      <div id="portrait"><div id="face"></div>
+        <div id="rage" hidden>
+          <svg viewBox="0 0 136 136" aria-label="Rage" role="img">
+            <circle cx="68" cy="68" r="63" stroke="#080f1c" stroke-width="8"/>
+            <circle cx="68" cy="68" r="63" stroke="#334058" stroke-width="4"/>
+            <circle class="rageFill" cx="68" cy="68" r="63" pathLength="100" transform="rotate(90 68 68)" stroke-width="4"/>
+          </svg>
+          <kbd>Z</kbd>
+        </div>
+      </div>
       <div class="lifeReadout"><span data-icon="plus"></span><b id="hp"></b><small id="maxHp"></small></div>
       <div class="lifeGauge"><meter id="health" aria-label="Gesundheit" max="100"></meter></div>
       <div class="energyGauge"><meter id="energy" aria-label="Energie" max="100"></meter></div>
@@ -23,9 +32,23 @@
       <div id="skill-blade">
         <div id="weaponArt"></div>
         <div class="weaponInfo"><b id="weapon"></b><small id="combo"></small></div>
-        <div id="rounds"><b id="mag"></b><span id="reserve"></span></div>
+        <div id="rounds">
+          <svg class="magazine" viewBox="0 0 32 48" aria-hidden="true">
+            <path d="M10 3H29L22 43H3Z" fill="#121929" stroke="#fff1cd" stroke-width="2"/>
+            <g transform="translate(13 6) skewX(-10)">
+              <rect width="12" height="34" fill="#394151"/>
+              <rect id="magFill" width="12" height="34" fill="currentColor"/>
+              <path d="M0 6H12M0 12H12M0 18H12M0 24H12M0 30H12" stroke="#111927" stroke-width="1.5"/>
+            </g>
+            <path d="M1 41H24V46H1Z" fill="#fff1cd" stroke="#121929"/>
+          </svg>
+          <b id="mag"></b>
+          <svg class="spares" viewBox="0 0 28 30" aria-hidden="true">
+            <path d="M12 2H26L21 25H16M8 5H20L15 28H3Z" fill="none" stroke="currentColor" stroke-width="2.5"/>
+          </svg>
+          <span id="reserve"></span>
+        </div>
       </div>
-      <div id="magTrack"><i></i></div>
     </div>
     <div class="objective"><b id="clock">01:00</b><span id="wave">Flut 01</span></div>
     <div id="runHud" hidden><div id="balance">
@@ -45,7 +68,7 @@
     <div id="ragePrompt" hidden role="status" aria-live="polite">
       <strong>RAGE IST BEREIT</strong>
     </div>
-    <div id="rage" hidden><b>RAGE</b><span id="rageLabel"></span><i></i></div><div id="skills"></div>
+    <div id="skills"></div>
     <div id="lab" hidden>
       <b>Testmodus</b><div><kbd>7</kbd> Aschental · Wellen</div><div><kbd>8</kbd> Schneeland · Wellen</div>
       <div><kbd>J</kbd> Blitzkette</div><div><kbd>L</kbd> Feuerschnitt</div><div><kbd>U</kbd> Schwarzbrand</div>

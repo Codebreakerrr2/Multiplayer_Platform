@@ -218,37 +218,66 @@
 #armory.low {
   --ammo: #ff7955;
 }
-#armory.loading {
-  --ammo: #7cebff;
-}
 #armory[data-art='fist'] {
   --ammo: #ff9657;
 }
 #armory #loadout {
   left: 6px;
   right: auto;
-  bottom: 88px;
+  bottom: 57px;
   font: 700 15px var(--condensed);
   color: #fff3d4;
   letter-spacing: 0.03em;
 }
+#rage {
+  position: absolute;
+  inset: -6.667%;
+  fill: none;
+  pointer-events: none;
+}
+#rage svg {
+  width: 100%;
+  height: 100%;
+}
+.rageFill {
+  stroke: #59dbff;
+  stroke-dasharray: var(--rageFill, 0) 100;
+  transition: stroke-dasharray 150ms linear;
+  filter: drop-shadow(0 0 3px #308aff);
+}
+.enraged .rageFill {
+  stroke: #f5faff;
+}
+#rage kbd {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  color: #b6faff;
+  border: 1px solid #80f6ff;
+  border-radius: 5px;
+  padding: 1px 6px;
+  background: #0a1832;
+  font: 800 15px var(--condensed);
+}
+#rage.ready kbd {
+  display: block;
+}
 #armory #skill-blade {
   position: absolute;
-  bottom: 25px;
+  bottom: 3px;
   left: 0;
-  width: 316px;
-  height: 58px;
+  height: 50px;
   display: flex;
   align-items: center;
-  padding: 0 16px 0 9px;
-  gap: 9px;
-  background: linear-gradient(110deg, #090f19fa 60%, #212432ed);
-  clip-path: polygon(5% 0, 100% 0, 93% 100%, 0 100%, 0 28%);
-  border-top: 2px solid #e6c58e;
+  gap: 8px;
+  padding: 0 25px 0 5px;
+  filter: drop-shadow(0 2px 2px #03060c);
+  background: linear-gradient(95deg, #090e1980, #090e19ad 60%, transparent);
 }
 #weaponArt {
-  width: 93px;
-  flex-shrink: 0;
+  width: 60px;
   color: var(--ammo);
   transform: rotate(-8deg);
 }
@@ -256,56 +285,47 @@
   width: 100%;
   display: block;
 }
-.weaponInfo {
-  min-width: 0;
-  flex: 1;
-}
 #weapon {
-  display: block;
-  font: italic 900 18px/1 var(--heavy);
+  font: italic 900 16px/1 var(--heavy);
   text-transform: uppercase;
-  overflow-wrap: anywhere;
 }
 #combo {
   display: block;
   color: var(--ammo);
-  font: 600 15px var(--condensed);
+  font: 600 14px var(--condensed);
+}
+#armory:has(#rounds:not([hidden])) #weaponArt {
+  display: none;
+}
+#armory:has(#rounds:not([hidden])) .weaponInfo {
+  position: absolute;
+  clip-path: inset(50%);
 }
 #rounds {
-  margin-right: 10px;
-  white-space: nowrap;
-  font: italic 900 20px var(--heavy);
-  color: #b4bdce;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font: italic 900 21px/1 var(--heavy);
+  color: #e6ecf6;
+  text-shadow: 0 2px 3px #08080b;
+}
+.magazine {
+  width: 30px;
+  color: var(--ammo);
+}
+#magFill {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transform: scaleY(var(--loaded));
 }
 #mag {
-  font-size: 40px;
   color: var(--ammo);
-  margin-right: 4px;
+  font-size: 34px;
+  min-width: 2ch;
 }
-#magTrack {
-  position: absolute;
-  left: 0;
-  bottom: 9px;
-  width: 293px;
-  height: 20px;
-  transform: skewX(-21deg);
-  background: #080e19;
-  padding: 4px;
-  box-shadow: 0 0 0 1px #d2b37f;
-}
-#magTrack i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(to right, var(--ammo) calc(var(--fill) * 100%), #454652 0);
-  mask: repeating-linear-gradient(
-    to right,
-    #000 0 calc(100% / var(--cells) - 1.5px),
-    transparent 0 calc(100% / var(--cells))
-  );
-}
-#armory.loading #magTrack i {
-  mask: none;
-  transition: background 0.1s;
+.spares {
+  width: 21px;
+  margin-left: 5px;
 }
 #hud #skills {
   bottom: 23px;
@@ -354,9 +374,6 @@
 #hud.spectate #armory {
   display: none;
 }
-#hud:has(#judge:not([hidden])) #rage {
-  top: calc(var(--edge) + 115px);
-}
 @media (max-width: 900px) {
   #hud {
     --unit: 0.65;
@@ -380,23 +397,10 @@
 }
 #ammoRune {
   position: absolute;
-  right: 13px;
-  bottom: 87px;
-  padding: 1px 6px;
-  background: #10293af2;
-  border-top: 1px solid #85ebff;
+  left: 175px;
+  bottom: 18px;
   color: #abf4ff;
   font: italic 900 14px var(--heavy);
-}
-#armory[data-art='shotgun'] #weapon {
-  font-size: 15px;
-  letter-spacing: -0.02em;
-}
-#armory[data-art='shotgun'] #weaponArt {
-  width: 81px;
-}
-#armory:not([data-art='katana'], [data-art='fist']) #combo {
-  font-size: 13px;
 }
 #skills .skill kbd {
   font-size: 11px;
@@ -410,7 +414,7 @@
   position: absolute;
   zoom: var(--unit);
   left: 28px;
-  bottom: 136px;
+  bottom: 104px;
   display: flex;
   align-items: center;
   gap: 10px;

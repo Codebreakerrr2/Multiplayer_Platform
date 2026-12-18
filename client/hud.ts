@@ -52,7 +52,7 @@ function seatColors(node: HTMLElement, seat: number) {
   node.style.setProperty('--hair', seat % 2 ? '#a6958a' : '#171724')
   node.style.setProperty('--sheen', seat % 2 ? '#f0d9bb' : '#354461')
 }
-el('portrait').innerHTML = pilot
+el('face').innerHTML = pilot
 el('skills').innerHTML = slots
   .map(
     (k) =>
@@ -132,18 +132,9 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
   if (!ready) rageNoticeUntil = undefined
   if (available) rageNoticeUntil ??= state.tick + 2 * HZ
   el('ragePrompt').hidden = !available || state.tick >= (rageNoticeUntil ?? 0)
-  meter.classList.toggle('ready', ready)
-  const left = active ? active / rageRules.duration : kills / rageRules.kills
-  meter.classList.toggle('active', active > 0)
-  meter.style.setProperty('--remaining', String(left))
-  display(
-    'rageLabel',
-    active
-      ? Math.ceil(active / HZ) + ' s   ·   +25 % Tempo   +30 % Waffen   ·   Kräfte frei'
-      : ready
-        ? 'Bereit   ·   [Z] Aktivieren'
-        : kills + ' / ' + rageRules.kills + ' Kills',
-  )
+  meter.classList.toggle('ready', available)
+  const fraction = active ? active / rageRules.duration : kills / rageRules.kills
+  meter.style.setProperty('--rageFill', String(100 * fraction))
   if (!state.run) {
     const secs = Math.ceil(state.left / HZ)
     display('clock', secs === 60 ? '01:00' : '00:' + String(secs).padStart(2, '0'))
@@ -167,26 +158,7 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
             ? 'Gewehr'
             : 'Schrotflinte',
   )
-  display(
-    'combo',
-    gun
-      ? me.reload
-        ? 'Nachladen …'
-        : !gun.loaded && !gun.reserve
-          ? 'Keine Munition'
-          : !gun.reserve
-            ? 'Keine Reserve'
-            : w !== 'katana' && gun.loaded === guns[w].capacity
-              ? 'Magazin voll'
-              : '[R] Nachladen'
-      : active
-        ? 'LMT halten'
-        : !me.grounded
-          ? 'Luftschnitt'
-          : me.combo
-            ? me.combo + ' / 6'
-            : 'Bereit',
-  )
+  display('combo', gun ? '' : active ? 'LMT halten' : !me.grounded ? 'Luftschnitt' : me.combo ? me.combo + ' / 6' : 'Bereit')
   el('ammoRune').hidden = w === 'katana' || !me.wallet?.runes?.[w]
   const art = w === 'katana' && active ? 'fist' : w
   const armory = el('armory')
@@ -196,24 +168,14 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
   }
   const spec = w === 'katana' ? null : guns[w]
   const low = !!gun && !!spec && gun.loaded <= Math.max(1, Math.floor(spec.capacity * 0.2))
-  armory.classList.toggle('low', low && !me.reload)
-  armory.classList.toggle('loading', !!me.reload)
+  armory.classList.toggle('low', low)
   el('rounds').hidden = !gun
-  const track = el('magTrack')
-  const count = spec ? spec.capacity : active ? 1 : 6
-  const fill =
-    gun && spec
-      ? me.reload
-        ? 1 - me.reload / spec.reload
-        : gun.loaded / spec.capacity
-      : active
-        ? active / rageRules.duration
-        : me.combo / 6
-  track.style.setProperty('--cells', String(count))
-  track.style.setProperty('--fill', String(Math.max(0, Math.min(1, fill))))
-  if (gun) {
+  if (gun && spec) {
+    armory.style.setProperty('--loaded', String(gun.loaded / spec.capacity))
     display('mag', String(gun.loaded))
-    display('reserve', '/ ' + gun.reserve)
+    // A partial magazine still provides one reload.
+    display('reserve', '×' + Math.ceil(gun.reserve / spec.capacity))
+    el('reserve').setAttribute('aria-label', gun.reserve + ' Patronen in Reserve')
   }
   const swap = gun
     ? '[1] Katana'

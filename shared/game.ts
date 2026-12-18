@@ -220,7 +220,7 @@ export const drills = [
   'Frostmagier',
 ] as const
 export interface Snapshot {
-  practice?: { drill: number; enhanced: boolean; reset: number }
+  practice?: { waves: boolean; drill: number; enhanced: boolean; reset: number }
   grenades?: Grenade[]
   spells?: import('./magic').MageSpell[]
   run?: Run
@@ -249,7 +249,7 @@ export function acidPoint(a: Acid, tick: number) {
 }
 export interface Input {
   revive?: boolean
-  practice?: 'next' | 'reset' | 'upgrade'
+  practice?: 'next' | 'reset' | 'upgrade' | 'valley' | 'snow'
   seq: number
   round: number
   forward: number

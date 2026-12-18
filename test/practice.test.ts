@@ -4,7 +4,7 @@ import { Simulation } from '../server/simulation'
 import { POWERS, type Power, type Input } from '../shared/game'
 import { cards } from '../shared/progression'
 
-function setup(solo = true, practice = true) {
+function setup(solo = true, practice = true, drill = true) {
   const sim = new Simulation(solo, false, false, true, practice)
   sim.add('one')
   if (!solo) sim.add('two')
@@ -29,6 +29,7 @@ function setup(solo = true, practice = true) {
     })
     return sim.step()
   }
+  if (s.practice && drill) send({ practice: 'next' })
   return { sim, s, p, send }
 }
 test('Practice starts with every card, all eight bindings work immediately and reset clears ongoing casts', () => {
@@ -152,4 +153,33 @@ test('Eclipse and Tempest hold the entire drill until the blast, even at one HP'
   assert.equal(kills.length, 12)
   assert.ok(kills.every((e) => e.type === 'hit' && e.y > 9))
   assert.equal(s.kills, 12)
+})
+test('Field practice has live waves, working resets and direct access to the winter boss', () => {
+  const { sim, p, s, send } = setup(true, true, false)
+  assert.ok(s.practice?.waves)
+  assert.equal(s.run!.director!.budget, 30)
+  assert.ok(s.enemies.every((e) => e.rise))
+  for (let i = 0; i < 950 && s.run!.wave === 1; i++) {
+    for (const e of s.enemies) if (!e.rise) sim['damage'](e, p.id, 'cut', 9999, 0)
+    sim.step()
+  }
+  assert.equal(s.run!.wave, 2)
+  assert.equal(s.kills, 30)
+  send({ practice: 'snow' })
+  assert.equal(s.run!.wave, 6)
+  assert.ok(p.x < -200 && s.enemies.some((e) => e.fang && e.rise))
+  assert.ok(s.enemies.some((e) => e.kind === 'frostMage'))
+  const n = s.run!.director!.spawned
+  for (let j = 0; j < 125; j++) sim.step()
+  assert.ok(s.run!.director!.spawned > n)
+  assert.equal(p.hp, 100)
+  send({ practice: 'reset' })
+  assert.equal(s.run!.wave, 6)
+  send({ practice: 'next' })
+  assert.equal(s.enemies.length, 12)
+  assert.equal(s.practice!.waves, false)
+  send({ practice: 'valley' })
+  assert.equal(s.run!.wave, 1)
+  assert.equal(p.passages, 127)
+  assert.equal(p.progress!.owned.length, Object.keys(cards).length)
 })

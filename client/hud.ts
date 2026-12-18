@@ -192,13 +192,15 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
   el('lab').hidden = !state.practice
   el('powerXp').hidden = !!state.practice || !p || !me.hp
   if (state.practice) {
-    el('runHud').hidden = true
-    display('clock', 'Testmodus')
-    display('wave', drills[state.practice.drill] + ' · ' + state.enemies.length)
+    if (!state.practice.waves) {
+      el('runHud').hidden = true
+      display('clock', 'Testmodus')
+      display('wave', drills[state.practice.drill] + ' · ' + state.enemies.length)
+    }
     display('boost', state.practice.enhanced ? 'Schwarzflammen-Sog aktiv' : 'Basiskräfte')
     display(
       'loadout',
-      state.practice.drill === 5
+      !state.practice.waves && state.practice.drill === 5
         ? 'Eis abwehren   ·   Katana / Stoß / Raumriss'
         : 'Unverwundbar    ·    Unbegrenzte Energie',
     )

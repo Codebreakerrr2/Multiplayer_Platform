@@ -3,7 +3,6 @@ import { fireball, freezeDuration } from '../shared/magic'
 import { castMagic, interrupt, tickMagic } from './mage'
 import { igniteBlack, spreadBlack, chainTargets, shock, statusRules, ignite, tickBurns } from './elements'
 import { applyProgress } from './progression'
-import { allOpen, doors } from '../shared/valley'
 import { cards, type CardId, has, equipped, powerRange, vortexReady } from '../shared/progression'
 import { ValleyRoutes } from './valleyRoutes'
 import { buyPower } from './progression'
@@ -324,7 +323,8 @@ export class Simulation {
     practice = false,
   ) {
     this.state.solo = solo
-    if (practice && solo && survival) this.state.practice = { drill: 0, enhanced: true, reset: 0 }
+    if (practice && solo && survival)
+      this.state.practice = { waves: true, drill: 0, enhanced: true, reset: 0 }
   }
 
   add(id: string) {
@@ -392,12 +392,8 @@ export class Simulation {
     s.disconnected = false
     s.round++
     if (this.survival) {
-      beginRun(s, this.spawn.bind(this))
-      if (s.practice) {
-        s.run!.opened = allOpen
-        s.run!.unlocked = Object.fromEntries(doors.map((g) => [g.id, s.tick - 100]))
-        this.resetPractice(s.players[0])
-      }
+      if (s.practice) this.resetPractice(s.players[0])
+      else beginRun(s, this.spawn.bind(this))
       return
     }
     // A fan of targets in front of the camera lets the very first pull connect.
@@ -448,7 +444,7 @@ export class Simulation {
       (id) => this.state.practice!.enhanced || cards[id].kind === 'unlock',
     )
   }
-  private resetPractice(p: Player) {
+  private resetPractice(p: Player, snow = false) {
     const s = this.state,
       lab = s.practice!
     delete p.rageTicks
@@ -457,17 +453,7 @@ export class Simulation {
     delete p.rageKills
     delete p.vortex
     lab.reset++
-    this.practiceBuild(p)
-    Object.assign(p, atRest(73, -66), {
-      passages: allOpen,
-      gateLocked: false,
-      yaw: Math.PI / 2,
-      pitch: 0.1,
-      energy: 100,
-      combo: 0,
-      reload: 0,
-      grenades: 2,
-    })
+    Object.assign(p, newPlayer(p.id, p.seat), { ack: p.ack, ready: true })
     this.controls.set(p.id, { queue: [], taps: [], recover: 0, comboUntil: 0, invulnerable: 0 })
     this.brains.clear()
     s.enemies = []
@@ -476,7 +462,11 @@ export class Simulation {
     s.acid = []
     s.grenades = []
     s.kills = 0
-    for (const key of powers) p.cooldowns[key] = 0
+    delete p.pickup
+    beginRun(s, this.spawn.bind(this), snow)
+    this.practiceBuild(p)
+    if (lab.waves) return
+    Object.assign(p, atRest(73, -66), { yaw: Math.PI / 2, pitch: 0.1 })
     if (lab.drill === 4) {
       for (const [x, z] of [
         [2, -0.68],
@@ -595,17 +585,28 @@ export class Simulation {
       return
     }
     if (s.practice && i) {
-      if (i.practice === 'next' || i.practice === 'reset') {
+      if (
+        i.practice === 'next' ||
+        i.practice === 'reset' ||
+        i.practice === 'valley' ||
+        i.practice === 'snow'
+      ) {
         p.ack = i.seq
-        if (i.practice === 'next') s.practice.drill = (s.practice.drill + 1) % drills.length
-        this.resetPractice(p)
+        if (i.practice === 'next') {
+          s.practice.drill = s.practice.waves ? 0 : (s.practice.drill + 1) % drills.length
+          s.practice.waves = false
+        } else if (i.practice !== 'reset') s.practice.waves = true
+        this.resetPractice(
+          p,
+          i.practice === 'snow' || (i.practice === 'reset' && s.practice.waves && s.run!.wave >= 6),
+        )
         return
       }
       if (i.practice === 'upgrade') {
         s.practice.enhanced = !s.practice.enhanced
         this.practiceBuild(p)
       }
-      i = { ...i, progress: undefined, buy: undefined }
+      i = { ...i, progress: undefined, buy: s.practice.waves ? i.buy : undefined }
     }
     if (p.frozenTicks) {
       if (i) {
@@ -963,13 +964,13 @@ export class Simulation {
       if (damage <= 0) return
     }
     e.hp = Math.max(0, e.hp - damage)
-    if (this.state.run && !this.state.practice) {
+    if (this.state.run && (!this.state.practice || this.state.practice.waves)) {
       const brain = this.brains.get(e.id)!
       const helpers = (brain.helpers ??= new Set<string>())
       helpers.add(owner)
       if (!e.hp) {
         payKill(this.state, e, owner, helpers, hit?.zone === 'head', brain.captor)
-        dropLoot(this.state, e)
+        if (!this.state.practice) dropLoot(this.state, e)
       }
     }
     if (!e.hp) {
@@ -1970,7 +1971,7 @@ export class Simulation {
         this.impulse(e, b)
         continue
       }
-      if (s.practice?.drill === 0 || s.practice?.drill === 4) continue
+      if (s.practice && !s.practice.waves && (s.practice.drill === 0 || s.practice.drill === 4)) continue
       if (e.shocked && s.tick < e.shocked.stunUntil && !e.height) continue
       if (e.kind === 'fireMage' || e.kind === 'frostMage') {
         if (castMagic(e, b, s, alive, () => waypoint(e, alive, this.via, this.valley), approach))
@@ -2011,7 +2012,7 @@ export class Simulation {
       const p = s.players[0]
       p.energy = 100
       for (const key of powers) p.cooldowns[key] = key === 'core' ? (s.cores[0]?.life ?? 0) : 0
-      return this.events
+      if (!s.practice.waves) return this.events
     }
     if (s.run) {
       if (!s.players.some((p) => p.hp)) s.phase = 'lost'

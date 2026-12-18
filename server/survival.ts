@@ -2,7 +2,7 @@ import { freshProgress } from '../shared/progression'
 import { xpFor, waveXP, expireProgress } from './progression'
 import { heal } from './loot'
 import { onBoard, busX } from '../shared/coach'
-import { coachBit, frostX, district, roads, passages, doors, platform } from '../shared/valley'
+import { allOpen, coachBit, frostX, district, roads, passages, doors, platform } from '../shared/valley'
 import {
   HZ,
   atRest,
@@ -171,21 +171,25 @@ export function payKill(
 }
 
 type Spawn = (x: number, z: number, kind: CrewRole) => void
-export function beginRun(s: Snapshot, spawn: Spawn) {
-  s.run = { wave: 1, started: s.tick, nextWave: 0, opened: 0 }
+export function beginRun(s: Snapshot, spawn: Spawn, snow = false) {
+  s.run = { wave: snow ? 6 : 1, started: s.tick, nextWave: 0, opened: 0 }
+  if (s.practice) {
+    s.run.opened = allOpen
+    s.run.unlocked = Object.fromEntries(doors.map((g) => [g.id, Math.min(-1, s.tick - 100)]))
+  }
   s.players.forEach((p, i) => {
     // Starting stock remains unchanged.
     p.ammo.shotgun.reserve = reserves.shotgun
-    Object.assign(p, atRest(32, platform - i * 1.6), {
-      yaw: Math.PI / 2,
+    Object.assign(p, snow ? atRest(frostX + 14, platform - 3) : atRest(32, platform - i * 1.6), {
+      yaw: snow ? -Math.PI / 2 : Math.PI / 2,
       pitch: 0.043,
-      gateLocked: true,
-      passages: 0,
+      gateLocked: !s.practice,
+      passages: s.practice ? allOpen : 0,
       progress: freshProgress(),
       wallet: { marks: 0, earned: 0, gun: 'pistol', heart: false },
     })
   })
-  launch(s, spawn)
+  if (!s.practice || s.practice.waves) launch(s, spawn)
 }
 
 // Narrow alleys may have too few spawn points in direct sight. Walk out

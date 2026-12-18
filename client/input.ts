@@ -56,6 +56,8 @@ export class Controls {
         if (e.code === 'KeyJ') this.queued.push('lightning')
         if (e.code === 'KeyL') this.queued.push('fire')
         if (e.code === 'KeyU') this.queued.push('black')
+        if (e.code === 'Digit7') this.command = 'valley'
+        if (e.code === 'Digit8') this.command = 'snow'
         if (e.code === 'KeyT') this.command = 'next'
         if (e.code === 'KeyN') this.command = 'reset'
         if (e.code === 'KeyI') this.command = 'upgrade'

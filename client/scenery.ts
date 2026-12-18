@@ -9,6 +9,19 @@ export class Scenery {
   private colors: number[] = []
   private indices: number[] = []
 
+  // Indexed ground patch. Negative alpha reserves the snow material, with
+  // road compression and ambient occlusion interpolated in red and green.
+  snowPatch(x: number, z: number, width: number, depth: number, packed: Float32Array, shade: Float32Array) {
+    for (let j = 0; j <= depth; j++)
+      for (let i = 0; i <= width; i++) {
+        const n = this.positions.length / 3,
+          k = j * (width + 1) + i
+        this.positions.push(x + i, -0.012, z + j)
+        this.colors.push(packed[k], shade[k], 0, -1)
+        if (i && j) this.indices.push(n - width - 2, n - width - 1, n, n - width - 2, n, n - 1)
+      }
+  }
+
   face(color: number, points: XYZ[], light = 1) {
     const start = this.positions.length / 3
     // A reserved amber paint swatch identifies glass with a lamp behind it.

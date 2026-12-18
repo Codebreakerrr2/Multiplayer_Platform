@@ -288,13 +288,38 @@ void main() {
   haze+=east*(.26+.1*height)*smoothstep(12.,64.,dist);
   float frost=smoothstep(80.,190.,-cameraPosition.x);
   mist=mix(mist,vec3(.16,.245,.35),frost);
-  if(pos.x < -225. && pos.y<.0 && abs(n.y)>.9){
-    float drift=noise2(pos.xz*.19)+.32*noise2(pos.xz*.86)+.085*wear;
-    float tracks=abs(abs(pos.z+60.)-1.36);
-    float pack=smoothstep(.35,.76,drift)-.33*(1.-smoothstep(.06,.28,tracks))*smoothstep(-271.,-233.,pos.x);
-    c=mix(vec3(.12,.17,.23),vec3(.47,.56,.63),pack)*(.84+.19*wear+.08*dust);
-  }
-  if(tint.a<.5)c=mix(c,c*vec3(.63,.91,1.22)+tint.rgb*vec3(.12,.18,.27),frost);
+  if(tint.a<-.5){
+    // Wind-scoured snow, compacted slush and meltwater. Rotate each octave
+    // and warp the domain to avoid straight ribbons along the road mask.
+    mat2 spin=mat2(.8,.6,-.6,.8);
+    vec2 p=pos.xz;
+    vec2 warp=vec2(noise2(p*.29),noise2(spin*p*.34+47.))-.5;
+    vec2 q=spin*p+warp*1.62;
+    float drift=noise2(q*.43);
+    float clump=noise2(spin*q*1.36+warp);
+    float crust=noise2(q*4.8+clump);
+    float grit=noise2(spin*p*17.+crust);
+    float rough=(clump-.5)*.49+(crust-.5)*.22+(grit-.5)*.11;
+    float traffic=smoothstep(.04,.96,tint.r+.48*(drift-.5)+rough*.53);
+    float cover=.64*drift+.36*noise2(p*.157+warp)+rough-.42*traffic+.12*tint.g;
+    float powder=smoothstep(.16,.52,cover);
+    float thaw=1.-smoothstep(-.04,.17,cover+.07*(crust-.5));
+    float wet=thaw*smoothstep(.27,.69,clump+.29*(drift-.5));
+    vec3 slush=mix(vec3(.22,.26,.30),vec3(.105,.108,.122),thaw);
+    vec3 bank=mix(vec3(.38,.51,.63),vec3(.69,.78,.85),smoothstep(.19,.81,cover));
+    float rim=smoothstep(.12,.22,cover)*(1.-smoothstep(.22,.34,cover));
+    float fleck=hash(floor(spin*p*123.));
+    float detail=1.-smoothstep(8.,26.,dist);
+    vec2 slope=vec2(dFdx(cover),dFdy(cover))/max(vec2(.003),vec2(length(dFdx(p)),length(dFdy(p))));
+    float relief=clamp(dot(slope,vec2(.08,-.13)),-.12,.12);
+    c=mix(slush,bank,powder)*(1.+relief+.31*rough+.15*detail*(fleck-.5));
+    c+=vec3(.10,.12,.14)*rim*smoothstep(.42,.78,grit);
+    float glint=pow(1.-clamp(-normalize(ray).y,0.,1.),3.);
+    c=mix(c,vec3(.074,.112,.156)+vec3(.31,.43,.57)*glint,wet);
+    c+=vec3(.26,.39,.5)*wet*smoothstep(.53,.71,crust)*glint;
+    c*=1.-.49*tint.g;
+    c+=magic(p)*(.34+.51*wet);
+  }else if(tint.a<.5)c=mix(c,c*vec3(.63,.91,1.22)+tint.rgb*vec3(.12,.18,.27),frost);
   c=mix(c,mist,min(.98,haze));
   c+=.045*highLight*glow*smoothstep(22.,35.,dist)*max(0.,n.y);
   c+=highLight*glow*smoothstep(16.,62.,dist)*.053;

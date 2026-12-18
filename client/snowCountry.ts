@@ -3,6 +3,7 @@ import {
   frostX as X,
   platform as Z,
   winterRoads,
+  fortWalls,
   winterStations,
   winterHouses,
   winterRocks,
@@ -15,8 +16,60 @@ const white = 0xcde1ed,
   gold = 0xffb662,
   cyan = 0x4deaff
 type V = [number, number, number]
+// Bake proximity once per level, not per pixel. The shader breaks up the
+// footprint in world space, so camera motion never shifts the snow pattern.
+function snowCover(g: Scenery) {
+  const width = 210,
+    depth = 112,
+    left = X - 179,
+    bottom = Z - 85
+  const packed = new Float32Array((width + 1) * (depth + 1)),
+    shade = new Float32Array(packed.length)
+  function stamp(
+    field: Float32Array,
+    x: number,
+    z: number,
+    hx: number,
+    hz: number,
+    value: (x: number, z: number) => number,
+  ) {
+    for (let j = Math.max(0, Math.floor(z - hz - bottom)); j <= Math.min(depth, z + hz - bottom); j++)
+      for (let i = Math.max(0, Math.floor(x - hx - left)); i <= Math.min(width, x + hx - left); i++) {
+        const k = j * (width + 1) + i
+        field[k] = Math.max(field[k], value(left + i - x, bottom + j - z))
+      }
+  }
+  for (const path of [
+    ...winterRoads,
+    [
+      [24, 0],
+      [1, 0],
+      [0, 16],
+    ],
+    [
+      [1, 0],
+      [-4, -13],
+      [-9, -17],
+    ],
+  ]) {
+    for (let i = 1; i < path.length; i++) {
+      const [x, z] = path[i - 1],
+        dx = path[i][0] - x,
+        dz = path[i][1] - z
+      stamp(packed, X + x + dx / 2, Z + z + dz / 2, Math.abs(dx) / 2 + 6, Math.abs(dz) / 2 + 6, (u, v) => {
+        const t = Math.max(-0.5, Math.min(0.5, (u * dx + v * dz) / (dx * dx + dz * dz)))
+        return 1 - Math.hypot(u - t * dx, v - t * dz) / 5.5
+      })
+    }
+  }
+  for (const b of fortWalls)
+    stamp(shade, b.x, b.z, b.hx + 3, b.hz + 3, (u, v) =>
+      Math.exp(-1.28 * Math.hypot(Math.max(0, Math.abs(u) - b.hx), Math.max(0, Math.abs(v) - b.hz))),
+    )
+  g.snowPatch(left, bottom, width, depth, packed, shade)
+}
 export function snowCountry(g: Scenery) {
-  g.box(X - 74, -0.24, Z - 29, 210, 0.44, 112, 0xa0b9cf)
+  snowCover(g)
   function pine(x: number, z: number, h: number) {
     g.taper(x, 0, z, h * 0.78, 0.29, 0.12, oak, 6)
     for (let i = 0; i < 3; i++) {
@@ -39,20 +92,6 @@ export function snowCountry(g: Scenery) {
     for (let j = 0; j < 3; j++)
       pine(i < 72 ? x + j * 2 : x - side * 12, i < 72 ? z - side * 12 : z + j * 2, 5 + ((i + j) % 7))
   }
-  for (const path of winterRoads)
-    for (let i = 1; i < path.length; i++) {
-      const [a, b] = path[i - 1],
-        [u, v] = path[i],
-        l = Math.hypot(u - a, v - b),
-        yaw = Math.atan2(u - a, v - b)
-      const x = X + (a + u) / 2,
-        z = Z + (b + v) / 2
-      g.box(x, 0.001, z, 6.6, 0.02, l + 0.9, 0x70869a, yaw)
-      for (const side of [-1, 1])
-        g.box(x + side * Math.cos(yaw), 0.015, z - side * Math.sin(yaw), 0.24, 0.012, l, 0x596f86, yaw)
-      for (let j = 1; j < l; j += 2.6)
-        g.box(X + a + j * Math.sin(yaw), 0.018, Z + b + j * Math.cos(yaw), 0.12, 0.02, 1.3, 0x9db1c4, yaw)
-    }
   for (const [i, b] of winterRocks.entries()) {
     const { x, z, hx, hz, height: h } = b
     g.box(x, h * 0.24, z, 2 * hx, h * 0.48, hz * 2, slate)

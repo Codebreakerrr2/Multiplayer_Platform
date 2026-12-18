@@ -14,6 +14,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector'
 import { wet } from '../shared/level'
 import { buildWorld } from './world'
+import { ignition, rageAge } from './rageEntry'
 import { createHero } from './hero'
 import { hazards } from './hazards'
 import { crowd } from './crowd'
@@ -68,6 +69,7 @@ export function avatar(
   const model = createHero(scene, seat)
   const { root } = model
   let action: Parameters<typeof model.update>[3] = null
+  let previousRage = Infinity
   let age = 0,
     facing = 0,
     first = true,
@@ -84,6 +86,7 @@ export function avatar(
     },
     cameraDistance: model.cameraDistance,
     bladeTip: model.bladeTip,
+    knuckle: model.knuckle,
     palm: model.palm,
     get ninja() {
       return model.ninja
@@ -91,6 +94,7 @@ export function avatar(
     reset(remote = partner) {
       partner = remote
       model.reset()
+      previousRage = Infinity
       action = null
       first = grounded = true
       boosted = false
@@ -136,6 +140,13 @@ export function avatar(
       const speed = hp ? Math.hypot(p.vx, p.vz) : 0
       const sprint = speed > RUN + 0.7 && !p.dashLeft
       const where = partner ? p : undefined
+      const entry = rageAge(player.hp && !player.downed ? player.rageTicks : 0)
+      if (entry < ignition && previousRage > entry) sound('charge', where, { rate: 1.35, gain: .87 })
+      if (previousRage < ignition && entry >= ignition && entry < .75) {
+        sound('collapse', where, { rate: 1.19, gain: .84 })
+        sound('push', where, { rate: .82, gain: .61 })
+      }
+      previousRage = entry
       const water = wet(p.x, p.z)
       const floor = groundAt(p.x, p.z)
       if (!first && hp) {
@@ -191,6 +202,8 @@ export function avatar(
         brake = Math.max(brake, Math.min(1, (prevSpeed - speed) / 2))
       model.update(t, dt, speed, action, age, {
         grounded: p.grounded,
+        boxing: !!player.rageTicks && player.weapon === 'katana' && !player.downed && !p.dashLeft,
+        rageAge: p.dashLeft ? undefined : entry,
         boostTicks: p.boostTicks,
         vy: p.vy,
         brake,
@@ -1007,6 +1020,7 @@ export async function makeGame(send: (input: Input) => void) {
       cores,
       b,
       alpha,
+      (id) => actors.get(id)?.knuckle(),
     )
     effects.update(t, dt, cores, hands, elements.heat)
     environment(t, a.run, clock, weather?.(a.run, clock, camera.position))

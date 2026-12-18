@@ -28,6 +28,7 @@ export class ElementFX {
   private impacts: (Position & { age: number; ice: boolean })[] = []
   private hands = new Map<string, { age: number; power: 'black' | 'fire' | 'lightning' }>()
   readonly heat: Field[] = []
+  private fistTrails = new Map<string, { point: Position; age: number }[]>()
   private fists: (Position & {yaw:number;range:number;side:number;age:number})[]=[]
   private waves: (Position & {
     age: number
@@ -53,6 +54,7 @@ export class ElementFX {
     this.impacts = []
     this.waves = []
     this.fists = []
+    this.fistTrails.clear()
     this.heat.length = 0
     this.hands.clear()
     this.light.intensity = 0
@@ -786,6 +788,37 @@ export class ElementFX {
       }
     }
   }
+  private drawGloves(dt: number, players: Snapshot['players'], anchor: (id: string) => Position | undefined) {
+    for (const [id, path] of this.fistTrails) {
+      for (const sample of path) sample.age += dt
+      while (path.length && path[0].age > .105) path.shift()
+      if (!path.length) this.fistTrails.delete(id)
+    }
+    for (const p of players) {
+      const point = anchor(p.id)
+      if (!point) continue
+      let path = this.fistTrails.get(p.id)
+      if (!path) this.fistTrails.set(p.id, path = [])
+      if (path.length >= 16) path.shift()
+      path.push({ point, age: 0 })
+      this.flash(point, 1.65, true)
+      for (let i=0; i<6; i++) {
+        const a = i * Math.PI / 3
+        this.lines.spark(point.x,point.y,point.z,.14*Math.cos(a),.16*Math.sin(a),.06,.046,0xff9d26,.95)
+      }
+    }
+    for (const path of this.fistTrails.values()) {
+      if (path.length < 2) continue
+      for (let layer = 0; layer < 2; layer++) {
+        for (let i = 0; i <= path.length; i++) {
+          const { point, age } = path[Math.min(i, path.length - 1)]
+          const alpha = 1 - age / .105
+          const width = i && i < path.length ? alpha * (layer ? .073 : .19) : 0
+          this.lines.point(point.x, point.y, point.z, width, layer ? 0xffdc62 : 0xff3d06, alpha, layer ? false : 'flame')
+        }
+      }
+    }
+  }
   update(
     t: number,
     dt: number,
@@ -795,12 +828,14 @@ export class ElementFX {
     cores: readonly Core[] = s.cores,
     next: Snapshot = s,
     alpha = 0,
+    knuckle?: (id: string) => Position | undefined,
   ) {
     const frame = Math.floor(t * 22)
     this.light.intensity = 0
     this.lines.begin()
     this.lines.origin({ x: 0, y: 0, z: 0 })
     this.heat.length = 0
+    if (knuckle) this.drawGloves(dt, s.players, knuckle)
     this.drawVortices(s, tick)
     this.knots = this.knots.filter((k) => k.age < 1.12)
     for (const k of this.knots) {

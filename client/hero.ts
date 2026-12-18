@@ -1,6 +1,8 @@
+import { RageBoxing } from './rageBoxing'
+import { RageEntry, rageAge, ignition } from './rageEntry'
 import { rageAura } from './rageAura'
 import { uniforms } from './team'
-import { SLASHES, SPIN_TICKS, fireFist } from '../shared/game'
+import { SLASHES, SPIN_TICKS } from '../shared/game'
 import { HERO_SCALE } from '../shared/camera'
 import { Bone } from '@babylonjs/core/Bones/bone'
 import { Skeleton } from '@babylonjs/core/Bones/skeleton'
@@ -1297,14 +1299,29 @@ function cel(scene: Scene) {
       attribute vec3 position, normal;
       attribute vec4 color;
       uniform mat4 world, viewProjection;
-      uniform float equipped, flash, runed;
+      uniform float equipped, flash, runed, boxing;
+      varying float vGlove;
       varying vec3 vNormal, vPosition, vRest;
       varying vec4 vColor;
       #include<bonesDeclaration>
       void main() {
         mat4 finalWorld = world;
         #include<bonesVertex>
-        vec4 p = finalWorld * vec4(position,1.);
+        vec3 local=position;
+        vGlove=0.;
+        #if NUM_BONE_INFLUENCERS > 0
+          // Hand bones also carry weapon parts. Only the glove closes into a fist.
+          if(boxing>.5 && color.a<16. && (matricesIndices.x==5. || matricesIndices.x==8.)){
+            float side=matricesIndices.x==5.?-1.:1.;
+            vec3 centre=vec3(side*.204,.781,0.);
+            local=centre+(local-centre)*vec3(1.38,1.08,1.32);
+            float curl=1.-smoothstep(.698,.757,position.y);
+            local.y+=.039*curl;
+            local.x-=side*.024*curl;
+            vGlove=1.-smoothstep(.81,.856,position.y);
+          }
+        #endif
+        vec4 p = finalWorld * vec4(local,1.);
         gl_Position = viewProjection * p;
         vPosition = p.xyz;
         vNormal = mat3(finalWorld) * normal;
@@ -1325,7 +1342,8 @@ function cel(scene: Scene) {
       varying vec4 vColor;
       uniform vec3 eye, aura, impulseTint;
       uniform vec4 core0, core1, core2, core3, impulse;
-      uniform float pulse, cameraFade,gaze,rage,boxing;
+      uniform float pulse, cameraFade,gaze,rage;
+      varying float vGlove;
       const vec3 lamp = ${isViolet ? 'vec3(.92,.9,1.04)' : 'vec3(1.08,.94,.79)'};
       const vec3 sky = ${isViolet ? 'vec3(.68,.69,.87)' : 'vec3(.73,.73,.77)'};
       const vec3 bounce = ${isViolet ? 'vec3(.052,.049,.075)' : 'vec3(.055,.049,.05)'};
@@ -1385,8 +1403,7 @@ function cel(scene: Scene) {
         vec3 eyeDelta=vec3(abs(vRest.x)-.052,vRest.y-1.62,vRest.z-.162);
         tint+=vec3(2.8,.03,.87)*gaze*exp(-length(eyeDelta*vec3(20.,63.,19.)));
         tint+=rage*(vec3(.052,.13,.32)+vec3(.35,.8,1.)*smoothstep(.35,.94,edge));
-        float fist=1.-smoothstep(.055,.108,length(vec3(abs(vRest.x)-.204,vRest.y-.79,vRest.z)));
-        tint+=boxing*fist*vec3(1.7,.47,.03);
+        tint+=vGlove*(vec3(1.4,.28,.015)+vec3(.8,.52,.09)*edge);
         gl_FragColor=vec4(vColor.a>5.5?dye*1.6:tint,1.);
       }
     `,
@@ -1475,7 +1492,9 @@ export function createHero(scene: Scene, slot: boolean | number) {
   model.skeleton = skeleton
   const shadow = footprint(scene, root)
   const flare = rageAura(root)
-  let auraTime = 0, fistAge = 1, fistSide = 1
+  const transformation = new RageEntry()
+  const fists = new RageBoxing()
+  let auraTime = 0
   const b = skeleton.bones
   let gait = new Gait(),
     blade = new BladeAnimation()
@@ -1498,17 +1517,25 @@ export function createHero(scene: Scene, slot: boolean | number) {
       fired = 0
     },
     punch(step: number, contact: boolean) {
-      fistSide = step === 1 ? -1 : 1
-      fistAge = contact ? fireFist.windup / HZ : 0
+      fists.punch(step, contact)
+    },
+    knuckle() {
+      if (!fists.trailing) return
+      somersault.computeWorldMatrix(true)
+      model.computeWorldMatrix(true)
+      skeleton.computeAbsoluteMatrices(true)
+      return b[fists.side < 0 ? 5 : 8].getAbsolutePositionFromLocal(ring.set(0, -.085, 0), model)
     },
     arm(p: Player, pitch: number, dt: number, action: Action) {
       const remaining = p.hp && !p.downed ? (p.rageTicks ?? 0) : 0
       auraTime += dt
       flare(remaining, auraTime, p.grounded)
-      material.setFloat('rage', Math.min(1, remaining / 10))
+      const entry = rageAge(remaining)
+      const flash = ease((entry - ignition + .04) / .09) * (1 - ease((entry - ignition - .05) / .2))
+      material.setFloat('rage', Math.min(1, remaining / 10) * (.28 + .72 * ease(entry / ignition) + 1.7 * flash))
       const boxing = remaining > 0 && p.weapon === 'katana'
       material.setFloat('boxing', boxing ? 1 : 0)
-      if (!boxing) fistAge = 1
+      if (!boxing || (action && !action.startsWith('slash') && action !== 'hurt')) fists.reset()
       if (p.downed) {
         material.setFloat('equipped', 0)
         material.setFloat('flash', 0)
@@ -1537,21 +1564,8 @@ export function createHero(scene: Scene, slot: boolean | number) {
       if (boxing && (!action || action.startsWith('slash') || action === 'hurt')) {
         material.setFloat('equipped', 0)
         material.setFloat('flash', 0)
-        const hit = fireFist.windup / HZ
-        const reach = ease(fistAge / hit) * (1 - ease((fistAge - hit - .04) / .16))
-        const coil = Math.sin(Math.PI * Math.min(1, fistAge/hit))
-        const twist = fistSide * (.24*coil - .68*reach)
-        b[1].setYawPitchRoll(twist,.08+.21*reach,-.055*fistSide*reach)
-        b[2].setYawPitchRoll(-twist*.82,pitch*.45-.15*reach,0)
-        for(const side of [-1,1]){
-          const a = side < 0 ? 3 : 6
-          const drive = side === fistSide ? reach : 0
-          const load = side === fistSide ? coil : 0
-          b[a].setYawPitchRoll(side*(.15+.32*drive),-.69-.91*drive+.38*load+pitch*.28,side*.26*(1-drive))
-          b[a+1].setYawPitchRoll(-side*.28*(1-drive),-2.28+2.17*drive,0)
-          b[a+2].setYawPitchRoll(0,.14*(1-drive),side*(.35+.91*drive))
-        }
-        fistAge += dt
+        fists.pose(b, pitch, dt, auraTime)
+        if (!fists.interruptedEntry) transformation.pose(b, entry)
         return
       }
       const weapon: Weapon =
@@ -1611,6 +1625,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
       )
       b[4].setYawPitchRoll(0.27, -0.62 - load * 0.8, 0)
       b[5].setYawPitchRoll(0, 0.21, 0)
+      if (t > entry && !p.reload && !action) transformation.pose(b, entry)
     },
     bladeTip(grip = false) {
       somersault.computeWorldMatrix(true)
@@ -1635,7 +1650,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
     },
     reset() {
       flare(0, 0, false)
-      fistAge = 1
+      fists.reset()
       fired = 10
       gait = new Gait()
       blade = new BladeAnimation()
@@ -1690,6 +1705,8 @@ export function createHero(scene: Scene, slot: boolean | number) {
       shadow.visibility = 1 / (1 + altitude * 0.95)
       shadow.scaling.setAll(1 + 0.15 * altitude)
       if (motion && technique && action) motion = { ...motion, stroke: action, spin }
+      fists.sample()
+      if (motion?.boxing && fists.striking) motion.fist = fists
       gait.pose(b, root, dt, speed, motion, dash, dead, windup, impact, action === 'hurt' ? age : -1)
       const frame = gait.tracks.values
       shadow.rotation.set(-gait.slope * Math.sin(root.rotation.y), 0, gait.slope * Math.cos(root.rotation.y))

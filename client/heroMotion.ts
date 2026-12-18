@@ -1,4 +1,5 @@
 import type { Bone } from '@babylonjs/core/Bones/bone'
+import { compression as rageCompression } from './rageEntry'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { JUMP, RUN, SPRINT, groundAt } from '../shared/game'
@@ -16,6 +17,9 @@ export type HeroMotion = {
   boostTicks?: number
   stroke?: string
   spin?: number
+  rageAge?: number
+  boxing?: boolean
+  fist?: { yaw: number; x: number; z: number; dip: number }
 }
 
 const femur = Math.hypot(0.42, 0.015),
@@ -144,8 +148,9 @@ class Leg {
     return contact ? this.y - this.hip.y + Math.sqrt(Math.max(0.12, 0.828 ** 2 - radial)) : Infinity
   }
 
-  solve(b: Bone[], root: TransformNode, pelvis: Vector3, rotation: Quaternion) {
-    const { yaw, toe, slope } = this
+  solve(b: Bone[], root: TransformNode, pelvis: Vector3, rotation: Quaternion, pivot: number) {
+    const { toe, slope } = this
+    const yaw = this.yaw + pivot
     const x = this.x - this.hip.x - pelvis.x
     const y = this.hip.y + pelvis.y - this.y
     const z = this.z - this.hip.z - pelvis.z
@@ -316,7 +321,12 @@ export class Gait {
             : input?.stroke === 'slash1'
               ? 0.21
               : 0.12
+    const fist = input?.fist
+    const entry = input?.rageAge ?? Infinity
+    const guard = input?.boxing ? ease((entry - .74) / .34) : 0
+    const weight = grounded ? 1 - .55 * drive : 0
     const hipYaw =
+      (fist?.yaw ?? 0) +
       (input?.stroke?.startsWith('slash') ? torque : 0) * (windup - impact) +
       0.18 * coil +
       frame[C.HipYaw] * (1 - 0.72 * air) +
@@ -326,6 +336,7 @@ export class Gait {
     Quaternion.RotationYawPitchRollToRef(hipYaw, 0, frame[C.HipRoll] * 0.72 - 0.075 * turn, this.rotation)
     const compression = land * clamp((0.9 - frame[C.HipY]) * 2.4)
     const dip =
+      (fist ? fist.dip : .21 * rageCompression(entry) + guard * (.057 + .017 * Math.cos(this.clock * 8))) * weight +
       (liftStrike ? 0.14 * windup : slam ? 0.15 * impact : 0) +
       0.07 * coil -
       0.062 * extend +
@@ -340,6 +351,10 @@ export class Gait {
     const centre = mix(0.89, 0.82, jog)
     const height = mix(centre + 0.62 * (frame[C.HipY] - centre), frame[C.HipY], air)
     this.pelvis.set(frame[C.HipX] + shift, height - dip, frame[C.HipZ] + 0.047 * (launch - brake) * forward)
+    if (fist) {
+      this.pelvis.x += fist.x * weight
+      this.pelvis.z += fist.z * weight
+    }
     this.twist = frame[C.Twist] * mix(0.62, 0.24, ninja) - 0.19 * side + 0.22 * turn
     this.lean =
       0.31 * coil -
@@ -441,6 +456,10 @@ export class Gait {
     this.pelvis.y = Math.min(ceiling, this.pelvis.y)
     b[0].setPosition(this.pelvis)
     b[0].setRotationQuaternion(this.rotation)
-    for (const leg of this.legs) leg.solve(b, root, this.pelvis, this.rotation)
+    for (let k = 0; k < 2; k++) {
+      // Pivot the driving foot without changing its planted anchor.
+      const pivot = fist && fist.yaw * (k ? 1 : -1) < 0 ? fist.yaw * .78 * weight : 0
+      this.legs[k].solve(b, root, this.pelvis, this.rotation, pivot)
+    }
   }
 }

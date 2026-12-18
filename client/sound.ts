@@ -302,15 +302,25 @@ export function ambience(enabled: boolean) {
   if (wreck) loop('wreck', 0.28, wreck)
 }
 
+let rumble: AudioBufferSourceNode | undefined
 export function weatherAudio(wet: number, thunder: boolean) {
   if (!audio || !playing) return
+  if (!wet && rumble) {
+    rumble.stop()
+    rumble = undefined
+  }
   if (wet > 0) loop('rain', wet * 0.47)
   const gain = loops.get('rain')?.gain.gain
   if (gain && Math.abs(gain.value - wet * 0.47) > 0.003)
     gain.setTargetAtTime(wet * 0.47, audio.currentTime, 0.12)
   const clip = buffers.get('thunder')
-  if (thunder && clip) {
+  if (wet && thunder && clip) {
+    rumble?.stop()
     const source = audio.createBufferSource()
+    rumble = source
+    source.onended = () => {
+      if (rumble === source) rumble = undefined
+    }
     source.buffer = clip
     source.connect(bus)
     source.start()

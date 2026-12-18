@@ -5,10 +5,7 @@ import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { HZ, groundAt } from '../shared/game'
 import type { Run } from '../shared/survival'
 import { weatherAudio } from './sound'
-const smooth = (v: number) => {
-  const a = Math.min(1, Math.max(0, v))
-  return a * a * (3 - 2 * a)
-}
+import { weatherMode } from './weatherMode'
 export function storm(scene: Scene, low: boolean) {
   const n = low ? 480 : 1450
   const lines = Array.from({ length: n }, () => [Vector3.Zero(), Vector3.Zero()])
@@ -25,26 +22,24 @@ export function storm(scene: Scene, low: boolean) {
     heard = -1
   return (run: Run | undefined, tick: number, eye: Vector3) => {
     const d = run?.director
-    if (!run || !d) {
+    const mode = weatherMode(run?.wave, !!run?.bus?.departure, eye.x)
+    if (!run || !d || mode === 'dry') {
+      weatherAudio(0, false)
+      last = heard = -1
       rain.setEnabled(false)
       bolt.setEnabled(false)
       return [0, 0]
     }
     const t = tick / HZ,
       elapsed = (tick - d.start) / HZ
-    const snow = eye.x < -90
-    const wet = run.bus?.departure
-      ? 0
-      : snow
-        ? 0.8
-        : [0, 0, 0.32, 0.65, 1][Math.min(5, run.wave) - 1] +
-          [0, 0.32, 0.33, 0.35, 0][Math.min(5, run.wave) - 1] * smooth(elapsed / 8)
+    const snow = mode === 'snow'
+    const wet = snow ? 0.8 : 1
     const front = run.tempest
     const periodic = d.start + Math.floor(elapsed / 14) * 14 * HZ
     const at = front && tick - front.at < 4 * HZ ? front.at : periodic
     const age = (tick - at) / HZ
     const flash =
-      run.wave >= 3 && at > d.start && age >= 0
+      !snow && at > d.start && age >= 0
         ? Math.exp(-age * 12) + 0.43 * Math.exp(-Math.abs(age - 0.17) * 29)
         : 0
     rain.setEnabled(wet > 0.01)
@@ -90,9 +85,9 @@ export function storm(scene: Scene, low: boolean) {
       })
       CreateLineSystem('', { lines: forks, instance: bolt }, scene)
     }
-    const thunder = run.wave >= 3 && at > d.start && age > 0.49 && age < 1.4 && heard !== at
+    const thunder = !snow && at > d.start && age > 0.49 && age < 1.4 && heard !== at
     if (thunder) heard = at
     weatherAudio(snow ? 0 : wet, thunder)
-    return [wet, flash]
+    return [snow ? 0 : wet, flash]
   }
 }

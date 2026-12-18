@@ -21,6 +21,7 @@ import { ElementFX } from './elements'
 import { createEffects } from './effects'
 import { Controls } from './input'
 import { storm } from './storm'
+import { weatherMode } from './weatherMode'
 import { Boom } from './camera'
 import { Prediction, Timeline, blendPlayer } from './timeline'
 import { el, feedback, updateHud } from './hud'
@@ -991,7 +992,9 @@ export async function makeGame(send: (input: Input) => void) {
       : (state.run?.bountyUntil ?? 0) > state.tick
         ? 'STURMRIESE   +240 ◆ FÜR ALLE'
         : state.run?.tempest && state.tick - state.run.tempest.at < 105
-          ? 'BLITZEINSCHLAG   /   STURMRIESEN'
+          ? weatherMode(state.run.wave, !!state.run.bus?.departure, camera.position.x) === 'storm'
+            ? 'BLITZEINSCHLAG   /   STURMRIESEN'
+            : 'STURMRIESEN IM ANMARSCH'
           : trial?.status === 'active'
             ? 'WINDHOF   /   EISENRICHTER   ·   ' + Math.ceil((trial.end - state.tick) / HZ) + ' s'
             : trial && state.tick - trial.end < 3 * HZ

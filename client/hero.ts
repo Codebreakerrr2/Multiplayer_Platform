@@ -1564,7 +1564,7 @@ export function createHero(scene: Scene, slot: boolean | number) {
       if (boxing && (!action || action.startsWith('slash') || action === 'hurt')) {
         material.setFloat('equipped', 0)
         material.setFloat('flash', 0)
-        fists.pose(b, pitch, dt, auraTime)
+        fists.pose(b, pitch, dt, auraTime, gait)
         if (!fists.interruptedEntry) transformation.pose(b, entry)
         return
       }

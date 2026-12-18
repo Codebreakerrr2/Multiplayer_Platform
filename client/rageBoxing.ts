@@ -1,6 +1,32 @@
 import type { Bone } from '@babylonjs/core/Bones/bone'
 import { fireFist, HZ } from '../shared/game'
-import { ease } from './motionClips'
+import { ease, mix } from './motionClips'
+import type { Gait } from './heroMotion'
+
+// One arm cycle, starting at heel strike on the same side. The elbow
+// folds on the way up; the wrist turns over later than the shoulder.
+// prettier-ignore
+const rush = [
+  // shoulder pitch, spread, elbow, wrist, chest twist, lean, bank
+  [ 1.06, .48, -.54,  .91,  .43, .49, -.13],
+  [  .59, .66, -.83, 1.05,  .24, .58, -.08],
+  [ -.43, .53,-1.23,  .49, -.08, .51,  .03],
+  [-1.34, .27,-1.67, -.18, -.35, .43,  .11],
+  [-1.68, .18,-1.58, -.52, -.43, .49,  .13],
+  [-1.19, .29,-1.81, -.12, -.24, .58,  .08],
+  [ -.19, .54,-1.36,  .52,  .08, .51, -.03],
+  [  .78, .62, -.69,  .78,  .35, .43, -.11],
+]
+
+function runKey(phase: number, channel: number) {
+  const n = Math.floor(phase)
+  const u = phase - n
+  const a = rush[(n + 7) % 8][channel],
+    b = rush[n % 8][channel]
+  const c = rush[(n + 1) % 8][channel],
+    d = rush[(n + 2) % 8][channel]
+  return mix(b, c, ease(u)) + 0.5 * u * (1 - u) * ((1 - u) * (c - a) - u * (d - b))
+}
 
 // One clip for each link. Angles are authored for the right side and reflected
 // for the lead hand. Times are relative to the authoritative contact tick.
@@ -147,27 +173,41 @@ export class RageBoxing {
     this.stepToe = 0.32 * retreat - 0.21 * lift
   }
 
-  pose(b: Bone[], pitch: number, dt: number, time: number) {
+  pose(b: Bone[], pitch: number, dt: number, time: number, gait: Gait) {
     const f = this.striking ? this.frame : guard
     const s = this.side
     const bob = 0.033 * Math.sin(time * 8) * (1 - this.drive)
-    const twist = s * f[4]
-    b[1].setYawPitchRoll(twist, f[5] + bob, s * f[6])
-    b[2].setYawPitchRoll(-0.82 * (twist + this.yaw), pitch * 0.49 - f[5] * 0.76 + 0.08, -s * f[6] * 0.7)
+    const phase = gait.stridePhase * 8 + (gait.forward < -0.2 ? 4 : 0)
+    const run =
+      gait.rageRun * (this.striking ? 1 - ease(this.age / 0.034) + ease((this.age - 0.17) / 0.13) : 1)
+    const twist = mix(s * f[4], -runKey(phase, 4) + 0.17 * gait.turn, run)
+    const lean = mix(f[5] + bob, runKey(phase, 5) * (0.55 + 0.45 * Math.max(0, gait.forward)), run)
+    const bank = mix(s * f[6], runKey(phase, 6) - 0.22 * gait.side - 0.12 * gait.turn, run)
+    b[1].setYawPitchRoll(twist, lean, bank)
+    b[2].setYawPitchRoll(-0.82 * (twist + this.yaw), pitch * 0.49 - lean * 0.76 + 0.08, -bank * 0.7)
     for (let k = 0; k < 2; k++) {
       const side = k ? 1 : -1
       const a = 3 + 3 * k
       const active = side === s
       const arm = active ? f : guard
+      const stroke = phase + 4 * k
       // The guard hand stays at the cheek, countering the rotation of the chest.
       b[a].setYawPitchRoll(
-        side * arm[7] - (active ? 0 : twist * 0.44),
-        arm[8] + pitch * 0.36 + bob,
-        side * (arm[9] + (active ? 0 : 0.18 * this.drive)),
+        mix(side * arm[7] - (active ? 0 : twist * 0.44), -0.56 * twist + side * 0.12, run),
+        mix(arm[8] + pitch * 0.36 + bob, runKey(stroke, 0), run),
+        side * mix(arm[9] + (active ? 0 : 0.18 * this.drive), runKey(stroke, 1), run),
       )
-      b[a + 1].setYawPitchRoll(side * arm[11], arm[10] - (active ? 0 : 0.19 * this.drive), 0)
-      b[a + 2].setYawPitchRoll(0, 0.1 * (1 - this.drive), side * arm[12])
-      b[15 + k * 2].setYawPitchRoll(-0.69 * twist + side * 0.17, 0.15 + 0.68 * this.drive, side * 0.19)
+      b[a + 1].setYawPitchRoll(
+        side * mix(arm[11], -0.21, run),
+        mix(arm[10] - (active ? 0 : 0.19 * this.drive), runKey(stroke, 2), run),
+        0,
+      )
+      b[a + 2].setYawPitchRoll(0, 0.1 * (1 - this.drive), side * mix(arm[12], runKey(stroke, 3), run))
+      b[15 + k * 2].setYawPitchRoll(
+        -0.69 * twist + side * 0.17,
+        0.15 + 0.68 * this.drive + 0.37 * run,
+        side * 0.19,
+      )
     }
     this.age += dt
   }

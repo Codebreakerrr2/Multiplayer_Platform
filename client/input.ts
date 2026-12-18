@@ -33,7 +33,6 @@ export class Controls {
   private equip?: Weapon
   private summon = false
   private activateRage = false
-  deferRage?: () => void
   private grenade = false
   private buy?: 'shotgun' | 'rifle' | 'mg'
   private reload = false
@@ -62,7 +61,6 @@ export class Controls {
       if (e.code === 'Escape') return this.release()
       // Z occupies different physical keys on German and US keyboards.
       if (e.key.toLowerCase() === 'z') this.activateRage = true
-      if (e.code === 'KeyP') this.deferRage?.()
       if (this.practice) {
         if (e.code === 'KeyO') this.queued.push('blood')
         if (e.code === 'KeyJ') this.queued.push('lightning')

@@ -210,6 +210,8 @@ export class Gait {
   private pelvis = Vector3.Zero()
   private rotation = Quaternion.Identity()
   step: Vector3 | null = null
+  stridePhase = 0
+  rageRun = 0
   wave = 0
   drive = 0
   lean = 0
@@ -289,6 +291,8 @@ export class Gait {
     const previous = this.phase
     if (grounded && !touchdown && dash < 0.12 && distance < 1.8) this.phase += distance / stride
     const phase = this.phase % 1
+    this.stridePhase = phase
+    this.rageRun = input?.boxing ? drive * (0.65 + 0.23 * jog + 0.12 * sprint) * (1 - dead) : 0
     const footsteps = Math.floor(2 * this.phase) - Math.floor(2 * previous)
     this.step = null
 
@@ -414,6 +418,11 @@ export class Gait {
       const lift = drive * weight * (1 - land)
       let y = 0.1 + Math.max(0, frame[i + 1] - 0.1) * lift
       let toe = clamp(frame[i + 4] / 1.24) * 1.24 * lift
+      // More heel recovery, then drive the knee through. Leave the support foot locked.
+      const bound = this.rageRun * lift
+      y += bound * (.1 + .065 * (1 - recovery))
+      toe += .33 * bound * (1 - recovery)
+      z += bound * .095 * forward * (2 * recovery - 1)
       // Reach towards the next stride before touching the floor, especially
       // when the jump started at speed and the player released the keys.
       const tucked = air * (1 - prepare)

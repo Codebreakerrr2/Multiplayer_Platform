@@ -74,11 +74,7 @@ const teammateRows = uniforms.map(({ accent }, seat) => {
   el('ally').append(row)
   return { row, meter: row.querySelector('meter')!, value: row.querySelector('span')! }
 })
-let offerUntil: number | undefined
-export function deferRage() {
-  if (offerUntil !== undefined) offerUntil = 0
-  el('ragePrompt').hidden = true
-}
+let rageNoticeUntil: number | undefined
 
 export function updateHud(state: Snapshot, me: Player, watching: Player) {
   el('hud').classList.toggle('spectate', me.hp <= 0)
@@ -125,9 +121,9 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     kills = me.rageKills ?? 0
   const ready = !!state.run && !active && kills === rageRules.kills
   const available = ready && me.hp > 0 && !me.downed && !me.frozenTicks && !me.progress?.draft && !state.run?.bus?.departure
-  if (!ready) offerUntil = undefined
-  if (available) offerUntil ??= state.tick + 5 * HZ
-  el('ragePrompt').hidden = !available || state.tick >= (offerUntil ?? 0)
+  if (!ready) rageNoticeUntil = undefined
+  if (available) rageNoticeUntil ??= state.tick + 2 * HZ
+  el('ragePrompt').hidden = !available || state.tick >= (rageNoticeUntil ?? 0)
   meter.classList.toggle('ready', ready)
   const left = active ? active / rageRules.duration : kills / rageRules.kills
   meter.classList.toggle('active', active > 0)

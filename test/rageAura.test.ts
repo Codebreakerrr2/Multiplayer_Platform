@@ -96,3 +96,38 @@ test('Rage steps into four punches, keeps a planted support foot and returns to 
   assert.ok(frames[65].right.y - frames[63].right.y > 0.85)
   assert.ok(frames[65].trail && !frames[77].trail)
 })
+
+test('Rage sprint pumps both fists on opposite strides and folds back into guard', (t) => {
+  const engine = new NullEngine()
+  const scene = new Scene(engine)
+  t.after(() => engine.dispose())
+  const sim = new Simulation(true, false, false, true)
+  sim.add('one')
+  sim.ready('one')
+  const p = sim.state.players[0]
+  const hero = createHero(scene, 0)
+  const skeleton = scene.skeletons[0]
+  const reach: number[] = []
+  p.rageTicks = 160
+  for (let i = 0; i < 95; i++) {
+    const speed = i < 75 ? 9 : 0
+    hero.root.position.z += speed / HZ
+    hero.update(i / HZ, 1 / HZ, speed, null, 0, {
+      grounded: true,
+      vy: 0,
+      turn: 0,
+      brake: 0,
+      forward: 1,
+      right: 0,
+      boxing: true,
+      rageAge: 2 + i / HZ,
+    })
+    hero.arm(p, 0, 1 / HZ, null)
+    skeleton.computeAbsoluteMatrices(true)
+    const [left, right] = [5, 8].map((n) => skeleton.bones[n].getAbsolutePosition().z)
+    if (i > 10 && speed) reach.push(left - right)
+    if (i === 94) assert.ok(Math.abs(left - right) < 0.2)
+  }
+  assert.ok(Math.max(...reach) > 0.65 && Math.min(...reach) < -0.65)
+  assert.ok(reach.filter((v, i) => v > 0 && reach[i - 1] < 0).length >= 3)
+})

@@ -1,6 +1,6 @@
 import { BindBonesParameters } from '@babylonjs/core/Materials/materialHelper.functions'
 import { dressDead, residents } from './residents'
-import { dressMage, mageArm, magi } from './ashenMage'
+import { dressMage, mageArm, magi, iceRobes } from './ashenMage'
 import { dressJudge, judgeLimb } from './judge'
 import { Bone } from '@babylonjs/core/Bones/bone'
 import { Skeleton } from '@babylonjs/core/Bones/skeleton'
@@ -65,6 +65,7 @@ const judges = [{ job: 'judge', coat: 0x68252b, trim: 0xbc8847, lining: 0x312534
 const plague = [{ job: 'plague', coat: 0x413047, trim: 0xc2a468, lining: 0x241d35, skin: 0x857894 }] as const
 const stormSkin = { ...dock[3], coat: 0x233145, trim: 0x7896a3, skin: 0x596779 }
 type Outfit =
+  | (typeof iceRobes)[number]
   | (typeof magi)[number]
   | typeof stormSkin
   | (typeof residents)[number]
@@ -119,6 +120,13 @@ function tailor(
     if (part === 'head' || part === 'body') {
       if ((joint === 1) !== (part === 'head')) return
     } else if (part && joint && (joint < 6 || (job === 'mage' && joint === 12) ? 1 : -1) !== part) return
+    if (job === 'mage' && coat === iceRobes[0].coat) {
+      if (dye >>> 24 === 3) dye = ember + 0x70edff
+      else if (dye === magi[0].coat) dye = coat
+      else if (dye === magi[0].lining) dye = lining
+      else if (dye === magi[0].skin) dye = skin
+      else if (dye >>> 24 === 1) dye = trim
+    }
     const base = positions.length / 3
     const firstIndex = indices.length
     for (let row = 0; row < sections.length; row++) {
@@ -1384,17 +1392,19 @@ export function createActor(scene: Scene, type: Role, id = 1, storm = false) {
     wardrobes.set(scene, asset)
   }
   const styles =
-    type === 'fireMage'
-      ? magi
-      : type === 'hammerBoss'
-        ? judges
-        : type === 'spitter'
-          ? plague
-          : type === 'heavy'
-            ? [dock[3]]
-            : type === 'driver'
-              ? townsfolk
-              : sprinters
+    type === 'frostMage'
+      ? iceRobes
+      : type === 'fireMage'
+        ? magi
+        : type === 'hammerBoss'
+          ? judges
+          : type === 'spitter'
+            ? plague
+            : type === 'heavy'
+              ? [dock[3]]
+              : type === 'driver'
+                ? townsfolk
+                : sprinters
   const style = storm ? stormSkin : styles[Math.max(0, id - 1) % styles.length]
   let template = asset.patterns.get(style)
   if (!template) {
@@ -1410,7 +1420,7 @@ export function createActor(scene: Scene, type: Role, id = 1, storm = false) {
   shadow.setEnabled(true)
   mesh.material = asset.paint
   mesh.isPickable = shadow.isPickable = false
-  const skeleton = rig(scene, type === 'hammerBoss', type === 'fireMage')
+  const skeleton = rig(scene, type === 'hammerBoss', type === 'fireMage' || type === 'frostMage')
   mesh.skeleton = skeleton
   const [width, height, depth] = builds[type].scale
   mesh.scaling.set(width, height, depth)

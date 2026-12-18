@@ -41,11 +41,13 @@ export function castMagic(
   route: () => Point | undefined,
   move: (e: Enemy, p: Point, speed: number) => void,
 ) {
+  const frost = e.kind === 'frostMage'
+  const spec = frost ? builds.frostMage : builds.fireMage
   if (e.spell) {
     const a = e.spell
     if (s.tick < a.release) return
     interrupt(e, b)
-    b.recovery = builds.fireMage.recovery
+    b.recovery = spec.recovery
     e.impactTick = s.tick
     if (clear(e, a.to)) {
       ;(s.spells ??= []).push(a)
@@ -62,7 +64,7 @@ export function castMagic(
   const travel = (q: Point) => {
     const x = e.x,
       z = e.z
-    move(e, q, builds.fireMage.speed)
+    move(e, q, spec.speed)
     e.y = groundAt(e.x, e.z)
     e.travel = (e.travel ?? 0) + Math.hypot(x - e.x, z - e.z)
   }
@@ -89,8 +91,9 @@ export function castMagic(
     }
     return
   }
-  const kind = cycle[b.pattern ?? 0]
+  const kind = frost ? 'bolt' : cycle[b.pattern ?? 0]
   const a: MageSpell = {
+    ...(frost ? { frost: true } : {}),
     enemy: e.id,
     kind,
     yaw,
@@ -104,9 +107,17 @@ export function castMagic(
   e.yaw = yaw
   e.attacking = true
   e.attackStart = s.tick
-  e.attackTicks = spells[a.kind].windup
+  e.attackTicks = frost ? spec.strike : spells[a.kind].windup
   a.release = s.tick + e.attackTicks
-  a.end = a.release + (a.kind === 'bolt' ? Math.max(10, Math.ceil(d * 2.7)) : a.kind === 'wall' ? 108 : 12)
+  a.end =
+    a.release +
+    (a.kind === 'bolt'
+      ? frost
+        ? Math.max(10, Math.ceil(d * 1.72))
+        : Math.max(10, Math.ceil(d * 2.7))
+      : a.kind === 'wall'
+        ? 108
+        : 12)
   e.spell = a
   b.lastTarget = target.id
 }
@@ -114,6 +125,7 @@ export function tickMagic(
   s: Snapshot,
   hurt: (p: Player, amount: number) => void,
   impact: (p: Position, enemy: number) => void,
+  iceHit: (p: Player | undefined, q: Position, enemy: number) => void,
 ) {
   if (!s.spells?.length) return
   s.spells = s.spells.filter((a) => {
@@ -127,6 +139,13 @@ export function tickMagic(
       !s.players.some((p) => p.hp && distance(p, q) < 0.64 && q.y > p.y && q.y < p.y + 2.25)
     )
       return true
+    if (a.frost) {
+      const target = s.players.find(
+        (p) => p.hp && distance(p, q) < 0.64 && q.y > p.y && q.y < p.y + 2.25 && clear(p, q),
+      )
+      iceHit(target, q, a.enemy)
+      return false
+    }
     if (a.kind === 'eruption' && s.tick !== a.release) return true
     if (a.kind === 'wall' && (s.tick - a.release) % 15 !== 0) return true
     if (bolt) impact(q, a.enemy)

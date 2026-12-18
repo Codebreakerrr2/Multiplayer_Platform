@@ -87,6 +87,7 @@ export const rewards: Record<CrewRole, number> = {
   runner: 130,
   heavy: 220,
   spitter: 160,
+  frostMage: 220,
   fireMage: 220,
   hammerBoss: 1500,
 }

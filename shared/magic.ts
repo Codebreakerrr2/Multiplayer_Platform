@@ -4,9 +4,11 @@ export const spells = {
   eruption: { windup: 47, damage: 34, radius: 2.35 },
   wall: { windup: 39, damage: 12, radius: 0.72 },
 } as const
+export const freezeDuration = 36
 export const wallHalf = 2.65
 export type SpellKind = keyof typeof spells
 export interface MageSpell {
+  frost?: boolean
   enemy: number
   kind: SpellKind
   from: Position
@@ -20,7 +22,10 @@ export function fireball(a: MageSpell, tick: number): Position {
   const u = Math.min(1, Math.max(0, (tick - a.release) / (a.end - a.release)))
   return {
     x: a.from.x + (a.to.x - a.from.x) * u,
-    y: a.from.y + (a.to.y + 0.52 - a.from.y) * u + Math.sin(u * Math.PI) * 0.52,
+    y:
+      a.from.y +
+      (a.to.y + (a.frost ? 1.06 : 0.52) - a.from.y) * u +
+      Math.sin(u * Math.PI) * (a.frost ? 0.12 : 0.52),
     z: a.from.z + (a.to.z - a.from.z) * u,
   }
 }

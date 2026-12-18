@@ -1,4 +1,5 @@
 import { collectLoot, dropLoot } from './loot'
+import { fireball, freezeDuration } from '../shared/magic'
 import { castMagic, interrupt, tickMagic } from './mage'
 import { igniteBlack, spreadBlack, chainTargets, shock, statusRules, ignite, tickBurns } from './elements'
 import { applyProgress } from './progression'
@@ -448,6 +449,8 @@ export class Simulation {
     const s = this.state,
       lab = s.practice!
     delete p.rageTicks
+    delete p.frozenTicks
+    delete p.thawTick
     delete p.rageKills
     delete p.vortex
     lab.reset++
@@ -487,6 +490,7 @@ export class Simulation {
         this.spawn(73 + x, -66 + z, 'driver')
       this.spawn(78.1, -66, 'heavy')
     } else if (lab.drill === 3) this.spawn(84, -66, 'hammerBoss')
+    else if (lab.drill === 5) this.spawn(85, -66, 'frostMage')
     else if (lab.drill === 2) this.spawn(86, -66, 'fireMage')
     else
       for (let j = 0; j < (lab.drill === 0 ? 12 : 24); j++) {
@@ -525,7 +529,7 @@ export class Simulation {
       vz: 0,
       vy: 0,
       sprintReady: kind === 'hammerBoss' ? this.state.tick + 24 : undefined,
-      recovery: kind === 'spitter' ? 16 : kind === 'fireMage' ? 30 : 0,
+      recovery: kind === 'spitter' ? 16 : kind === 'fireMage' || kind === 'frostMage' ? 30 : 0,
       strike: 0,
       jump: false,
       owner: '',
@@ -596,6 +600,15 @@ export class Simulation {
         this.practiceBuild(p)
       }
       i = { ...i, progress: undefined, buy: undefined }
+    }
+    if (p.frozenTicks) {
+      if (i) {
+        p.ack = i.seq
+        p.yaw = i.yaw
+        p.pitch = i.pitch
+      }
+      move(p)
+      return
     }
     if (p.progress && (p.progress.draft || i?.progress)) {
       if (i?.progress) applyProgress(p.progress, i.progress, s.tick)
@@ -797,6 +810,7 @@ export class Simulation {
       air = step === AIR_STRIKE
     const heading = spin ? yaw + (phase * 2 * Math.PI) / SPIN_TICKS : yaw
     const spec = SLASHES[step]
+    this.breakIce(p, heading, spec.range, 'blade')
     if (!phase)
       this.events.push({
         type: 'slash',
@@ -910,8 +924,8 @@ export class Simulation {
     const attacker = this.state.players.find((p) => p.id === owner)
     if (attacker?.rageTicks && (source === 'katana' || source in guns))
       damage = Math.round(damage * rageRules.damage)
-    if (e.kind === 'fireMage') {
-      if (source === 'fire') damage = Math.max(1, Math.round(damage * 0.42))
+    if (e.kind === 'fireMage' || e.kind === 'frostMage') {
+      if (source === 'fire' && e.kind === 'fireMage') damage = Math.max(1, Math.round(damage * 0.42))
       if (source === 'lightning' || source === 'pull' || source === 'push' || source === 'cut')
         interrupt(e, this.brains.get(e.id)!)
     }
@@ -1098,7 +1112,29 @@ export class Simulation {
       (!d || wallDistance(o, { x: x / d, y: y / d, z: z / d }, d) >= d)
     )
   }
+  private breakIce(p: Player, yaw: number, range: number, action: 'blade' | 'cut' | 'push', pitch = 0) {
+    const s = this.state
+    if (!s.spells?.length) return
+    s.spells = s.spells.filter((a) => {
+      if (!a.frost || s.tick < a.release || s.tick > a.end) return true
+      const q = fireball(a, s.tick),
+        d = distance(p, q)
+      const forward = (q.x - p.x) * Math.sin(yaw) + (q.z - p.z) * Math.cos(yaw)
+      const side = (q.x - p.x) * Math.cos(yaw) - (q.z - p.z) * Math.sin(yaw)
+      if (d > range || forward < 0 || !clear(p, q)) return true
+      if (
+        action === 'cut'
+          ? Math.abs(side) > 1.65 || Math.abs(q.y - p.y - 1.3 + Math.tan(Math.min(pitch, 0)) * forward) > 1.5
+          : forward < d * (action === 'push' ? 0.48 : 0.23) || Math.abs(q.y - p.y - 1.2) > 1.55
+      )
+        return true
+      this.events.push({ type: 'attack', enemy: a.enemy, cue: 'iceBreak', ...at(q) })
+      return false
+    })
+  }
   private resolve(p: Player, key: Power, yaw: number, pitch: number, target?: number) {
+    if (key === 'push' || key === 'cut')
+      this.breakIce(p, yaw, powerRange(p, key, POWERS[key].range), key, pitch)
     if (key === 'blood') {
       const s = this.state
       const point = aimPoint(p, yaw, Math.max(2, Math.min(POWERS.blood.range, 10 - 12 * pitch)))
@@ -1647,6 +1683,7 @@ export class Simulation {
       return false
     p.hp = Math.max(0, p.hp - amount)
     if (!p.hp) {
+      delete p.frozenTicks
       delete p.rageTicks
       if (this.state.run && !this.state.solo) {
         p.downed = true
@@ -1865,7 +1902,7 @@ export class Simulation {
       }
       if (s.practice?.drill === 0 || s.practice?.drill === 4) continue
       if (e.shocked && s.tick < e.shocked.stunUntil && !e.height) continue
-      if (e.kind === 'fireMage') {
+      if (e.kind === 'fireMage' || e.kind === 'frostMage') {
         if (castMagic(e, b, s, alive, () => waypoint(e, alive, this.via, this.valley), approach))
           this.events.push({ type: 'attack', enemy: e.id, cue: 'conjure', ...at(e) })
         continue
@@ -1879,6 +1916,16 @@ export class Simulation {
       s,
       (p, damage) => this.hurt(p, damage),
       (p, enemy) => this.events.push({ type: 'attack', enemy, cue: 'detonate', ...at(p) }),
+      (p, q, enemy) => {
+        this.events.push({ type: 'attack', enemy, cue: 'iceBreak', ...at(q) })
+        if (!p || (!s.practice && !this.hurt(p, 16)) || !p.hp || (p.thawTick ?? 0) > s.tick) return
+        p.frozenTicks = freezeDuration
+        p.thawTick = s.tick + freezeDuration + 90
+        p.vx = p.vz = p.dashLeft = p.jumpBuffer = 0
+        const c = this.controls.get(p.id)!
+        c.taps.length = c.queue.length = 0
+        c.cast = c.swing = c.buffer = c.rescue = undefined
+      },
     )
     s.enemies = s.enemies.filter((e) => {
       if (e.hp) return true

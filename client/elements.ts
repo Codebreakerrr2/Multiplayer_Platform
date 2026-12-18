@@ -25,7 +25,7 @@ export class ElementFX {
   private ignitions: (Position & { age: number })[] = []
   private arcs: Arc[] = []
   private blasts: (Position & { age: number })[] = []
-  private impacts: (Position & { age: number })[] = []
+  private impacts: (Position & { age: number; ice: boolean })[] = []
   private hands = new Map<string, { age: number; power: 'black' | 'fire' | 'lightning' }>()
   readonly heat: Field[] = []
   private waves: (Position & {
@@ -129,9 +129,9 @@ export class ElementFX {
       }
     }
   }
-  impact(p: Position) {
+  impact(p: Position, ice = false) {
     if (this.impacts.length === 4) this.impacts.shift()
-    this.impacts.push({ x: p.x, y: p.y, z: p.z, age: 0 })
+    this.impacts.push({ ice, x: p.x, y: p.y, z: p.z, age: 0 })
   }
   private flash(p: Position, strength: number, hot: boolean | 'black' = false) {
     if (strength <= this.light.intensity) return
@@ -590,11 +590,72 @@ export class ElementFX {
       )
     }
   }
+  private iceShard(p: Position, size: number, phase: number) {
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 + phase,
+        dx = Math.sin(a) * size,
+        dz = Math.cos(a) * size
+      for (const sign of [-1, 1])
+        this.lines.spark(
+          p.x + dx,
+          p.y,
+          p.z + dz,
+          -dx,
+          sign * size * 1.6,
+          -dz,
+          size * 0.26,
+          i % 2 ? 0xa9faff : 0x369cef,
+          0.96,
+        )
+    }
+  }
   private drawMagic(s: Snapshot, tick: number, t: number) {
+    for (const p of s.players)
+      if (p.frozenTicks) {
+        const size = Math.min(1, p.frozenTicks / 7)
+        for (let j = 0; j < 9; j++) {
+          const a = j * 2.4,
+            r = 0.5 + Math.sin(j) * 0.11,
+            h = (0.92 + (j % 3) * 0.51) * size
+          const x = p.x + Math.sin(a) * r,
+            z = p.z + Math.cos(a) * r
+          this.lines.spark(
+            x,
+            p.y,
+            z,
+            0.13 * Math.sin(a),
+            h,
+            0.13 * Math.cos(a),
+            0.34,
+            j % 2 ? 0x2a97e8 : 0x84e8ff,
+            0.78,
+          )
+          this.lines.spark(x, p.y, z, 0.13 * Math.sin(a), h, 0.13 * Math.cos(a), 0.061, 0xf0ffff, 1)
+        }
+      }
     for (const e of s.enemies) {
       const a = e.spell
       if (!a) continue
       const u = Math.min(1, (tick - a.start) / (a.release - a.start))
+      if (a.frost) {
+        this.iceShard(a.from, 0.16 + u * 0.36, t * 4)
+        this.flash(a.from, 0.4 + u)
+        for (let i = 0; i < 12; i++) {
+          const angle = (i * Math.PI) / 6 + t * 2
+          this.lines.spark(
+            a.to.x + Math.cos(angle) * 0.7,
+            a.to.y + 0.08,
+            a.to.z + Math.sin(angle) * 0.7,
+            -0.21 * Math.sin(angle),
+            0,
+            0.21 * Math.cos(angle),
+            0.065,
+            0x68edff,
+            0.95,
+          )
+        }
+        continue
+      }
       this.warning(a, u)
       const x = e.x + Math.sin(e.yaw) * 0.55,
         z = e.z + Math.cos(e.yaw) * 0.55,
@@ -620,6 +681,25 @@ export class ElementFX {
       const life = (tick - a.release) / (a.end - a.release)
       if (a.kind === 'bolt') {
         const p = fireball(a, tick)
+        if (a.frost) {
+          this.iceShard(p, 0.32, t * 8)
+          this.flash(p, 1.3)
+          for (let j = 1; j <= 6; j++) {
+            const q = fireball(a, tick - j * 0.85)
+            this.lines.spark(
+              q.x,
+              q.y,
+              q.z,
+              p.x - q.x,
+              p.y - q.y,
+              p.z - q.z,
+              0.24 - j * 0.028,
+              j === 1 ? 0xf4ffff : 0x419fff,
+              1 - j * 0.12,
+            )
+          }
+          continue
+        }
         this.warning(a, 1)
         for (let j = 0; j < 6; j++) {
           const q = fireball(a, tick - j * 1.27)
@@ -789,6 +869,28 @@ export class ElementFX {
     this.impacts = this.impacts.filter((p) => p.age < 0.38)
     for (const p of this.impacts) {
       const u = p.age / 0.38
+      if (p.ice) {
+        for (let i = 0; i < 24; i++) {
+          const a = i * 2.4,
+            dx = Math.sin(a),
+            dz = Math.cos(a),
+            r = (0.8 + noise(i)) * u
+          this.lines.spark(
+            p.x + dx * r,
+            p.y + u * (noise(i + 2) * 2.5 - u * 1.8),
+            p.z + dz * r,
+            dx * 0.26,
+            0.16 - u * 0.4,
+            dz * 0.26,
+            0.09,
+            i % 2 ? 0xeaffff : 0x42caff,
+            1 - u,
+          )
+        }
+        this.flash(p, 1.9 * (1 - u))
+        p.age += dt
+        continue
+      }
       for (let j = 0; j < 9; j++) {
         const a = j * 2.4,
           r = 0.35 + noise(j) * 0.25 + u

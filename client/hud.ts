@@ -69,10 +69,11 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     state.players.find((p) => p.revival?.by === me.id) ?? state.players.find((p) => canRevive(me, p))
   const fallen = state.players.find((p) => p.downed && p.id !== me.id)
   const watch = el('watch')
-  watch.hidden = !!me.hp && !fallen
+  watch.hidden = !!me.hp && !fallen && !me.frozenTicks
   const saving = me.downed ? me.revival : help?.revival
   const percent = saving ? Math.min(100, Math.floor((saving.ticks * 100) / reviveTicks)) : 0
-  if (me.downed)
+  if (me.frozenTicks) display('watch', '❄  EINGEFROREN   ·   ' + (me.frozenTicks / HZ).toFixed(1) + ' s')
+  else if (me.downed)
     display(
       'watch',
       saving
@@ -195,7 +196,12 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
     display('clock', 'Testmodus')
     display('wave', drills[state.practice.drill] + ' · ' + state.enemies.length)
     display('boost', state.practice.enhanced ? 'Schwarzflammen-Sog aktiv' : 'Basiskräfte')
-    display('loadout', 'Unverwundbar    ·    Unbegrenzte Energie')
+    display(
+      'loadout',
+      state.practice.drill === 5
+        ? 'Eis abwehren   ·   Katana / Stoß / Raumriss'
+        : 'Unverwundbar    ·    Unbegrenzte Energie',
+    )
   }
   if (p) {
     const levels = thresholds(state.solo),

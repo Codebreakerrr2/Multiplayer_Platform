@@ -464,6 +464,10 @@ export async function makeGame(send: (input: Input) => void) {
         boom.impact(0.061 * Math.max(0, 1 - distance(e, me) / 17))
         return
       }
+      if (e.cue === 'iceBreak') {
+        elements.impact(e, true)
+        return sound('clang', e, { rate: 1.48, gain: 0.81 })
+      }
       if (e.cue === 'detonate') {
         elements.impact(e)
         return sound('push', e, { rate: 1.13, gain: 0.81 })
@@ -717,7 +721,7 @@ export async function makeGame(send: (input: Input) => void) {
   function advance() {
     if (state.run?.bus?.departure) return
     const input = controls.read(state.round, ++seq, true, !!me.rageTicks)
-    if (me.downed) {
+    if (me.downed || me.frozenTicks) {
       send({
         ...input,
         jump: false,

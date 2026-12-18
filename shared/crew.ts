@@ -12,6 +12,16 @@ export const verdicts = {
 } as const
 export type Verdict = keyof typeof verdicts
 export const builds = {
+  frostMage: {
+    scale: size(1.02, 1.12, 1.02),
+    speed: 4.6,
+    hp: 126,
+    strike: 21,
+    recovery: 40,
+    pull: 1,
+    push: 1,
+    lift: 1,
+  },
   fireMage: {
     scale: size(1.09, 1.14, 1.08),
     speed: 2.1,

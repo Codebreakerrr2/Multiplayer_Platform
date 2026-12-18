@@ -254,6 +254,7 @@ function startRise(born: Enemy, tick: number) {
 function launch(s: Snapshot, spawn: Spawn) {
   const run = s.run!
   const roles = [...waves[Math.min(5, run.wave) - 1]]
+  if (run.wave >= 6) for (const [i, role] of roles.entries()) if (role === 'fireMage') roles[i] = 'frostMage'
   if (!s.solo) roles.push('driver', 'driver', run.wave > 1 ? 'runner' : 'driver')
   run.drops = 0
   run.tempest = undefined
@@ -416,7 +417,7 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
   if (d.queued > reserve && s.tick >= d.next && d.alive < d.cap - reserve) {
     const deck = waves[Math.min(5, run.wave) - 1].filter((k) => k !== 'hammerBoss' && k !== 'fireMage')
     const every = run.wave >= 5 ? 26 : 54
-    let mages = s.enemies.filter((e) => e.kind === 'fireMage' && e.hp).length
+    let mages = s.enemies.filter((e) => (e.kind === 'fireMage' || e.kind === 'frostMage') && e.hp).length
     const count = Math.min(d.queued - reserve, d.cap - d.alive - reserve, d.alive < d.cap * 0.55 ? 3 : 1)
     d.interval = Math.round([32, 26, 21, 17, 14][Math.min(5, run.wave) - 1] * (0.8 + d.alive / d.cap))
     d.next = s.tick + d.interval
@@ -427,7 +428,7 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
         const index = d.spawned + i
         if (run.wave >= 4 && index % every === 0 && mages < (run.wave === 4 ? 1 : 2)) {
           mages++
-          return 'fireMage'
+          return run.wave >= 6 ? 'frostMage' : 'fireMage'
         }
         return deck[index % deck.length]
       }),

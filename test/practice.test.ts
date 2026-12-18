@@ -62,6 +62,11 @@ test('Practice starts with every card, all eight bindings work immediately and r
   send({ practice: 'next' })
   assert.equal(s.practice!.drill, 4)
   send({ practice: 'next' })
+  assert.equal(s.enemies[0].kind, 'frostMage')
+  for (let i = 0; i < 180 && !p.frozenTicks; i++) sim.step()
+  assert.ok(p.frozenTicks)
+  assert.equal(p.hp, 100)
+  send({ practice: 'next' })
   assert.equal(s.practice!.drill, 0)
 })
 test('Normal solo and multiplayer rooms reject practice shortcuts and grant no powers', () => {

@@ -18,6 +18,14 @@ const palettes: Record<CrewRole, Palette> = {
     recoil: 0.33,
     tempo: 1,
   },
+  frostMage: {
+    walk: ['march', 'walk'],
+    run: ['sprint', 'jog'],
+    stride: 1.72,
+    lean: 0.13,
+    recoil: 1,
+    tempo: 1.14,
+  },
   fireMage: { walk: ['march', 'creep'], run: ['jog'], stride: 1.55, lean: -0.06, recoil: 0.9, tempo: 0.79 },
   spitter: { walk: ['creep', 'march'], run: ['jog'], stride: 1.21, lean: 0.18, recoil: 1.14, tempo: 0.8 },
   driver: {

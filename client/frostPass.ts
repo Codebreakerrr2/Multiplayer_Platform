@@ -201,6 +201,8 @@ export function frostPass(scene: Scene, paint: ShaderMaterial) {
     const x = X + 61 * Math.cos(j * 2.4),
       z = z0 + 61 * Math.sin(j * 2.4),
       h = 19 + (j % 7) * 4
+    // Keep the entire footprint of each peak outside the pass, including the shoulders.
+    if (x + 18 > X + 24 && Math.abs(z - z0) < 18 + 5) continue
     road.taper(x, -6, z, h, 18, 6, stone, 7)
     road.taper(x, h - 6, z, h * 0.45, 6, 0.02, snow, 7)
   }

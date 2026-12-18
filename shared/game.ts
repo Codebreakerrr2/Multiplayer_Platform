@@ -67,6 +67,7 @@ export function canRevive(helper: Player, target: Player) {
 }
 export interface Motion extends Position {
   downed?: boolean
+  frozenTicks?: number
   rageTicks?: number
   vx: number
   vz: number
@@ -111,6 +112,7 @@ export type Weapon = Gun | 'katana'
 export type LootKind = 'heal' | 'ammo' | 'spark' | 'rune'
 export type Loot = Position & { id: number; kind: LootKind; expires: number }
 export interface Player extends Motion {
+  thawTick?: number
   revival?: { by: string; ticks: number }
   rageKills?: number
   vortex?: { start: number; burst: number; origin?: Position }
@@ -208,7 +210,14 @@ export function grenadePoint(g: Grenade, tick: number) {
     z: g.from.z + (g.to.z - g.from.z) * u,
   }
 }
-export const drills = ['Zielgruppe', 'Horde', 'Aschenmagier', 'Eisenrichter', 'Klingenprobe'] as const
+export const drills = [
+  'Zielgruppe',
+  'Horde',
+  'Aschenmagier',
+  'Eisenrichter',
+  'Klingenprobe',
+  'Frostmagier',
+] as const
 export interface Snapshot {
   practice?: { drill: number; enhanced: boolean; reset: number }
   grenades?: Grenade[]
@@ -297,6 +306,7 @@ export type GameEvent = Position &
         enemy: number
         cue?:
           | 'blast'
+          | 'iceBreak'
           | 'detonate'
           | 'conjure'
           | 'gurgle'
@@ -401,6 +411,11 @@ function takeOff(p: Motion) {
 }
 
 export function move(p: Motion, i?: Input) {
+  if (p.frozenTicks) {
+    if (!--p.frozenTicks) delete p.frozenTicks
+    p.dashLeft = p.jumpBuffer = p.vx = p.vz = 0
+    i = undefined
+  }
   if (p.downed) {
     p.dashLeft = p.jumpBuffer = 0
     if (i) i = { ...i, sprint: false, jump: false, dash: false }

@@ -8,6 +8,9 @@ const soot = 0x5211e2b,
   hot = 0x3ff4a0a,
   gold = 0x3ffbe48,
   black = 0x120e18
+export const iceRobes = [
+  { job: 'mage', coat: 0x5163555, trim: 0x1acdcef, lining: 0x546a6c4, skin: 0x4587291 },
+] as const
 export const magi = [{ job: 'mage', coat: soot, trim: brass, lining: claret, skin: coal }] as const
 // A tapering cassock with a separate wind-driven train, charred mitre and a broken sun reliquary.
 export function dressMage(loft: Loft, oval: Oval) {

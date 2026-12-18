@@ -508,7 +508,7 @@ export class CrewMotion {
     }
     const boss = p.kind === 'hammerBoss'
     const acid = p.kind === 'spitter'
-    const mage = p.kind === 'fireMage'
+    const mage = p.kind === 'fireMage' || p.kind === 'frostMage'
     if (mage) {
       pose[3] = pose[3] * 0.28 - 0.06
       pose[5] *= 0.4

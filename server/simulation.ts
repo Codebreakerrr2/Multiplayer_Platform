@@ -677,7 +677,8 @@ export class Simulation {
           (p.guardian?.until ?? 0) <= s.tick &&
           (s.practice || p.rageTicks || (p.energy >= 40 && (p.guardian?.ready ?? 0) <= s.tick))) {
         if (!s.practice && !p.rageTicks) p.energy -= 40
-        p.guardian = { until: s.tick + 12 * HZ, ready: s.tick + 35 * HZ }
+        const bones = p.guardian ? p.guardian.form !== 'bones' : Math.random() < 0.5
+        p.guardian = { form: bones ? 'bones' : 'samurai', until: s.tick + 12 * HZ, ready: s.tick + 35 * HZ }
       }
       if (i.shrineCard && !c.swing && !c.cast && !i.revive) buyPower(s, p, i.shrineCard)
       if (i.buy && !c.swing && !c.cast) buy(s, p, i.buy, this.spawn.bind(this))

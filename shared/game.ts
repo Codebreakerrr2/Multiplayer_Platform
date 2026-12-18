@@ -68,7 +68,7 @@ export function canRevive(helper: Player, target: Player) {
 export interface Motion extends Position {
   downed?: boolean
   frozenTicks?: number
-  guardian?: { until: number; ready: number; strike?: number }
+  guardian?: { form: 'samurai' | 'bones'; until: number; ready: number; strike?: number }
   rageTicks?: number
   vx: number
   vz: number

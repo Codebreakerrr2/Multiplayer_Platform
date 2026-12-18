@@ -41,6 +41,9 @@ test('Guardian blocks every hit only for its owner until the exact expiry tick',
   assert.ok(!p.guardian)
   p.energy = 100
   summon()
+  const currentForm = () => s.players[0].guardian?.form
+  const form = currentForm()
+  assert.ok(form === 'samurai' || form === 'bones')
   const until = s.tick + 12 * HZ
   assert.equal(p.energy, 60)
   s.tick = until - 2
@@ -55,4 +58,10 @@ test('Guardian blocks every hit only for its owner until the exact expiry tick',
   p.energy = 100
   summon()
   assert.equal(p.energy, 100)
+  assert.equal(currentForm(), form)
+  s.tick = until + 23 * HZ
+  summon()
+  assert.equal(currentForm(), form === 'bones' ? 'samurai' : 'bones')
+  assert.equal(sim['hurt'](p, 999), false)
+  assert.equal(p.hp, hp - 20)
 })

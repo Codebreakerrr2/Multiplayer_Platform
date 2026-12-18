@@ -26,8 +26,22 @@ type Card = {
   requires: readonly string[]
 }
 export const cards = {
+  ward: {
+    name: 'Feuerschutz',
+    icon: 'fire',
+    kind: 'passive',
+    requires: [],
+    effect: 'Halbiert den Schaden von Feuerkugeln, Eruptionen und Feuerwänden.',
+  },
+  veins: {
+    name: 'Blutnetz',
+    icon: 'blood',
+    kind: 'upgrade',
+    requires: ['blood'],
+    effect: 'Blutfäden binden bis zu 24 Gegner in einem Umkreis von 11 statt 8 m.',
+  },
   fire: {
-    name: 'Flammenwelle',
+    name: 'Feuerschnitt',
     icon: 'fire',
     kind: 'unlock',
     power: 'fire',

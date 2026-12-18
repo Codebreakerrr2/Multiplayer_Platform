@@ -28,7 +28,7 @@ const tones = {
   blade: '#f9ce82',
 }
 const categories = { evolution: 'Evolution', unlock: 'Neue Kraft', upgrade: 'Verstärkung', passive: 'Passiv' }
-function art(id: CardId) {
+export function art(id: CardId) {
   const { icon: glyph } = cards[id]
   const strokes = Array.from({ length: 24 }, (_, j) => {
     const length = j % 6 === 0 ? 18 : j % 2 ? 4 : 9

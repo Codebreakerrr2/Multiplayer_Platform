@@ -1,5 +1,6 @@
 // The valley and the old combat benchmark occupy disjoint world bounds.
 // Plans use metres relative to the bus platform. Only world-space boxes enter physics.
+import { shrineBlocks } from './shrines'
 export const platform = -60
 export const bounds = { west: -34, east: 180, north: 22, south: -88 }
 export const inValley = (z: number) => z < -32
@@ -272,6 +273,7 @@ export const fixtures = {
   bell: solid([140.8, 143.3, -59.65, -58.25], 3.9),
 }
 export const staticWalls: Solid[] = [
+  ...shrineBlocks(false),
   ...Object.values(fixtures),
   ...plots.map((o) => solid(o.rect, o.h)),
   ...wrecks.map(([x, z]) => solid([x - 1.08, x + 1.08, z - 2.06, z + 2.06], 1.54)),
@@ -334,7 +336,7 @@ export const fortBuildings: Solid[] = [
   solid([7, 20, -30, -21], 9),
   ...[-16, 16].flatMap((x) => [-15, 15].map((z) => solid([x - 2, x + 2, z - 2, z + 2], 16))),
 ].map((b) => ({ ...b, x: b.x + frostX }))
-export const fortWalls = [
+export const fortArchitecture = [
   ...fortBuildings,
   ...[-1, 1].flatMap((s) =>
     [solid([s * 31 - 1, s * 31 + 1, -32, 32], 9), solid([-32, 32, s * 31 - 1, s * 31 + 1], 9)].map((b) => ({
@@ -346,3 +348,4 @@ export const fortWalls = [
   solid([frostX + 19, frostX + 23, -12, -8], 3),
   solid([frostX + 6, frostX + 10, 6, 9], 2),
 ]
+export const fortWalls = [...fortArchitecture, ...shrineBlocks(true)]

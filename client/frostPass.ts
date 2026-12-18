@@ -1,7 +1,7 @@
 import type { Scene } from '@babylonjs/core/scene'
 import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
 import { Scenery } from './scenery'
-import { platform as z0, frostX as X, fortBuildings, fortWalls } from '../shared/valley'
+import { platform as z0, frostX as X, fortBuildings, fortArchitecture } from '../shared/valley'
 import { busX } from '../shared/coach'
 import type { Run } from '../shared/survival'
 import { HZ } from '../shared/game'
@@ -91,7 +91,7 @@ function fortress() {
       )
     }
   }
-  for (const [i, b] of fortWalls.entries()) {
+  for (const [i, b] of fortArchitecture.entries()) {
     const { x, z, hx, hz, height: h } = b
     const w = hx * 2,
       d = hz * 2

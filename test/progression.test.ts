@@ -19,6 +19,8 @@ function start(solo = true) {
     sim.add(id)
     sim.ready(id)
   }
+  // Legacy draft mode is retained for these regression tests only.
+  sim.state.run!.freeLevelCards = true
   return sim
 }
 function send(sim: Simulation, fields: Partial<Input>, index = 0) {

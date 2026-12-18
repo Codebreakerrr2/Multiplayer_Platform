@@ -441,7 +441,7 @@ export function updateRun(s: Snapshot, spawn: Spawn) {
   s.cores = []
   for (const p of s.players) {
     p.grenades = 2
-    waveXP(p, run.wave, s.tick, s.solo)
+    waveXP(p, run.wave, s.tick, s.solo, run.freeLevelCards === true)
     credit(p, 350 + 50 * run.wave)
     heal(p, s.tick)
   }

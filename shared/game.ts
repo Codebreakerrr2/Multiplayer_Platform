@@ -28,7 +28,7 @@ export const vortex = { radius: 11, draw: 23, hold: 6, cost: 44, cooldown: 210, 
 export const POWERS = {
   blood: { cost: 46, cooldown: 900, windup: 11, range: 14, label: 'Blutfäden' },
   black: { cost: 52, cooldown: 300, windup: 17, range: 21, label: 'Schwarzbrand' },
-  fire: { cost: 32, cooldown: 135, windup: 12, range: 11, label: 'Flammenwelle' },
+  fire: { cost: 32, cooldown: 135, windup: 12, range: 11, label: 'Feuerschnitt' },
   lightning: { cost: 28, cooldown: 110, windup: 10, range: 18, label: 'Blitzkette' },
   push: { cost: 0, cooldown: 26, windup: 3, range: 8, label: 'Stoß' },
   pull: { cost: 12, cooldown: 75, windup: 4, range: 13, label: 'Sog' },
@@ -259,6 +259,7 @@ export interface Input {
   dash: boolean
   jump: boolean
   grenade?: boolean
+  shrineCard?: import('./progression').CardId
   buy?: Offer
   progress?: ProgressAction
   equip?: Weapon

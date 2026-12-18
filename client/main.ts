@@ -173,7 +173,7 @@ function lobby(s: Snapshot) {
   const info = s.solo
     ? s.phase === 'won'
       ? 'Aschenstadt ist sicher. Starte eine neue Partie mit der Revanche.'
-      : 'Weiche mit C aus. Halte dir mit F den Rücken frei und wähle nach der ersten Welle eine Kraft.'
+      : 'Weiche mit C aus. Halte dir mit F den Rücken frei und finde Kraftschreine auf der Karte mit M.'
     : alone
       ? s.disconnected
         ? 'Verbindung getrennt. Du kannst den Raumcode erneut teilen.'

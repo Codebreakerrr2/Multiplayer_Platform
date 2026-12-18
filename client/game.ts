@@ -5,6 +5,7 @@ import { vortex } from '../shared/game'
 import { emergence, lootName } from './emergence'
 import { ProgressMenu } from './progressMenu'
 import { closeMap } from './valleyMap'
+import { selectedPower } from './shrineCard'
 import { atGate, atService, nearby, available, offers, trialReward } from '../shared/survival'
 import { crewStyle } from './crewStyle'
 import { Engine } from '@babylonjs/core/Engines/engine'
@@ -378,6 +379,13 @@ export async function makeGame(send: (input: Input) => void) {
         sound('unlockGate')
       }
       if (s.run.nextWave && !previous.run.nextWave) sound('won')
+      if (
+        prior &&
+        me.wallet &&
+        me.wallet.marks < prior.marks &&
+        (me.progress?.owned.length ?? 0) > (before?.progress?.owned.length ?? 0)
+      )
+        sound('unlockGate', me)
       if (prior?.refills !== me.wallet?.refills) {
         sound('magazine')
         sound('weaponBuy')
@@ -741,8 +749,12 @@ export async function makeGame(send: (input: Input) => void) {
     }
     if (me.wallet && input.equip === 'pistol') input.equip = me.wallet.gun
     if (input.buy === 'shotgun' && state.run) {
+      const card = selectedPower(me, state)
       const gate = atGate(me)
-      if (gate) input.buy = gate.id
+      if (card) {
+        input.shrineCard = card
+        input.buy = undefined
+      } else if (gate) input.buy = gate.id
       else if (nearby(me, 'heart')) input.buy = 'heart'
       else input.buy = atService(me) ?? input.buy
     }

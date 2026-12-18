@@ -1,3 +1,4 @@
+import { shrineCard } from './shrineCard'
 import { onBoard } from '../shared/coach'
 import { valleyMap, closeMap } from './valleyMap'
 import { district, doors } from '../shared/valley'
@@ -22,8 +23,8 @@ export function runHud(s: Snapshot, p: Player) {
     w = p.wallet
   hud.hidden = !run || !w || !p.hp
   if (!run || !w || !p.hp) return closeMap()
-  if (run.wave > 5) closeMap()
-  else valleyMap(s, p)
+  valleyMap(s, p)
+  shrineCard(s, p, hud)
   const balance = document.getElementById('balance')!,
     route = document.getElementById('route')!,
     offer = document.getElementById('offer')!
@@ -99,7 +100,7 @@ export function runHud(s: Snapshot, p: Player) {
         Math.round(distance(p, { x: -10, z: -60 })) +
         ' m'
     : run.wave > 5
-      ? 'FROSTWACHT   ·   Burghof'
+      ? 'FROSTWACHT   ·   [M] Karte'
       : [
           district(p.x, p.z) + '   [M] Karte',
           gate && run.unlocked?.[gate.id] && !(p.passages! & gate.bit)

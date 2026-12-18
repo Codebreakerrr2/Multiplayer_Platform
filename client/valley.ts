@@ -1,4 +1,5 @@
 import { frostPass } from './frostPass'
+import { buildShrines } from './shrines'
 import { machineYard } from './machineYard'
 import { buildFrontage } from './frontage'
 import type { Scene } from '@babylonjs/core/scene'
@@ -325,11 +326,13 @@ export function buildValley(scene: Scene, paint: ShaderMaterial) {
     for (const s of [-1, 1]) wire(poles, [u, 7, v + s], [x, 7, z + s], 1.28)
   })
   const transit = frostPass(scene, paint)
+  const shrines = buildShrines(scene, paint)
   landscape(make)
   const barriersUpdate = barriers(scene, paint, make, halos)
   const machines = imported ? machineYard(scene, paint, halos) : undefined
   const gateMotion = (run: Run | undefined, tick: number) => {
     transit(run, tick)
+    shrines(tick)
     barriersUpdate(run, tick)
     machines?.(run, tick)
   }

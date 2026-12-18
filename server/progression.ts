@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto'
-import { HZ, type Player } from '../shared/game'
+import { nearbyShrine, price } from '../shared/shrines'
+import { HZ, type Snapshot, type Player } from '../shared/game'
 import {
   cards,
   choiceSeconds,
@@ -27,7 +28,7 @@ const pool = Object.keys(cards) as CardId[]
 function draw(p: Progress) {
   // Roll rarity once per eligible card, including for the fallback draw.
   const allowed = pool.filter((id) => {
-    if (!eligible(p, id)) return false
+    if (id === 'ward' || id === 'veins' || !eligible(p, id)) return false
     if (id === 'black') return randomInt(3) === 0
     return cards[id].kind !== 'evolution' || randomInt(3) !== 0
   })
@@ -70,7 +71,7 @@ export function runeDraft(p: Progress, tick: number, id: number) {
   p.draft = { rune: true, level: -id, choices, ends: tick + choiceSeconds * HZ }
   return true
 }
-export function waveXP(player: Player, wave: number, tick: number, solo: boolean) {
+export function waveXP(player: Player, wave: number, tick: number, solo: boolean, freeLevelCards = true) {
   const levels = thresholds(solo)
   const p = player.progress!
   p.xp += completion[Math.min(5, wave) - 1]
@@ -78,11 +79,13 @@ export function waveXP(player: Player, wave: number, tick: number, solo: boolean
   if (wave === 1) p.xp = Math.max(levels[1], p.xp)
   if (!player.hp || p.level >= levels.length || p.xp < levels[p.level]) return
   p.level++
+  if (!freeLevelCards) return
   if (p.draft) {
     p.pendingLevel = p.level
     return
   }
-  p.draft = { level: p.level, choices: draw(p), ends: tick + choiceSeconds * HZ }
+  const choices = draw(p)
+  if (choices.length) p.draft = { level: p.level, choices, ends: tick + choiceSeconds * HZ }
 }
 const validSlot = (slot: number) => Number.isInteger(slot) && slot >= 0 && slot < 3
 function bind(p: Progress, power: Active, slot: number) {
@@ -132,7 +135,35 @@ export function expireProgress(p: Progress, tick: number) {
     pick(p, first)
   }
   if (!p.draft && p.pendingLevel) {
-    p.draft = { level: p.pendingLevel, choices: draw(p), ends: tick + choiceSeconds * HZ }
+    const choices = draw(p)
+    if (choices.length) p.draft = { level: p.pendingLevel, choices, ends: tick + choiceSeconds * HZ }
     delete p.pendingLevel
   }
+}
+
+export function buyPower(s: Snapshot, p: Player, id: CardId) {
+  const w = p.wallet,
+    b = p.progress
+  if (
+    !s.run ||
+    s.practice ||
+    s.phase !== 'playing' ||
+    s.run.bus?.departure ||
+    !w ||
+    !b ||
+    p.frozenTicks ||
+    !p.grounded ||
+    p.downed
+  )
+    return false
+  const site = nearbyShrine(p, s.run.wave)
+  if (!site?.stock.includes(id) || !eligible(b, id) || w.marks < price(id)) return false
+  const card = cards[id]
+  if (card.kind === 'unlock') {
+    const slot = defaultSlot(b, card.power)
+    if (slot >= 0) bind(b, card.power, slot)
+  }
+  b.owned.push(id)
+  w.marks -= price(id)
+  return true
 }

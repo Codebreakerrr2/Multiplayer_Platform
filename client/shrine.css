@@ -1,0 +1,89 @@
+#shrineCard {
+  position: absolute;
+  right: var(--edge);
+  top: 52%;
+  transform: translateY(-46%);
+  width: clamp(236px, 20vw, 325px);
+  padding: 16px 19px;
+  box-sizing: border-box;
+  font: 600 16px/1.2 var(--heavy);
+  color: #fff3dc;
+  background:
+    radial-gradient(ellipse at 50% 24%, color-mix(in srgb, var(--shine) 19%, transparent), transparent 58%),
+    linear-gradient(145deg, #141620f7, #0b0e15f5);
+  border: 1px solid color-mix(in srgb, var(--shine) 62%, transparent);
+  border-top: 3px solid var(--shine);
+  box-shadow:
+    0 12px 40px #0009,
+    inset 0 0 0 5px #090e154d;
+  text-align: center;
+  pointer-events: none;
+  z-index: 6;
+}
+#shrineCard header,
+#shrineCard footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#shrineCard header,
+#shrineCard small {
+  color: var(--shine);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+#shrineCard .sigil {
+  height: clamp(75px, 14vh, 141px);
+}
+#shrineCard strong {
+  display: block;
+  font: italic 900 clamp(21px, 1.8vw, 30px) / 1 var(--heavy);
+  text-transform: uppercase;
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+#shrineCard p {
+  font:
+    500 clamp(14px, 1vw, 16px) / 1.28 Barlow,
+    sans-serif;
+  color: #dedbe1;
+  margin: 9px 0 14px;
+}
+#shrineCard footer {
+  border-top: 1px solid #ffffff30;
+  padding: 12px 0 4px;
+  font-size: 15px;
+  text-align: right;
+}
+#shrineCard b {
+  font-size: 20px;
+  color: #ffda8c;
+  white-space: nowrap;
+}
+#shrineCard div {
+  font-size: 14px;
+  color: #dedbe1;
+  margin-top: 8px;
+}
+#shrineCard kbd {
+  font: bold 14px var(--heavy);
+  background: var(--shine);
+  color: #101321;
+  padding: 1px 6px;
+  margin-right: 4px;
+}
+#shrineCard em {
+  display: block;
+  color: #a6ffd4;
+  margin-top: 9px;
+}
+@media (max-height: 680px) {
+  #shrineCard {
+    top: 48%;
+    transform: translateY(-43%) scale(0.82);
+    transform-origin: right center;
+  }
+}

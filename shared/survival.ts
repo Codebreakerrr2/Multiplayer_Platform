@@ -36,6 +36,7 @@ export interface Wallet {
 }
 export const budgets = [30, 60, 120, 240, 480]
 export interface Run {
+  freeLevelCards?: boolean
   bus?: { arrival: number; departure?: number }
   loot?: import('./game').Loot[]
   drops?: number

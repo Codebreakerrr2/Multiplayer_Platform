@@ -6,6 +6,7 @@ import { applyProgress } from './progression'
 import { allOpen, doors } from '../shared/valley'
 import { cards, type CardId, has, equipped, powerRange, vortexReady } from '../shared/progression'
 import { ValleyRoutes } from './valleyRoutes'
+import { buyPower } from './progression'
 import { beginRun, updateRun, buy, payKill } from './survival'
 import { gateX, offers, arcZone } from '../shared/survival'
 import { verdicts, builds, catchStride, type CrewRole } from '../shared/crew'
@@ -104,6 +105,8 @@ function valid(i: Input) {
     typeof i.sprint === 'boolean' &&
     typeof i.dash === 'boolean' &&
     typeof i.jump === 'boolean' &&
+    (i.shrineCard === undefined ||
+      (typeof i.shrineCard === 'string' && Object.hasOwn(cards, i.shrineCard) && !i.buy)) &&
     (i.buy === undefined || (typeof i.buy === 'string' && Object.hasOwn(offers, i.buy))) &&
     (i.equip === undefined ||
       i.equip === 'katana' ||
@@ -663,6 +666,7 @@ export class Simulation {
         })
         p.grenades--
       }
+      if (i.shrineCard && !c.swing && !c.cast && !i.revive) buyPower(s, p, i.shrineCard)
       if (i.buy && !c.swing && !c.cast) buy(s, p, i.buy, this.spawn.bind(this))
       if (
         i.equip &&
@@ -1159,13 +1163,13 @@ export class Simulation {
             !e.suction &&
             !e.falling &&
             e.height < 0.5 &&
-            distance(e, knot) <= 8 &&
+            distance(e, knot) <= (has(p, 'veins') ? 11 : 8) &&
             Math.abs(e.y - knot.y) < 2.5 &&
             clear(e, knot, 0.1) &&
             clear(p, e),
         )
         .sort((a, b) => distance(a, knot) - distance(b, knot) || a.id - b.id)
-        .slice(0, 18)
+        .slice(0, has(p, 'veins') ? 24 : 18)
       for (const [rank, e] of targets.entries()) {
         const b = this.brains.get(e.id)!
         interrupt(e, b)
@@ -1914,7 +1918,7 @@ export class Simulation {
     }
     tickMagic(
       s,
-      (p, damage) => this.hurt(p, damage),
+      (p, damage) => this.hurt(p, has(p, 'ward') ? Math.ceil(damage / 2) : damage),
       (p, enemy) => this.events.push({ type: 'attack', enemy, cue: 'detonate', ...at(p) }),
       (p, q, enemy) => {
         this.events.push({ type: 'attack', enemy, cue: 'iceBreak', ...at(q) })

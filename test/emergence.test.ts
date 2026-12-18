@@ -12,6 +12,7 @@ function start(duo = false) {
     sim.add(id)
     sim.ready(id)
   }
+  sim.state.run!.freeLevelCards = true
   const s = sim.state,
     r = s.run!,
     d = r.director!,

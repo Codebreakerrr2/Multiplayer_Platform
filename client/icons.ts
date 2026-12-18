@@ -1,4 +1,4 @@
-const paths = {
+export const paths = {
   black: 'M14 2C16 9 5 7 6 16L3 13Q3 22 12 22T19 8L16 13Q18 7 14 2ZM12 13Q6 21 12 22Q18 21 12 13Z',
   fire: 'M12 2c1 6-5 7-4 12-2-1-2-3-2-4-5 9 2 12 6 12 10 0 11-11 0-20ZM12 14c-2 2-4 6 0 8 4-2 2-6 0-8Z',
   blood: 'M3 3Q19 9 12 21Q5 9 21 3M3 16Q12 4 21 16M5 21Q12 11 19 21',
@@ -32,6 +32,7 @@ const paths = {
 export function icon(name: keyof typeof paths) {
   return `<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]}"/></svg>`
 }
-document.querySelectorAll<HTMLElement>('[data-icon]').forEach((el) => {
-  el.innerHTML = icon(el.dataset.icon as keyof typeof paths)
-})
+if (typeof document !== 'undefined')
+  document.querySelectorAll<HTMLElement>('[data-icon]').forEach((el) => {
+    el.innerHTML = icon(el.dataset.icon as keyof typeof paths)
+  })

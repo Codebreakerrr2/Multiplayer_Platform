@@ -28,6 +28,7 @@ export class ElementFX {
   private impacts: (Position & { age: number; ice: boolean })[] = []
   private hands = new Map<string, { age: number; power: 'black' | 'fire' | 'lightning' }>()
   readonly heat: Field[] = []
+  private fists: (Position & {yaw:number;range:number;side:number;age:number})[]=[]
   private waves: (Position & {
     age: number
     yaw: number
@@ -51,6 +52,7 @@ export class ElementFX {
     this.blasts = []
     this.impacts = []
     this.waves = []
+    this.fists = []
     this.heat.length = 0
     this.hands.clear()
     this.light.intensity = 0
@@ -443,7 +445,49 @@ export class ElementFX {
     }
     ground.finish()
   }
+  punch(p: Position, yaw:number, range:number, side:number){
+    if (this.fists.length >= 8) this.fists.shift()
+    this.fists.push({x:p.x,y:p.y+1.42,z:p.z,yaw,range,side,age:0})
+  }
+  private drawFists(dt:number){
+    for(let i=this.fists.length-1;i>=0;i--){
+      const w=this.fists[i]
+      const u=Math.min(1,w.age/.34)
+      w.age+=dt
+      if(u>=1){this.fists.splice(i,1);continue}
+      const dx=Math.sin(w.yaw),dz=Math.cos(w.yaw)
+      const reach=Math.min(w.range,.65+(w.range-.65)*(1-(1-u)**3))
+      const fade=1-u*u
+      const x=w.x+dx*reach+dz*w.side*.21*(1-u),z=w.z+dz*reach-dx*w.side*.21*(1-u)
+      const radius=.24+reach*.34
+      this.flash({x,y:w.y,z},4.6*fade,true)
+      this.heat.push({x,y:w.y,z,radius,compression:0,wave:-1-u*9})
+      for(let layer=0;layer<3;layer++){
+        for(let j=0;j<=50;j++){
+          const a=j*Math.PI/24+w.side*u*1.6
+          const r=radius*(1-.09*layer+.075*noise(j+layer*11))
+          const h=Math.sin(a)*r*.59
+          const side=Math.cos(a)*r
+          const back=layer*.15+Math.min(.33,reach*.21)*noise(j)
+          const px=x+dz*side-dx*back,pz=z-dx*side-dz*back
+          const width=j===0||j===50?0:layer===0?.37:layer===1?.13:.052
+          this.lines.point(px,w.y+h,pz,width,layer===0?0xff2600:layer===1?0xff9709:0xfff490,fade,layer===0?'flame':false)
+        }
+      }
+      for(let j=0;j<21;j++){
+        const a=j*2.4,side=radius*Math.cos(a),h=radius*Math.sin(a)*.59
+        const len=Math.min(reach,(1.6+noise(j)*2.5)*(.65+u))
+        for(let k=0;k<=5;k++){
+          const v=k/5,curve=(1-v*.58),d=reach-len*v
+          this.lines.point(w.x+dx*d+dz*side*curve,w.y+h*curve+v*v*.51,w.z+dz*d-dx*side*curve,
+            k===0||k===5?0:.14*(1-v),j%3?0xff4806:0xffce42,fade,'flame')
+        }
+        this.lines.spark(x+side*dz,w.y+h,z-side*dx,side*.28*dz-dx*.42,h*.32+.14,-side*.28*dx-dz*.42,.046,0xffd867,fade)
+      }
+    }
+  }
   private drawWaves(t: number, dt: number) {
+    this.drawFists(dt)
     this.waves = this.waves.filter((w) => w.age < 0.84)
     for (const w of this.waves) {
       w.age += dt

@@ -108,6 +108,11 @@ export function avatar(
       facing = yaw
       age = 0
     },
+    punch(step: Strike, yaw: number, contact: boolean) {
+      action = null
+      facing = root.rotation.y = yaw
+      model.punch(step, contact)
+    },
     contact(step: Strike, yaw: number) {
       action = `slash${step}`
       facing = yaw
@@ -538,6 +543,12 @@ export async function makeGame(send: (input: Input) => void) {
         }
         break
       case 'swing': {
+        if (e.punch) {
+          bladeAudio.delete(e.player)
+          actor?.punch(e.step, e.yaw, false)
+          if (self) anticipation = 0
+          break
+        }
         const name = `slash${e.step}` as const
         if (self) {
           showHint = false
@@ -554,6 +565,14 @@ export async function makeGame(send: (input: Input) => void) {
         break
       }
       case 'slash': {
+        if (e.punch) {
+          actor?.punch(e.step, e.yaw, true)
+          elements.punch(e,e.yaw,e.range,e.step === 1 ? -1 : 1)
+          sound('push',where,{rate:e.step === 1 ? 1.32 : 1.14,gain:.81})
+          sound('hit',where,{rate:.73,gain:.87})
+          if (self) { kick=.056;boom.impact(.021) }
+          break
+        }
         actor?.contact(e.step, e.yaw)
         const name = `slash${e.step}` as const
         if (bladeAudio.delete(e.player)) bladeSound(e.step, where)
@@ -781,6 +800,7 @@ export async function makeGame(send: (input: Input) => void) {
     send(input)
     prediction.push(input)
     if (
+      !me.rageTicks &&
       (input.equip ?? me.weapon) === 'katana' &&
       input.melee &&
       !input.dash &&

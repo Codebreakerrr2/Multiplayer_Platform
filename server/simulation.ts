@@ -14,6 +14,7 @@ import {
   reviveTicks,
   canRevive,
   rageRules,
+  fireFist,
   vortex,
   drills,
   fuse,
@@ -262,7 +263,7 @@ interface Controls {
   rescue?: number
   queue: Input[]
   taps: number[]
-  swing?: { due: number; step: Strike; yaw: number; struck?: Set<number>; energy?: number }
+  swing?: { punch?: boolean; due: number; step: Strike; yaw: number; struck?: Set<number>; energy?: number }
   recover: number
   comboUntil: number
   invulnerable: number
@@ -705,6 +706,10 @@ export class Simulation {
         c.buffer = { power: i.power, until: s.tick + 7 }
     }
     if (p.delay) p.delay--
+    if (p.rageTicks === 1) {
+      c.taps.length = p.combo = 0
+      c.comboUntil = 0
+    }
     if (move(p, i)) {
       p.reload = 0
       // A dodge cancels pending contact and any buffered follow-through.
@@ -719,7 +724,8 @@ export class Simulation {
     if (c.swing && c.swing.due <= s.tick) {
       const swing = c.swing,
         phase = s.tick - swing.due
-      this.slash(p, swing, phase)
+      if (swing.punch) this.punch(p, swing.step, swing.yaw)
+      else this.slash(p, swing, phase)
       if (swing.step !== 4 || phase >= SPIN_TICKS) c.swing = undefined
     }
     if (c.cast && c.cast.due <= s.tick) {
@@ -735,6 +741,18 @@ export class Simulation {
     if (c.cast || c.swing) return
     if (c.buffer && s.tick > c.buffer.until) c.buffer = undefined
     while (c.taps.length && c.taps[0] < s.tick) c.taps.shift()
+    // Rage uses the same server recovery gate for taps and continuous boxing.
+    if (p.rageTicks && p.weapon === 'katana' && (c.taps.length || i?.held) && !p.dashLeft && !c.buffer) {
+      if (s.tick < c.recover || p.rageTicks <= fireFist.windup) return
+      c.taps.shift()
+      const step = p.combo === 1 ? 2 : 1
+      p.combo = step
+      c.recover = s.tick + fireFist.recovery
+      c.comboUntil = c.recover + 12
+      c.swing = { punch: true, step, due: s.tick + fireFist.windup, yaw: p.yaw }
+      this.events.push({ type: 'swing', punch: true, player: p.id, step, yaw: p.yaw, range: fireFist.range, ...at(p) })
+      return
+    }
     // One active swing, two buffered presses. Movement is never locked.
     if (c.taps.length && s.tick >= c.recover && !p.dashLeft && !c.buffer) {
       c.taps.shift()
@@ -814,6 +832,22 @@ export class Simulation {
       ...at(p),
     })
     if (p.rageTicks) this.resolve(p, key, p.yaw, p.pitch, target)
+  }
+
+  private punch(p: Player, step: Strike, yaw: number) {
+    const range = distance(p, aimPoint(p, yaw, fireFist.range, 0))
+    this.events.push({ type: 'slash', punch: true, player: p.id, step, yaw, range, ...at(p) })
+    this.breakIce(p, yaw, range, 'push')
+    const dx = Math.sin(yaw), dz = Math.cos(yaw)
+    for (const e of this.state.enemies) {
+      if (!e.hp || e.rise?.hidden || Math.abs(e.y + e.height - p.y) > 2.2) continue
+      const x = e.x - p.x, z = e.z - p.z
+      const ahead = x * dx + z * dz
+      if (ahead < 0 || ahead > range || Math.abs(x * dz - z * dx) > .95 + ahead * .34 || !clear(p,e)) continue
+      const angle = towards(p, e)
+      if (!e.capturedBy && !e.pulled) this.launch(e,p.id,angle,17*builds[e.kind].push,4.8*builds[e.kind].lift,18)
+      this.damage(e,p.id,'punch',e.kind === 'hammerBoss' ? fireFist.bossDamage : fireFist.damage,angle)
+    }
   }
 
   // One authoritative overlap pass at the contact tick, using the current

@@ -84,6 +84,7 @@ export function skeletonBody(rig: Rig) {
       [s * 1.13, 3.68, 0.16, 0.007],
     ])
     oval(rig, s * 1.39, 3.31, 0, 0.255, 0.24, 0.25)
+    if (s > 0) continue // The sword arm is articulated separately.
     curve(rig, [
       [s * 1.39, 3.28, 0, 0.166],
       [s * 1.49, 3.04, 0.01, 0.13],
@@ -204,4 +205,54 @@ export function skeletalArm(rig: Rig) {
     ])
   }
   oval(rig, 0, 1, 0, 0.188, 0.104, 0.158)
+}
+
+export function humerus(rig: Rig) {
+  curve(rig, [
+    [0, 0, 0, 0.165],
+    [0.03, 0.22, 0, 0.13],
+    [0.045, 0.64, 0, 0.087],
+    [0, 0.91, 0, 0.115],
+    [0, 1, 0, 0.152],
+  ])
+  oval(rig, 0, 1, 0, 0.167, 0.124, 0.16)
+}
+
+// Phalanges curl around the local Z axis of the hilt; the thumb opposes the index.
+export function swordHand(rig: Rig) {
+  for (let i = 0; i < 4; i++) {
+    const z = 0.165 - i * 0.11
+    const base = -0.2 + i * 0.012
+    rig.tube(
+      [
+        [base, 0.02, z * 0.52, 0.06],
+        [base, 0.125, z, 0.048],
+        [0.018, 0.164, z, 0.052],
+      ],
+      bone,
+    )
+    oval(rig, 0.018, 0.164, z, 0.064, 0.06, 0.053)
+    rig.tube(
+      [
+        [0.018, 0.164, z, 0.055],
+        [0.14, 0.085, z, 0.045],
+        [0.165, 0.015, z, 0.051],
+      ],
+      bone,
+    )
+    rig.tube(
+      [
+        [0.165, 0.015, z, 0.051],
+        [0.119, -0.099, z, 0.042],
+        [0.054, -0.138, z, 0.03],
+      ],
+      bone,
+    )
+  }
+  curve(rig, [
+    [-0.18, 0.06, 0.08, 0.08],
+    [-0.16, -0.098, 0.205, 0.065],
+    [-0.075, -0.17, 0.179, 0.064],
+    [0.05, -0.156, 0.098, 0.044],
+  ])
 }

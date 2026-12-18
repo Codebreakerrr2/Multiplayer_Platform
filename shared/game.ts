@@ -9,6 +9,7 @@ export const MATCH = HZ * 60
 export const DURATION = 3 * HZ
 export const RADIUS = 5.5
 export const GROUND_REACH = 10
+export const fireFist = { windup: 2, recovery: 9, range: 7.5, damage: 185, bossDamage: 88 } as const
 export const rageRules = { kills: 40, duration: 8 * HZ, speed: 1.25, damage: 1.3 } as const
 export const RUN = 5.4
 export const SPRINT = 9.5
@@ -271,12 +272,12 @@ export interface Input {
   melee: boolean
   power: Power | null
 }
-export type DamageSource = Exclude<Power, 'core'> | 'collapse' | 'grenade' | 'arc' | 'wall' | 'katana' | Gun
+export type DamageSource = Exclude<Power, 'core'> | 'collapse' | 'grenade' | 'arc' | 'wall' | 'katana' | 'punch' | Gun
 export type AirCut = { pitch: number; coreDistance?: number }
 export type GameEvent = Position &
   (
     | { type: 'shot' | 'reload'; player: string; gun: Gun }
-    | { type: 'swing' | 'slash'; player: string; step: Strike; yaw: number; range: number }
+    | { type: 'swing' | 'slash'; punch?: boolean; player: string; step: Strike; yaw: number; range: number }
     | {
         type: 'windup' | 'cast'
         player: string

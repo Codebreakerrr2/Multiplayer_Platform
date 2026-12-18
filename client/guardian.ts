@@ -3,10 +3,10 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { HZ, type Player } from '../shared/game'
 import { grain } from './harborLight'
-import { skeletonBody, skeletalArm, skull } from './guardianBones'
+import { skeletonBody, skeletalArm, skull, humerus, swordHand } from './guardianBones'
 import { fireBlade } from './guardianFire'
 
 type Point = [number, number, number]
@@ -81,6 +81,7 @@ export function forge(scene: Scene, parent: TransformNode, material: ShaderMater
     m.parent = parent
     m.material = material
     m.isPickable = false
+    return m
   }
   return { shell, tube, finish }
 }
@@ -155,13 +156,27 @@ function create(scene: Scene) {
   skull(cranium)
   cranium.finish()
 
-  const arm = new TransformNode('Schwertarm', scene)
-  arm.parent = root
+  // Local +Y along each bone. The wrist carries both the fingers and the weapon.
+  const armLength = 1.3,
+    forearmLength = 1.26
+  const upper = new TransformNode('Oberarm', scene)
+  upper.parent = root
+  upper.rotationQuaternion = Quaternion.Identity()
+  const upperMesh = forge(scene, upper, mat)
+  humerus(upperMesh)
+  upperMesh.finish().scaling.y = armLength
+  const arm = new TransformNode('Ellbogen', scene)
+  arm.parent = upper
+  arm.rotationQuaternion = Quaternion.Identity()
+  arm.position.y = armLength
   const sleeve = forge(scene, arm, mat)
   skeletalArm(sleeve)
-  sleeve.finish()
-  const grip = new TransformNode('Feuerkatana', scene)
-  grip.parent = root
+  sleeve.finish().scaling.y = forearmLength
+  const grip = new TransformNode('Handgelenk', scene)
+  grip.parent = arm
+  grip.position.y = forearmLength
+  grip.rotationQuaternion = Quaternion.Identity()
+  const solve = swordPose(upper, arm, grip)
   const sword = forge(scene, grip, mat)
   sword.tube(
     [
@@ -180,18 +195,7 @@ function create(scene: Scene) {
       i === 0 ? brass : lacquer,
     )
   }
-  for (let i = 0; i < 4; i++) {
-    const z = i * 0.11 - 0.17
-    sword.tube(
-      [
-        [-0.17, 0.12, z, 0.086],
-        [-0.18, -0.07, z, 0.077],
-        [0.04, -0.16, z, 0.073],
-        [0.16, -0.02, z, 0.054],
-      ],
-      6,
-    )
-  }
+  swordHand(sword)
   sword.tube(
     [
       [0, 0, 0.24, 0.1],
@@ -211,8 +215,60 @@ function create(scene: Scene) {
       ember,
     )
   sword.finish()
-  return { root, torso, arm, grip, mat, flame: fireBlade(scene, grip, root) }
+  return { root, torso, solve, mat, flame: fireBlade(scene, grip, root) }
 }
+function smooth(t: number) {
+  const x = Math.max(0, Math.min(1, t))
+  return x * x * (3 - 2 * x)
+}
+
+// Solve the two bone chain for a sword grip target. Project the outside elbow pole
+// onto the plane normal to the reach, then convert world rotations to joint space.
+function swordPose(upper: TransformNode, arm: TransformNode, grip: TransformNode) {
+  const axis = new Vector3(),
+    pole = new Vector3(),
+    elbow = new Vector3(),
+    lower = new Vector3()
+  const up = Vector3.Up(),
+    forearm = Quaternion.Identity(),
+    blade = Quaternion.Identity(),
+    inv = Quaternion.Identity()
+  return (turn: number, f: number, lift: number, windup: number) => {
+    const shoulder = upper.position.set(1.39 * Math.cos(turn), 3.31, -1.39 * Math.sin(turn))
+    axis.set(
+      1.63 - 1.6 * f + 0.32 * windup,
+      1.15 + 0.45 * lift + 0.89 * windup,
+      1.2 + 0.55 * lift - 0.44 * windup,
+    )
+    axis.subtractInPlace(shoulder)
+    const reach = axis.length()
+    axis.scaleInPlace(1 / reach)
+    pole.set(1, -0.28, -0.85)
+    const dot = Vector3.Dot(axis, pole)
+    pole.set(pole.x - axis.x * dot, pole.y - axis.y * dot, pole.z - axis.z * dot).normalize()
+    const l1 = arm.position.y,
+      l2 = grip.position.y
+    const along = (l1 * l1 - l2 * l2 + reach * reach) / (2 * reach)
+    axis.scaleToRef(along, elbow)
+    pole.scaleInPlace(Math.sqrt(Math.max(0, l1 * l1 - along * along)))
+    elbow.addInPlace(pole)
+    axis.scaleToRef(reach, lower)
+    lower.subtractInPlace(elbow).normalize()
+    Quaternion.FromUnitVectorsToRef(up, elbow.normalize(), upper.rotationQuaternion!)
+    Quaternion.FromUnitVectorsToRef(up, lower, forearm)
+    upper.rotationQuaternion!.conjugateToRef(inv)
+    inv.multiplyToRef(forearm, arm.rotationQuaternion!)
+    Quaternion.RotationYawPitchRollToRef(
+      1.19 - 2.65 * f + 0.18 * windup,
+      -0.71 + 0.98 * f - 0.31 * windup,
+      -0.45 + 0.84 * f,
+      blade,
+    )
+    forearm.conjugateToRef(inv)
+    inv.multiplyToRef(blade, grip.rotationQuaternion!)
+  }
+}
+
 export function guardians(scene: Scene) {
   const pool: ReturnType<typeof create>[] = []
   let count = 0
@@ -223,7 +279,7 @@ export function guardians(scene: Scene) {
     pose(p: Player, at: { x: number; y: number; z: number }, yaw: number, tick: number) {
       const g = p.guardian
       if (!p.hp || !g || g.until <= tick) return
-      const { root, torso, arm, grip, mat, flame } = pool[count] ?? (pool[count] = create(scene))
+      const { root, torso, solve, mat, flame } = pool[count] ?? (pool[count] = create(scene))
       count++
       root.setEnabled(true)
       const t = tick / HZ,
@@ -231,7 +287,8 @@ export function guardians(scene: Scene) {
       const fade = Math.max(0, Math.min(1, age / 10, (g.until - tick) / 14))
       const phase = tick - (g.strike ?? -100)
       const swing = Math.max(0, (phase + 3) / 6)
-      const f = Math.min(1, swing) * Math.max(0, Math.min(1, (14 - phase) / 9))
+      const windup = Math.max(0, 1 - Math.abs(phase + 2.5) / 2.5)
+      const f = smooth(swing) * (1 - smooth((phase - 4) / 6))
       const lift = Math.sin(f * Math.PI)
       root.position.set(
         at.x + Math.sin(yaw) * 0.52,
@@ -240,21 +297,9 @@ export function guardians(scene: Scene) {
       )
       root.rotation.y = yaw
       root.scaling.set(1, 0.52 + 0.48 * fade, 1)
-      // Keep the elbow attached to the pauldron as the shoulder drives the cut.
-      const turn = -0.77 * f + 0.044 * Math.sin(t * 2.1)
+      const turn = -0.77 * f + 0.13 * windup + 0.044 * Math.sin(t * 2.1)
       torso.rotation.y = turn
-      arm.position.set(
-        1.7 * Math.cos(turn) + 0.13 * Math.sin(turn),
-        2.08,
-        0.13 * Math.cos(turn) - 1.7 * Math.sin(turn),
-      )
-      grip.position.set(1.63 - 1.6 * f, 1.15 + 0.45 * lift, 1.2 + 0.55 * lift)
-      grip.rotation.set(-0.71 + 0.98 * f, 1.19 - 2.65 * f, 0)
-      const x = grip.position.x - arm.position.x,
-        y = grip.position.y - arm.position.y,
-        z = grip.position.z - arm.position.z
-      arm.scaling.y = Math.hypot(x, y, z)
-      arm.rotation.set(Math.atan2(Math.hypot(x, z), y), Math.atan2(x, z), 0)
+      solve(turn, f, lift, windup)
       mat.setFloat('time', t)
       mat.setFloat('fade', fade)
       mat.setFloat('heat', lift)

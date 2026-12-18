@@ -133,7 +133,7 @@ meter::-moz-meter-bar { background:var(--bar,#fff6e3) }
 #rage{position:absolute;bottom:calc(var(--edge) + 77px);left:50%;transform:translateX(-50%) skewX(-8deg);background:linear-gradient(95deg,#351b1cef,#141419de);color:#ffe7c6;padding:5px 15px 7px;white-space:pre;font:600 clamp(12px,1vw,16px)/1.1 var(--condensed);border-left:3px solid #fe8044}
 #rage b{font:italic 900 1.1em var(--heavy);letter-spacing:.1em;color:#ff9958;margin-right:12px}
 #rage i{position:absolute;bottom:0;left:0;width:100%;height:3px;background:#ffb061;transform-origin:left;transform:scaleX(var(--remaining));transition:transform .1s linear}
-#rage.active{background:linear-gradient(110deg,#b6220c,#491113ee);color:white;box-shadow:0 0 24px #f9311266}
-#rage.active b{color:#fff3b1}
-#rage.active i{background:#ffdf89;box-shadow:0 0 9px coral}
+#rage.active{background:linear-gradient(110deg,#214daa,#331865ef);color:white;border-color:#96ffff;box-shadow:0 0 24px #398bff99}
+#rage.active b{color:#dcffff;text-shadow:0 0 8px #3acfff}
+#rage.active i{background:#a2faff;box-shadow:0 0 9px #31bbff}
 @media(max-height:650px){#rage{bottom:calc(var(--edge) + 63px)}}

@@ -138,7 +138,7 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
   display(
     'weapon',
     (w === 'katana'
-      ? 'Katana'
+      ? active ? 'Feuerfäuste' : 'Katana'
       : w === 'pistol'
         ? 'Pistole'
         : w === 'mg'
@@ -153,7 +153,7 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
       ? me.reload
         ? 'Laden ...'
         : gun.loaded + ' / ' + gun.reserve
-      : !me.grounded
+      : active ? 'LMT halten' : !me.grounded
         ? 'Luftschnitt'
         : me.combo
           ? me.combo + ' / 6'
@@ -166,7 +166,7 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
         ? me.reload
           ? 'NACHLADEN  ' + gun.loaded
           : gun.loaded + ' / ' + gun.reserve + (gun.reserve ? '   [R]' : '')
-        : me.wallet
+        : active ? 'LMT halten   ·   Feuerdruckwelle' : me.wallet
           ? '1  Katana    2  ' +
             { mg: 'Maschinengewehr', pistol: 'Pistole', shotgun: 'Schrotflinte', rifle: 'Sturmgewehr' }[
               me.wallet.gun
@@ -208,7 +208,6 @@ export function updateHud(state: Snapshot, me: Player, watching: Player) {
       display('clock', 'Testmodus')
       display('wave', drills[state.practice.drill] + ' · ' + state.enemies.length)
     }
-    display('boost', state.practice.enhanced ? 'Schwarzflammen-Sog aktiv' : 'Basiskräfte')
     display(
       'loadout',
       !state.practice.waves && state.practice.drill === 5

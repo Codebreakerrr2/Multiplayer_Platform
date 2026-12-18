@@ -104,7 +104,7 @@ export function fireBlade(scene: Scene, grip: TransformNode, root: TransformNode
     `
     void main(){
       p=vec2(position.x*.5+.5,position.y);
-      float f=clamp(swing-p.y*.58,0.,1.);
+      float f=smoothstep(0.,1.,swing-p.y*.58);
       float a=1.19-2.65*f;
       float b=.71-.98*f;
       vec3 point=vec3(1.63-1.6*f,1.15+.45*sin(f*3.14159),1.2+.55*sin(f*3.14159));

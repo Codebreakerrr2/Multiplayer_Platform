@@ -1,0 +1,319 @@
+{
+  "version": 1,
+  "cellSize": 384,
+  "stage": [
+    1280,
+    720
+  ],
+  "sprites": [
+    {
+      "name": "bruder-stand",
+      "label": "Bruder · Still",
+      "file": "sprites/bruder-stand.png",
+      "frames": 8,
+      "fps": 2,
+      "columns": 4,
+      "anchor": [
+        192,
+        340
+      ],
+      "facing": 1
+    },
+    {
+      "name": "bruder-gehen",
+      "label": "Bruder · Gehen",
+      "file": "sprites/bruder-gehen.png",
+      "frames": 12,
+      "fps": 12,
+      "columns": 4,
+      "anchor": [
+        192,
+        340
+      ],
+      "facing": 1
+    },
+    {
+      "name": "bruder-koffer",
+      "label": "Bruder · Koffer",
+      "file": "sprites/bruder-koffer.png",
+      "frames": 12,
+      "fps": 12,
+      "columns": 4,
+      "anchor": [
+        192,
+        340
+      ],
+      "facing": 1
+    },
+    {
+      "name": "bruder-schreck",
+      "label": "Bruder · Schreck",
+      "file": "sprites/bruder-schreck.png",
+      "frames": 8,
+      "fps": 8,
+      "columns": 4,
+      "anchor": [
+        192,
+        340
+      ],
+      "facing": 1
+    },
+    {
+      "name": "lena-lauf",
+      "label": "Lena · Flucht",
+      "file": "sprites/lena-lauf.png",
+      "frames": 12,
+      "fps": 30,
+      "columns": 4,
+      "anchor": [
+        192,
+        340
+      ],
+      "facing": 1
+    },
+    {
+      "name": "lena",
+      "label": "Lena · Sonne",
+      "file": "sprites/lena.png",
+      "frames": 8,
+      "fps": 4,
+      "columns": 4,
+      "anchor": [
+        192,
+        340
+      ],
+      "facing": 1
+    },
+    {
+      "name": "junge",
+      "label": "Bruder · Kind",
+      "file": "sprites/junge.png",
+      "frames": 12,
+      "fps": 12,
+      "columns": 4,
+      "anchor": [
+        192,
+        340
+      ],
+      "facing": 1
+    },
+    {
+      "name": "polizei",
+      "label": "Polizist",
+      "file": "sprites/polizei.png",
+      "frames": 4,
+      "fps": 5,
+      "columns": 4,
+      "anchor": [
+        192,
+        340
+      ],
+      "facing": 1
+    },
+    {
+      "name": "anzug",
+      "label": "Bruder · Arbeit",
+      "file": "sprites/anzug.png",
+      "frames": 8,
+      "fps": 8,
+      "columns": 4,
+      "anchor": [
+        192,
+        340
+      ],
+      "facing": 1
+    },
+    {
+      "name": "partnerin",
+      "label": "Partnerin · Sitzen",
+      "file": "sprites/partnerin.png",
+      "frames": 1,
+      "fps": 0,
+      "columns": 1,
+      "anchor": [
+        192,
+        340
+      ],
+      "facing": 1
+    }
+  ],
+  "props": [
+    {
+      "name": "turm",
+      "label": "Leuchtturm",
+      "file": "objekte/turm.png",
+      "frames": 1,
+      "fps": 0,
+      "columns": 1,
+      "anchor": [
+        192,
+        359
+      ],
+      "facing": 1
+    },
+    {
+      "name": "faehre",
+      "label": "Fähre",
+      "file": "objekte/faehre.png",
+      "frames": 1,
+      "fps": 0,
+      "columns": 1,
+      "anchor": [
+        192,
+        225
+      ],
+      "facing": 1
+    },
+    {
+      "name": "drachen",
+      "label": "Drache",
+      "file": "objekte/drachen.png",
+      "frames": 1,
+      "fps": 0,
+      "columns": 1,
+      "anchor": [
+        192,
+        108
+      ],
+      "facing": 1
+    },
+    {
+      "name": "haus",
+      "label": "Haus",
+      "file": "objekte/haus.png",
+      "frames": 1,
+      "fps": 0,
+      "columns": 1,
+      "anchor": [
+        192,
+        318
+      ],
+      "facing": 1
+    },
+    {
+      "name": "telefon",
+      "label": "Telefon",
+      "file": "objekte/telefon.png",
+      "frames": 1,
+      "fps": 0,
+      "columns": 1,
+      "anchor": [
+        192,
+        273
+      ],
+      "facing": 1
+    },
+    {
+      "name": "papierboot",
+      "label": "Papierschiff",
+      "file": "objekte/papierboot.png",
+      "frames": 1,
+      "fps": 0,
+      "columns": 1,
+      "anchor": [
+        192,
+        266
+      ],
+      "facing": 1
+    },
+    {
+      "name": "foto",
+      "label": "Foto",
+      "file": "objekte/foto.png",
+      "frames": 1,
+      "fps": 0,
+      "columns": 1,
+      "anchor": [
+        192,
+        192
+      ],
+      "facing": 1
+    }
+  ],
+  "scenes": [
+    {
+      "name": "dachzimmer",
+      "label": "Dachzimmer",
+      "file": "szenen/dachzimmer.webp",
+      "foreground": "szenen/dachzimmer-vorn.png",
+      "footY": 558
+    },
+    {
+      "name": "kueste",
+      "label": "Küste",
+      "file": "szenen/kueste.webp",
+      "foreground": null,
+      "footY": 583
+    },
+    {
+      "name": "flur",
+      "label": "Flur",
+      "file": "szenen/flur.webp",
+      "foreground": "szenen/flur-vorn.png",
+      "footY": 540
+    },
+    {
+      "name": "am-haus",
+      "label": "Am Haus",
+      "file": "szenen/am-haus.webp",
+      "foreground": null,
+      "footY": 548
+    },
+    {
+      "name": "ufer",
+      "label": "Am Turm",
+      "file": "szenen/ufer.webp",
+      "foreground": null,
+      "footY": 592
+    },
+    {
+      "name": "erinnerung",
+      "label": "Erinnerung",
+      "file": "szenen/erinnerung.webp",
+      "foreground": null,
+      "footY": 571
+    },
+    {
+      "name": "buero",
+      "label": "Büro",
+      "file": "szenen/buero.webp",
+      "foreground": null,
+      "footY": 658
+    },
+    {
+      "name": "park",
+      "label": "Am Fluss",
+      "file": "szenen/park.webp",
+      "foreground": null,
+      "footY": 645
+    },
+    {
+      "name": "morgen",
+      "label": "Morgen",
+      "file": "szenen/morgen.webp",
+      "foreground": null,
+      "footY": 660
+    },
+    {
+      "name": "abend",
+      "label": "Auf See",
+      "file": "szenen/abend.webp",
+      "foreground": null,
+      "footY": 590
+    },
+    {
+      "name": "bruecke",
+      "label": "Brücke",
+      "file": "szenen/bruecke.webp",
+      "foreground": null,
+      "footY": 614
+    },
+    {
+      "name": "meer",
+      "label": "Überfahrt",
+      "file": "szenen/meer.webp",
+      "foreground": null,
+      "footY": 595
+    }
+  ]
+}

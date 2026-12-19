@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Das Haus auf der Insel · Zeichenprobe</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10171e;color:#f8e5c4;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1120px,94vw,132vh);margin:3vh auto}
+header,footer,.tools{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1{font:normal clamp(28px,4vw,48px)/1.2 Georgia,serif;letter-spacing:-.03em;margin:0}
+small{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:#e8a85f}
+canvas{display:block;width:100%;height:auto;background:#182630;margin:1.25rem 0;outline:1px solid #6c5a48;touch-action:none;cursor:crosshair}
+label{color:#d1b894;font-size:.85rem;display:grid;gap:4px;flex:1}
+input{accent-color:#e8a85f;width:100%;min-width:100px;height:40px}
+select,button,a{font:inherit;color:#ffe4ba;background:#1a2631;border:1px solid #705f4d;border-radius:4px;padding:.65rem .85rem;cursor:pointer}
+a{display:inline-block;text-decoration:none}
+button:hover,a:hover{background:#324150}
+button:focus-visible,select:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #e8a85f}
+footer{color:#b4bdc4;font-size:.9rem;margin-top:1rem}
+output{font-variant-numeric:tabular-nums}
+[hidden]{display:none}
+@media(max-width:680px){main{width:93vw}label{min-width:40%}header{gap:4px}select,button,a{font-size:14px}}
+</style>
+<main>
+<header><h1>Das Haus auf der Insel</h1><small>Zeichenprobe</small></header>
+<canvas id="stage" width="1280" height="720" tabindex="0" aria-label="Vorschau der gewählten Szene. Mit den Pfeiltasten bewegen."></canvas>
+<div class="tools">
+<label>Ort<select id="scene"></select></label>
+<label>Motiv<select id="subject"></select></label>
+<label>Größe<input id="size" type="range" min="0.35" max="1.45" step="0.05" value="0.85"></label>
+<button id="play">Pause</button>
+<button id="flip">Spiegeln</button>
+<a id="png" download>PNG laden</a>
+</div>
+<footer><span>Zum Platzieren ins Bild tippen oder das Motiv mit den Pfeiltasten bewegen.</span><output id="data"></output></footer>
+<p id="error" hidden></p>
+</main>
+<script type="module" src="./vorschau.js"></script>
+</html>
